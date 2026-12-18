@@ -2,6 +2,16 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Flux Lab · 2026-12-18
+
+The exported [Flux Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/) HTML matches the original 54,353-byte file (SHA-256 `93d17ed5fd8b968ece236f225753d929a1b63d20362ca69c7a286f6e309b6351`). The 1280 × 800 preview uses the supplied `final-desktop.png`, which shows dye stirred into two vortices. All 283 earlier entries and four films are unchanged.
+
+The export was compared with the published inventory before upload. The 283 earlier entries agree in every field and keep their order, and eight sampled thumbnails are byte-identical. The inventory lists 284 builds from 15 models and exports the Mistral profile with Pi at `high`, a local runtime and the quantization.
+
+In a local Netlify preview, Chromium showed fifteen submissions for prompt 01 with Mistral 5 Nano first and the Mistral mark beside it. Flux Lab ran at 60 frames per second in the live viewer.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 fail on the previous commit on that machine.
+
 ## Gemini Carbon • Chronoforge · 2026-12-13
 
 The [Chronoforge download](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/17-echo-loop-puzzler/) matches the original 230,795-byte HTML file (SHA-256 `24fdc1385e2bbca34ea739e40dbd3efd435fc97334e8d813ca62deba668f74c3`). The 1280 × 800 preview uses the supplied `12-level6-multi-echo-cooperation.png`, which shows two echoes in Trinity Paradox. All 282 earlier entries and four films are unchanged.

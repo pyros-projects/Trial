@@ -37,10 +37,11 @@ The website publishes only the selected catalog fields, unchanged prompt bytes, 
 
 ## Included results
 
-The December 2026 snapshot contains 283 HTML builds across 14 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
+The December 2026 snapshot contains 284 HTML builds across 15 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
 
 | Model | Folder | HTML builds | Prompts |
 |---|---|---:|---|
+| Mistral 5 Nano | `mistral_5_nano` | 1 | 01 |
 | Astra 6.3 | `gpt-6.3_astra` | 24 | 01–24 |
 | Gemini Neon | `google_gemini_neon` | 24 | 01–24 |
 | Astra 6.2 | `gpt-6.2_astra` | 24 | 01–24 |
@@ -56,7 +57,7 @@ The December 2026 snapshot contains 283 HTML builds across 14 models and 24 prom
 | Grok 4.6 | `xai_grok4.6` | 24 | 01–24 |
 | Opus 5 | `anthropic_opus5` | 14 | 01–14 |
 
-The counts reflect submitted files. No evaluator reports or scores are included. Each of the 103 builds from the five latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
+The counts reflect submitted files. No evaluator reports or scores are included. Each of the 105 builds from the six latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
 
 The gallery uses each prompt's number, title and decorative icon from [catalog.json](../prompts/catalog.json) across views and link previews.
 
@@ -206,7 +207,7 @@ The local gallery, a separate port, and an iframe do not provide security isolat
 
 Open **Models** to see one row per model, newest release first. A filled square opens the build for that prompt. Use the arrow keys to navigate, then press Enter. Select a model name for its complete collection or a prompt number for every submission to that prompt.
 
-Pick two or more entries in **Compare models**. Keep the shared prompt option on to compare matching work, or turn it off to see every prompt attempted by at least one selection. **Share selection** copies the model keys and this option. It leaves out search terms and local filters. For example, try [the five additions on shared prompts](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
+Pick two or more entries in **Compare models**. Keep the shared prompt option on to compare matching work, or turn it off to see every prompt attempted by at least one selection. **Share selection** copies the model keys and this option. It leaves out search terms and local filters. For example, try [five recent additions on shared prompts](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
 
 Select one model to browse its matching builds in a compact grid across prompts. It has three columns on desktop, two from 581–1100 pixels, and one on mobile. Each card identifies the prompt and offers its own **Look for** guidance, prompt text, source details, and implementation link. The model name and reported harness/setting appear once above the collection. Search, task, status, and sort controls continue to apply to this filtered grid.
 

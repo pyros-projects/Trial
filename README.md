@@ -57,7 +57,7 @@ Keep the benchmarks. Get your hands on the work.
 
 ## What you can do
 
-- **Compare models on one brief.** Pick two or more models in **Compare models**. Start with the prompts they share, or include every prompt they attempted. Use the arrows, swipe through the results or expand a prompt to see the full grid. **Share selection** copies a link to those models and your choice of prompts. [Try the five latest additions together](https://trial-by-pyro.netlify.app/#compare-models/all/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
+- **Compare models on one brief.** Pick two or more models in **Compare models**. Start with the prompts they share, or include every prompt they attempted. Use the arrows, swipe through the results or expand a prompt to see the full grid. **Share selection** copies a link to those models and your choice of prompts. [Try five recent additions together](https://trial-by-pyro.netlify.app/#compare-models/all/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
 - **See what each model built.** The [model index](https://trial-by-pyro.netlify.app/#models) maps models to prompts. Select a model to open its collection, a prompt number to compare entries, or a colored square to launch an app.
 - **Try a build.** Select a screenshot or **Run**. Switch models while keeping the same prompt and viewport. **Look for** suggests what to try. The info button opens the screenshot, source download and build details.
 - **Share a build, comparison, or model collection.** Choose **Copy link** on a card to share its maximized app, beside a prompt to share the expanded comparison, or in a model heading to share all of its builds. Each has its own title and screenshot preview.
@@ -155,6 +155,7 @@ Record the shared harness and setting in `results/<model>/model.toml`. Cards sho
 
 | Model | Release | Harness | Setting |
 |---|---|---|---|
+| Mistral 5 Nano | [2026-12-17](https://mistral.ai/news/mistral-5/) | [Pi](https://pi.dev/) | high |
 | Astra 6.3 | [2026-12-11](https://openai.com/index/introducing-gpt-6-3-astra/) | [Codex CLI](https://developers.openai.com/codex/cli) | persistent |
 | Gemini Neon | [2026-11-18](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/) | [Antigravity CLI](https://antigravity.google/) | xhigh |
 | Astra 6.2 | [2026-11-17](https://openai.com/index/introducing-gpt-6-2-astra-sol/) | [Codex CLI](https://developers.openai.com/codex/cli) | xhigh |
@@ -171,6 +172,8 @@ Record the shared harness and setting in `results/<model>/model.toml`. Cards sho
 | Opus 5 | [2026-07-24](https://www.anthropic.com/news/claude-opus-5) | [Claude Code](https://claude.com/product/claude-code) | Max |
 
 Qwen runs locally through [MTPLX](https://mtplx.com/) using [Youssofal's Optimized Speed quant](https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed). The model card describes dynamic 4-bit quantization with 8-bit attention; this setup is recorded separately from the harness and effort setting.
+
+Mistral 5 Nano is the public preview release. It runs locally with the expert weights in MXFP4 and the dense weights in Q8_0.
 
 These are the settings I used, with their original labels. They describe this collection; they aren't equivalent budgets or a complete record of each run. See the [model setup format](docs/results.md#shared-model-setup) to edit them. Selected setup fields are public; raw run metadata and evidence stay out of the website export.
 

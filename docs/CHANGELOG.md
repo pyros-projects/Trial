@@ -1,5 +1,10 @@
 # Changelog
 
+## Mistral 5 Nano • Flux Lab · 2026-12-18
+
+- Added [Flux Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/), Mistral 5 Nano’s fluid simulation. [Prompt 01](https://trial-by-pyro.netlify.app/compare/01-fluid-simulation/) now has fifteen submissions.
+- Mistral 5 Nano is the second model in the gallery that ran on a local machine, with Pi at `high`. **Setup** in the viewer shows the quantization.
+
 ## Gemini Carbon • Chronoforge · 2026-12-13
 
 - Added [Chronoforge](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/17-echo-loop-puzzler/), Gemini Carbon’s time-loop puzzle and level editor. [Prompt 17](https://trial-by-pyro.netlify.app/compare/17-echo-loop-puzzler/) now has ten submissions.

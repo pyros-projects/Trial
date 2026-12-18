@@ -186,6 +186,7 @@
     ['xAI', 'grok'],
     ['Z.ai', 'zai'],
     ['Alibaba / Qwen', 'qwen'],
+    ['Mistral AI', 'mistral'],
   ]);
 
   function modelMark(row) {
