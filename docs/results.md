@@ -37,23 +37,28 @@ The website publishes only the selected catalog fields, unchanged prompt bytes, 
 
 ## Included results
 
-The 2026-09-30 checkout contains 179 submitted HTML builds for all 24 tasks across nine model folders:
+The December 2026 snapshot contains 283 HTML builds across 14 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
 
-| Model folder | HTML builds | Task coverage |
-|---|---:|---|
-| `gpt-6.1_sol` | 24 | 01-24 |
-| `anthropic_opus55` | 24 | 01-24 |
-| `gpt-6_astra` | 24 | 01-24 |
-| `anthropic_opus5` | 14 | 01-14 |
-| `xai_grok4.6` | 24 | 01-24 |
-| `devin_swe2` | 24 | 01-24 |
-| `zai_glm5.3_flash` | 14 | 01-14 |
-| `google_gemini3.8_flash` | 24 | 01-24 |
-| `alibaba_qwen3.8_flash` | 7 | 01-06, 09 |
+| Model | Folder | HTML builds | Prompts |
+|---|---|---:|---|
+| Astra 6.3 | `gpt-6.3_astra` | 24 | 01–24 |
+| Gemini Neon | `google_gemini_neon` | 24 | 01–24 |
+| Astra 6.2 | `gpt-6.2_astra` | 24 | 01–24 |
+| Gemini Carbon | `google_gemini_carbon` | 17 | 01–17 |
+| Fable 5.2 | `anthropic_fable52` | 15 | 01–15 |
+| GPT-6.1 Sol | `gpt-6.1_sol` | 24 | 01–24 |
+| Opus 5.5 | `anthropic_opus55` | 24 | 01–24 |
+| SWE-2 | `devin_swe2` | 24 | 01–24 |
+| GPT-6 Astra | `gpt-6_astra` | 24 | 01–24 |
+| Gemini 3.8 Flash | `google_gemini3.8_flash` | 24 | 01–24 |
+| GLM 5.3 Flash | `zai_glm5.3_flash` | 14 | 01–14 |
+| Qwen 3.8 Flash | `alibaba_qwen3.8_flash` | 7 | 01–06, 09 |
+| Grok 4.6 | `xai_grok4.6` | 24 | 01–24 |
+| Opus 5 | `anthropic_opus5` | 14 | 01–14 |
 
-These are submitted artifacts, not verified passes. This snapshot includes no evaluator reports or scores. The gallery reads the files that are present, so its totals change as results are added.
+The counts reflect submitted files. No evaluator reports or scores are included. Each of the 103 builds from the five latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
 
-Prompt identities reuse the `icon` in [catalog.json](../prompts/catalog.json) throughout the showcase, model cards, filters, dialogs, live viewer, and share previews. Numbers and descriptive titles remain available; icons are decorative and keep the current model tint where a model owns the card or viewer.
+The gallery uses each prompt's number, title and decorative icon from [catalog.json](../prompts/catalog.json) across views and link previews.
 
 ## Build notices
 
@@ -187,9 +192,11 @@ HTML and submitted ZIP hashes are ordinary SHA-256 hashes of file bytes. Directo
 
 ## Use the local viewer
 
-Browse builds grouped by prompt and filter by model, task, status, or text. The track filter is only shown when the loaded catalog or results contain multiple tracks; stale selections from the retired Real Apps track reset to All tracks. Open a result to inspect its screenshot, live preview, source download, prompt, project manifest, evaluator checks, notes, metadata, and source hash. The prompt library supports reading and copying the full brief. CSV export and model-score summaries are available locally.
+**Showcase** groups builds by prompt. Press `/` to search. On a narrow screen, open the filter button next to search to select a prompt, model, order or status. The track filter appears when multiple tracks are available. **Random build** opens a runnable submission from your current results.
 
-Live artifacts load after an explicit action. Switching viewer tabs unloads an active iframe. The viewer offers desktop, tablet, and mobile viewport sizes.
+Choose a screenshot or **Run** to start a build. Use the info icon to inspect its screenshot, source, prompt and SHA-256. The local gallery also exposes project manifests, evaluator checks, notes, metadata, model-score summaries and CSV export. **Prompts** lets you read and copy each full brief.
+
+The live viewer opens on demand. Switch between submissions for the same prompt without changing viewport size. Use **Look for** to see what to try and **Setup** to inspect the model configuration. Leaving the preview unloads the frame.
 
 For a legacy source-project submission, review the source and declared commands, start it manually, then set an explicit HTTP(S) loopback `preview_url` with a port. The gallery never installs or starts applications. Use a dedicated top-level browser context for authentication, offline state, concurrent-user tests, or an app whose embedding policy prevents iframe previews.
 
@@ -197,15 +204,19 @@ The local gallery, a separate port, and an iframe do not provide security isolat
 
 ## Compare results
 
-Select one model to browse its matching builds in a compact grid across prompts: three columns on desktop, two from 581–1100 pixels, and one on mobile. Each card identifies the prompt and offers its own **Look for** guidance, prompt text, source details, and implementation link. The model name and reported harness/setting appear once above the collection. Search, task, status, and sort controls continue to apply to this filtered grid.
+Open **Models** to see one row per model, newest release first. A filled square opens the build for that prompt. Use the arrow keys to navigate, then press Enter. Select a model name for its complete collection or a prompt number for every submission to that prompt.
+
+Pick two or more entries in **Compare models**. Keep the shared prompt option on to compare matching work, or turn it off to see every prompt attempted by at least one selection. **Share selection** copies the model keys and this option. It leaves out search terms and local filters. For example, try [the five additions on shared prompts](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
+
+Select one model to browse its matching builds in a compact grid across prompts. It has three columns on desktop, two from 581–1100 pixels, and one on mobile. Each card identifies the prompt and offers its own **Look for** guidance, prompt text, source details, and implementation link. The model name and reported harness/setting appear once above the collection. Search, task, status, and sort controls continue to apply to this filtered grid.
 
 Choose **Expand** in the model heading to open its complete collection, including builds outside the current search or task filter. **Copy link** shares the same complete collection. Public links use `/models/<model-key>/` and carry a model title, build/prompt counts, and a compact preview from up to three different prompts. The browser opens `/#model/<model-key>`; local links use that hash directly. Shared model collections ignore saved filters. Closing a build returns to the collection, even after switching models within the live viewer; closing the collection restores the underlying gallery filters and focus. The link follows the model folder key, so changing its display label does not break it.
 
 ![Expanded Opus collection with prompt titles, three cards per row, and sharing controls](model-collection-preview.png)
 
-**Recorded builds only** is enabled by default. It hides empty model columns, including missing submissions and builds excluded by other filters. Turn it off to show the labeled placeholders. The control is available in the showcase filters and the expanded comparison bar; both share one preference saved in your browser. **Reset** restores the default. Shared comparison links honor this preference while showing all submitted models independently of search, model, and task filters.
+**Recorded only** is enabled by default. It hides empty model columns, including missing submissions and builds excluded by other filters. Turn it off to show the labeled placeholders. The control is available in the showcase filters and the expanded comparison bar; both share one preference saved in your browser. **Reset** restores the default. Shared comparison links honor this preference while showing all submitted models independently of search, model, and task filters.
 
-Each prompt keeps visible models in the configured order, with three columns above 1100 pixels, two from 581–1100 pixels, and one at 580 pixels or below. The arrows move one model at a time; the range label counts the visible lineup. Native horizontal scrolling and touch swipes work too. Focus the comparison row to use Left/Right or Home/End. Repeated attempts stay together in one model column.
+Each prompt shows models in release order, with three columns above 1100 pixels, two from 581–1100 pixels, and one at 580 pixels or below. The arrows move one model at a time; the range label counts the visible lineup. Native horizontal scrolling and touch swipes work too. Focus the comparison row to use Left/Right or Home/End. Repeated attempts stay together in one model column.
 
 Choose **Expand** to see every entry for one prompt in a full-screen grid. Models flow into as many rows as needed, with three columns on desktop, two from 581–1100 pixels, and one on mobile. Scroll vertically to reach later rows; the expanded view has no horizontal paging. Read the prompt, inspect builds, open live apps, or copy implementation links from there. Closing a nested viewer returns to the comparison; closing the comparison restores the main page's filters, position, and focus. Shared implementation URLs continue to open the selected app directly.
 

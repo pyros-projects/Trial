@@ -35,9 +35,11 @@ try {
     }
     $env:CI = 'true'
     $env:NETLIFY_TELEMETRY_DISABLED = '1'
-    if ($SiteName) { $env:NETLIFY_SITE_ID = $null }
+    # Scope the status check to the requested project, even in an unlinked checkout.
+    $env:NETLIFY_SITE_ID = if ($SiteName) { $null } else { $SiteId }
     $statusText = & $netlify status --json
     $statusExitCode = $LASTEXITCODE
+    if ($SiteId) { $env:NETLIFY_SITE_ID = $previousSiteId }
     $status = ($statusText -join "`n") | ConvertFrom-Json
     if (-not $status.loggedIn) { throw 'Netlify is not authenticated. Run netlify login and try again.' }
     if ($statusExitCode -ne 0 -and $status.error.code -ne 'NOT_LINKED') {
@@ -66,12 +68,26 @@ try {
             throw 'Could not resolve the existing site name. Verify -SiteId and configure artifactOrigin for that site.'
         }
         $targetName = $targetSites[0].name
-        $expectedOrigin = "https://builds--$targetName.netlify.app"
-        if ($artifactOrigin.TrimEnd('/') -cne $expectedOrigin) {
-            throw "appsettings.artifactOrigin must match the target site: $expectedOrigin"
+        $artifactName = "$targetName-builds"
+        $artifactAlias = $null
+        if ($artifactOrigin.TrimEnd('/') -ceq "https://$artifactName.netlify.app") {
+            $buildSites = @($sites | Where-Object { $_.name -ceq $artifactName })
+            if ($buildSites.Count -ne 1 -or -not $buildSites[0].id -or $buildSites[0].id -eq $SiteId) {
+                throw "Could not resolve a separate Netlify site for artifactOrigin: $artifactName"
+            }
+            $artifactId = $buildSites[0].id
+        } elseif ($artifactOrigin.TrimEnd('/') -ceq "https://builds--$targetName.netlify.app") {
+            $artifactName = $targetName
+            $artifactId = $SiteId
+            $artifactAlias = 'builds'
+        } else {
+            throw "appsettings.artifactOrigin must name the companion site or the builds alias for $targetName"
         }
-        $artifactAlias = if ($Production) { 'builds' } else { 'builds-preview' }
-        $buildParameters.ArtifactOrigin = "https://$artifactAlias--$targetName.netlify.app"
+        $buildParameters.ArtifactOrigin = $artifactOrigin
+        if (-not $Production) {
+            $artifactAlias = 'builds-preview'
+            $buildParameters.ArtifactOrigin = "https://$artifactAlias--$artifactName.netlify.app"
+        }
     }
     & (Join-Path $PSScriptRoot 'build-site.ps1') @buildParameters
     if ($artifactOrigin) {
@@ -85,7 +101,9 @@ try {
             [IO.File]::WriteAllText((Join-Path $artifactStage 'netlify.toml'), "[build]`n  publish = `"public`"`n", [Text.UTF8Encoding]::new($false))
             Push-Location $artifactStage
             try {
-                & $netlify deploy --dir public --no-build --json --timeout 600 --site $SiteId --alias $artifactAlias
+                $artifactArgs = @('deploy', '--dir', 'public', '--no-build', '--json', '--timeout', '600', '--site', $artifactId)
+                if ($artifactAlias) { $artifactArgs += @('--alias', $artifactAlias) } else { $artifactArgs += '--prod' }
+                & $netlify @artifactArgs
                 if ($LASTEXITCODE -ne 0) { throw "Netlify artifact deploy failed with exit code $LASTEXITCODE. Gallery was not deployed." }
             } finally {
                 Pop-Location

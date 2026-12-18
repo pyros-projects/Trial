@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Black Hole &amp; Gravitational Lensing Explorer</title>
+<style>
+:root{
+  --bg:#04050a; --panel:#0a0c15; --glass:rgba(8,10,18,.80); --line:rgba(255,255,255,.085); --line2:rgba(255,255,255,.17);
+  --text:#dde2ee; --muted:#8f97ab; --dim:#5f6779; --accent:#ffb25e; --accent2:#ff8a3c; --cool:#7cc9ff;
+  --bad:#ff6577; --good:#74e0a7; --warn:#ffd166;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --panel-w:344px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:13px/1.4 var(--sans);overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none !important}
+#app{position:fixed;inset:0;display:flex}
+#stage{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:crosshair;outline:none}
+#gl.dragging{cursor:grabbing}
+#gl:focus-visible{box-shadow:inset 0 0 0 1px rgba(255,178,94,.55)}
+#ov{pointer-events:none}
+.lb{position:absolute;left:0;right:0;height:0;background:#000;pointer-events:none;transition:height .5s cubic-bezier(.2,.7,.2,1);z-index:1}
+.lb-t{top:0}.lb-b{bottom:0}
+#app.letterbox .lb{height:calc((100% - min(100%, 100vw / 2.39)) / 2);min-height:8%}
+
+/* ---------- stage chrome ---------- */
+#left{position:absolute;left:12px;top:12px;bottom:66px;width:min(336px,calc(100% - 24px));display:flex;flex-direction:column;justify-content:space-between;gap:10px;pointer-events:none;z-index:3}
+#left>*{pointer-events:auto}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+#hud{align-self:flex-start;padding:8px 10px 8px;font:11px/1.5 var(--mono);font-variant-numeric:tabular-nums;min-width:216px;max-width:100%}
+#hud h2{margin:0 0 4px;font:600 9.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:6px}
+#hud h2 i{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good);display:inline-block}
+#hud.paused h2 i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+#hud dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 10px}
+#hud dt{color:var(--dim);letter-spacing:.06em}
+#hud dd{margin:0;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud dd b{font-weight:600;color:#fff}
+#hud .big{font-size:15px;line-height:1.2;color:#fff;font-weight:600}
+#app.nohud #hud{display:none}
+
+#legend{position:absolute;right:12px;top:12px;width:232px;padding:8px 10px;z-index:3;font-size:11px}
+#legend h3{margin:0 0 5px;font:600 9.5px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--cool)}
+#legend canvas{display:block;width:100%;height:10px;border-radius:3px;border:1px solid var(--line2)}
+#legend .ticks{display:flex;justify-content:space-between;font:10px/1.4 var(--mono);color:var(--muted);margin-top:2px}
+#legend p{margin:5px 0 0;color:var(--muted);line-height:1.35}
+#legend ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#legend li{display:flex;align-items:center;gap:7px;color:var(--text)}
+#legend li i{width:11px;height:11px;border-radius:3px;border:1px solid var(--line2);flex:none}
+#legend li span{margin-left:auto;font:10px var(--mono);color:var(--muted)}
+
+#inspector{display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden}
+#inspector header{display:flex;align-items:center;gap:8px;padding:8px 10px 6px;border-bottom:1px solid var(--line)}
+#inspector header h3{margin:0;font:600 9.5px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--cool);flex:1}
+#inspector .body{overflow:auto;padding:8px 10px 10px;min-height:0}
+#insp-out{display:inline-flex;align-items:center;gap:6px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);font-size:11.5px}
+#insp-out i{width:8px;height:8px;border-radius:50%;background:var(--cool)}
+#insp-sub{color:var(--muted);font-size:11px;margin:4px 0 6px}
+#insp-brief{display:none;font:11px/1.5 var(--mono);color:var(--muted);margin-top:5px}
+#inspector.min{align-self:flex-start;max-width:100%}
+#inspector.min .body>*{display:none}
+#inspector.min .body>#insp-out{display:inline-flex}
+#inspector.min .body>#insp-brief{display:block}
+#inspector.min #insp-min svg{transform:rotate(180deg)}
+#diagram{display:block;width:100%;aspect-ratio:16/9;border-radius:7px;border:1px solid var(--line);background:#05060b;margin:0 0 7px}
+#insp-vals{margin:0;display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font:11px/1.55 var(--mono);font-variant-numeric:tabular-nums}
+#insp-vals dt{color:var(--dim)}
+#insp-vals dd{margin:0;color:var(--text)}
+#insp-vals dd em{font-style:normal;color:var(--muted)}
+.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;color:var(--text)}
+.chk input{appearance:none;-webkit-appearance:none;width:15px;height:15px;border-radius:4px;border:1px solid var(--line2);background:#0e111c;margin:0;display:grid;place-items:center;cursor:pointer;flex:none}
+.chk input:checked{background:var(--accent);border-color:var(--accent)}
+.chk input:checked::after{content:"";width:8px;height:4px;border:2px solid #1b1206;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.chk input:focus-visible{outline:2px solid var(--cool);outline-offset:1px}
+.chk small{color:var(--muted)}
+
+#toolbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:5px;max-width:calc(100% - 16px);z-index:4;border-radius:12px}
+.ib{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;color:var(--text)}
+.ib:hover{background:rgba(255,255,255,.07)}
+.ib:focus-visible,.btn:focus-visible,select:focus-visible,.tab:focus-visible,.seg button:focus-visible{outline:2px solid var(--cool);outline-offset:1px}
+.ib[aria-pressed=true]{background:rgba(255,178,94,.16);border-color:rgba(255,178,94,.5);color:var(--accent)}
+.ib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+select{appearance:none;-webkit-appearance:none;background:#0e111c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238f97ab' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center;border:1px solid var(--line2);border-radius:8px;height:34px;padding:0 26px 0 10px;cursor:pointer;min-width:0;max-width:176px;text-overflow:ellipsis}
+select:hover{border-color:rgba(255,255,255,.3)}
+.sep{width:1px;height:20px;background:var(--line2);flex:none}
+
+#toast{position:absolute;left:50%;bottom:66px;transform:translate(-50%,8px);padding:6px 12px;border-radius:999px;background:rgba(12,14,24,.92);border:1px solid var(--line2);font-size:12px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:5;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#splash{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#0b0d18 0,#020308 70%);z-index:8;transition:opacity .6s;text-align:center}
+#splash.gone{opacity:0;pointer-events:none}
+#splash div{color:var(--muted);letter-spacing:.2em;text-transform:uppercase;font-size:11px}
+#splash b{display:block;width:54px;height:54px;margin:0 auto 18px;border-radius:50%;border:2px solid rgba(255,178,94,.2);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- control panel ---------- */
+#panel{width:var(--panel-w);flex:none;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0;z-index:6}
+#app.panel-closed #panel{display:none}
+#panel>header{padding:13px 16px 10px;display:flex;align-items:baseline;gap:10px}
+#panel>header h1{margin:0;font:650 12px/1.2 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#fff}
+#panel>header span{font-size:10.5px;color:var(--dim);letter-spacing:.04em;margin-left:auto;white-space:nowrap}
+.tabs{display:flex;padding:0 8px;gap:2px;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:8px 2px 7px;cursor:pointer;color:var(--muted);font-size:11.5px;letter-spacing:.03em;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.panes{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#2a3042 transparent}
+.pane{padding:4px 16px 20px}
+.sec{margin:14px 0 4px;font:600 9.5px/1.2 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:8px}
+.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+.row{display:grid;grid-template-columns:1fr auto;gap:1px 8px;align-items:center;padding:4px 0 3px}
+.row>label{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row>label small{color:var(--dim);font-size:10.5px;margin-left:4px}
+.num{width:74px;height:22px;background:#0e111c;border:1px solid var(--line);border-radius:5px;padding:0 5px;text-align:right;font:11px var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);-moz-appearance:textfield;appearance:textfield}
+.num::-webkit-outer-spin-button,.num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.num:focus{outline:none;border-color:var(--accent)}
+input[type=range]{grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent2) 0,var(--accent) var(--fill,50%),#262b3b var(--fill,50%))}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:#262b3b}
+input[type=range]::-moz-range-progress{height:3px;border-radius:2px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;border:0;margin-top:-5px;box-shadow:0 0 0 3px rgba(255,178,94,.25)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 3px rgba(255,178,94,.25)}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(124,201,255,.6)}
+input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px rgba(124,201,255,.6)}
+.hint{font-size:11px;color:var(--muted);line-height:1.4;margin:4px 0 2px}
+.btn{height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--line2);background:#0e111c;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-width:0}
+.btn:hover{border-color:rgba(255,255,255,.34);background:#131726}
+.btn[aria-pressed=true]{background:rgba(255,178,94,.15);border-color:rgba(255,178,94,.55);color:var(--accent)}
+.btn.primary{background:linear-gradient(180deg,#ffbd73,#f59a3d);color:#1c1205;border-color:transparent;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.grid2 .btn{width:100%}
+.seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;margin:6px 0;background:#0e111c}
+.seg button{flex:1;height:28px;background:none;border:0;border-left:1px solid var(--line);cursor:pointer;font-size:11.5px;color:var(--muted);padding:0 4px;min-width:0}
+.seg button:first-child{border-left:0}
+.seg button[aria-checked=true]{background:rgba(255,178,94,.16);color:var(--accent)}
+.kv{margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#080a12;display:grid;grid-template-columns:auto 1fr;gap:1px 12px;font:11px/1.6 var(--mono);font-variant-numeric:tabular-nums}
+.kv dt{color:var(--dim)}.kv dd{margin:0;text-align:right;color:var(--text)}
+.modes{display:grid;gap:3px;margin:6px 0}
+.modes label{display:grid;grid-template-columns:18px 1fr;gap:1px 6px;align-items:baseline;padding:6px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:#0b0d16}
+.modes label:hover{border-color:var(--line2)}
+.modes input{position:absolute;opacity:0;pointer-events:none}
+.modes kbd{font:10px var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:4px;width:16px;height:16px;display:grid;place-items:center}
+.modes b{font-weight:550;font-size:12px}
+.modes small{grid-column:2;color:var(--muted);font-size:10.5px;line-height:1.3}
+.modes label:has(input:checked){border-color:rgba(255,178,94,.6);background:rgba(255,178,94,.09)}
+.modes label:has(input:checked) b{color:var(--accent)}
+.modes label:has(input:focus-visible){outline:2px solid var(--cool);outline-offset:1px}
+.checks{display:grid;gap:7px;margin:8px 0}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line2);vertical-align:-2px;margin-left:6px}
+
+/* ---------- dialogs ---------- */
+#fatal,#modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(2,3,8,.86)}
+#fatal{background:radial-gradient(circle at 50% 30%,#141022 0,#020308 70%)}
+.dlg{width:min(680px,100%);max-height:100%;overflow:auto;background:#0b0d16;border:1px solid var(--line2);border-radius:14px;padding:22px 24px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.dlg h2{margin:0 0 8px;font-size:17px;color:#fff;letter-spacing:.01em}
+.dlg p{color:var(--text);line-height:1.55;margin:8px 0}
+.dlg ul{margin:8px 0;padding-left:20px;color:var(--muted);line-height:1.6}
+.dlg pre{background:#05060b;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:11px/1.5 var(--mono);color:#ffb8c0;overflow:auto;max-height:240px;white-space:pre-wrap;word-break:break-word}
+.dlg .tag{display:inline-block;font:600 10px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--bad);border:1px solid rgba(255,101,119,.45);border-radius:999px;padding:3px 9px;margin-bottom:10px}
+.dlg table{width:100%;border-collapse:collapse;font:11.5px/1.5 var(--mono);margin:8px 0}
+.dlg th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line2);padding:4px 6px}
+.dlg td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.dlg td.ok{color:var(--good)}.dlg td.no{color:var(--bad)}
+.dlg kbd{font:11px var(--mono);border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:var(--accent);background:#0e111c}
+.dlg .cols{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:8px 0;align-items:baseline}
+.dlg .cols span{color:var(--muted)}
+
+/* ---------- narrow / mobile ---------- */
+@media (max-width:760px){
+  #app{flex-direction:column}
+  #panel{width:auto;height:46dvh;border-left:0;border-top:1px solid var(--line)}
+  #app.panel-closed #panel{display:flex;height:auto}
+  #app.panel-closed #panel .panes{display:none}
+  #panel>header{display:none}
+  .tab{padding:11px 2px 9px}
+  #left{left:8px;top:8px;bottom:58px;width:calc(100% - 16px)}
+  #hud{font-size:10px;min-width:0;padding:6px 8px;max-width:calc(100% - 156px)}
+  #hud .big{font-size:13px}
+  #legend{right:8px;top:8px;width:142px;padding:6px 8px;font-size:10px}
+  #legend p{display:none}
+  #inspector{max-height:62%}
+  #diagram{aspect-ratio:2/1}
+  #toolbar{bottom:8px;gap:3px;padding:4px}
+  #toast{bottom:58px}
+  select{max-width:104px;padding-left:8px}
+  .sep{display:none}
+}
+@media (max-width:760px) and (max-height:520px){ #panel{height:56dvh} }
+@media (prefers-reduced-motion:reduce){ .lb,#toast,#splash{transition:none} }
+</style>
+</head>
+<body>
+<div id="app" class="panel-open">
+  <main id="stage">
+    <canvas id="gl" tabindex="0" aria-label="Black hole view. Drag to orbit, right-drag or shift-drag to pan, wheel or pinch to zoom, click or tap to select a ray."></canvas>
+    <canvas id="ov" aria-hidden="true"></canvas>
+    <div class="lb lb-t"></div><div class="lb lb-b"></div>
+
+    <div id="left">
+      <section id="hud" class="card" aria-label="Performance overlay">
+        <h2><i></i><span id="hud-state">Running</span></h2>
+        <dl>
+          <dt>FPS</dt><dd><span class="big" id="hud-fps">–</span> <span id="hud-ms"></span></dd>
+          <dt>RENDER</dt><dd id="hud-res">–</dd>
+          <dt>STEPS</dt><dd id="hud-steps">–</dd>
+          <dt>QUALITY</dt><dd id="hud-q">–</dd>
+          <dt>MODE</dt><dd id="hud-mode">–</dd>
+          <dt>CAMERA</dt><dd id="hud-cam">–</dd>
+          <dt>TIME</dt><dd id="hud-time">–</dd>
+        </dl>
+      </section>
+
+      <section id="inspector" class="card" aria-label="Selected ray inspector" hidden>
+        <header>
+          <h3 id="insp-title">Selected ray</h3>
+          <label class="chk" title="Re-cast the ray through the same screen pixel whenever the camera moves, instead of keeping it fixed in space"><input type="checkbox" id="insp-follow"><small>follow pixel</small></label>
+          <button class="ib" id="insp-min" aria-label="Collapse ray inspector" aria-expanded="true" title="Collapse / expand the inspector" style="width:24px;height:24px"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="ib" id="insp-close" aria-label="Clear selected ray" title="Clear selected ray (Esc)" style="width:24px;height:24px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </header>
+        <div class="body">
+          <div id="insp-out"><i></i><span>–</span></div>
+          <div id="insp-brief"></div>
+          <div id="insp-sub"></div>
+          <canvas id="diagram" aria-label="Trajectory diagram of the selected ray"></canvas>
+          <dl id="insp-vals"></dl>
+        </div>
+      </section>
+    </div>
+
+    <section id="legend" class="card" aria-label="Visualization legend"></section>
+
+    <div id="toolbar" class="card" role="toolbar" aria-label="Quick controls">
+      <button class="ib" id="tb-pause" aria-pressed="false" aria-label="Pause simulation" title="Pause / resume (Space)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <select id="tb-mode" aria-label="Visualization mode" title="Visualization mode (keys 1–7)"></select>
+      <select id="tb-preset" aria-label="Camera preset" title="Camera preset (C to cycle)"></select>
+      <span class="sep"></span>
+      <button class="ib" id="tb-orbit" aria-pressed="false" aria-label="Auto-orbit" title="Auto-orbit (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2"/><path d="M19 8l2 2-3 1"/></svg></button>
+      <button class="ib" id="tb-reset" aria-label="Reset view" title="Reset camera (R)"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
+      <button class="ib" id="tb-help" aria-label="About and keyboard shortcuts" title="About &amp; shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01"/></svg></button>
+      <button class="ib" id="tb-panel" aria-pressed="true" aria-label="Toggle control panel" title="Show / hide controls (H)"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg></button>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="splash"><div><b></b>Compiling geodesic shaders</div></div>
+  </main>
+
+  <aside id="panel" aria-label="Controls">
+    <header><h1>Black Hole Explorer</h1><span>Kerr geodesics · WebGL2</span></header>
+    <div class="tabs" role="tablist" aria-label="Control groups" id="tabs"></div>
+    <div class="panes" id="panes"></div>
+  </aside>
+</div>
+
+<div id="fatal" role="alert" hidden><div class="dlg" id="fatal-body"></div></div>
+<div id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" id="modal-body" tabindex="-1"></div></div>
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   Black Hole & Gravitational Lensing Explorer
+   Everything (markup, styles, shaders, procedural textures, logic) lives
+   in this one file. No network access, no external assets.
+   ===================================================================== */
+
+/* ---------- constants shared between JavaScript and GLSL ---------- */
+const PLK = [640, 545, 455].map(l => 1.43877688e7 / l);           // hc/(k*lambda) in Kelvin for R,G,B bands
+const PLK_WB = PLK.map(c => Math.exp(c / 6500) - 1);              // white balance: 6500 K -> (1,1,1)
+const RAMP_HEAT = [[0.001,0.000,0.014],[0.259,0.039,0.408],[0.576,0.149,0.404],[0.867,0.318,0.227],[0.988,0.647,0.039],[0.988,1.000,0.643]];
+const RAMP_TURBO = [[0.188,0.071,0.231],[0.275,0.525,0.984],[0.102,0.894,0.714],[0.643,0.988,0.235],[0.984,0.725,0.220],[0.890,0.267,0.039],[0.478,0.016,0.012]];
+const CLS_COL = { esc:[0.07,0.16,0.42], lens:[0.16,0.72,0.86], cap:[0.02,0.02,0.03], disk:[0.98,0.60,0.14], fail:[1.0,0.10,0.85], nan:[1.0,1.0,1.0] };
+const COL_HOR = [1.0,0.36,0.42], COL_PH = [1.0,0.82,0.40], COL_PLANE = [0.44,0.89,0.76], COL_RAY = [0.49,0.79,1.0];
+const glv = a => 'vec3(' + a.map(v => v.toFixed(4)).join(',') + ')';
+const NSUB_MAX = 8;
+
+/* ---------- shaders ---------- */
+const VS = `#version 300 es
+layout(location=0) in vec2 aPos;
+out vec2 vUv;
+void main(){ vUv = aPos*0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+const TRACE_FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler3D;
+out vec4 outColor;
+
+uniform sampler2D uPrev;      // previous accumulation buffer
+uniform sampler3D uNoise;     // 32^3 procedural value-noise lattice
+uniform vec2  uRes;           // internal render size (px)
+uniform vec2  uJitter;        // sub-pixel jitter (px)
+uniform float uBlend;         // temporal accumulation weight of this frame
+uniform vec3  uCamPos;        // camera position, black-hole frame
+uniform mat3  uCamRot;        // camera right/up/forward, black-hole frame
+uniform vec2  uTanFov;
+uniform mat3  uSkyRot;        // black-hole frame -> world (star field) frame
+uniform float uM;             // mass
+uniform float uA;             // Kerr-Schild spin of the traced (time-reversed) spacetime = -chi*M
+uniform float uRcap;          // absorbing radius (horizon * user scale)
+uniform float uRhor;          // physical outer horizon r+
+uniform float uRph;           // photon-sphere radius (mean of pro/retrograde orbits)
+uniform float uRisco;
+uniform float uResc;          // radius beyond which outgoing rays are finished analytically
+uniform float uRin;
+uniform float uRout;
+uniform float uThick;         // disk scale height H / r
+uniform float uTemp;          // peak disk temperature (K)
+uniform float uTurb;
+uniform float uOpacity;       // face-on optical depth
+uniform float uDiskOn;
+uniform float uDopp;
+uniform float uRedsh;
+uniform float uTime;
+uniform float uFlowP;
+uniform float uStepScale;
+uniform int   uMaxSteps;
+uniform int   uDiskSamples;
+uniform int   uMode;          // 0 final, 1 steps, 2 deflection, 3 g-factor, 4 disk coords, 5 distance, 6 classification
+uniform int   uOut;           // 0 image, 1 statistics (bytes), 2 probe (floats)
+uniform int   uGrid;          // lensed guides: 1 horizon, 2 photon shell, 4 disk plane
+uniform float uGridStep;
+uniform vec2  uProbePx;
+uniform float uSeed;
+uniform float uStarGain;
+uniform float uPixAngle;
+uniform float uLDR;
+uniform float uPlanckNorm;
+uniform vec2  uDistRange;
+
+const float PI = 3.14159265358979;
+const float TAU = 6.28318530717959;
+const vec3 HEAT[6] = vec3[6](${RAMP_HEAT.map(glv).join(',')});
+const vec3 TURBO[7] = vec3[7](${RAMP_TURBO.map(glv).join(',')});
+
+vec3 rampHeat(float t){ t = clamp(t, 0.0, 1.0)*5.0; float i = min(floor(t), 4.0); int k = int(i); return mix(HEAT[k], HEAT[k + 1], t - i); }
+vec3 rampTurbo(float t){ t = clamp(t, 0.0, 1.0)*6.0; float i = min(floor(t), 5.0); int k = int(i); return mix(TURBO[k], TURBO[k + 1], t - i); }
+vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(fract(h + vec3(0.0, 0.6666667, 0.3333333))*6.0 - 3.0) - 1.0, 0.0, 1.0); return v*mix(vec3(1.0), k, s); }
+float gline(float v, float w){ return 1.0 - smoothstep(0.0, w, abs(fract(v + 0.5) - 0.5)); }
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 hash33(vec3 p){ p = fract(p*vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx)*p.zyx); }
+
+float vnoise(vec3 p){
+  vec3 i = floor(p); vec3 f = p - i; f = f*f*(3.0 - 2.0*f);
+  return textureLod(uNoise, (i + f + 0.5)*(1.0/32.0), 0.0).r;
+}
+float fbm(vec3 p){
+  float s = 0.40*vnoise(p);
+  s += 0.28*vnoise(p*2.03 + vec3(3.1, 7.7, 1.3));
+  s += 0.19*vnoise(p*4.01 + vec3(11.2, 5.4, 9.1));
+  s += 0.13*vnoise(p*8.07 + vec3(2.7, 13.9, 4.6));
+  return s;
+}
+
+// Planck spectral radiance sampled in three bands, white-balanced so that 6500 K = (1,1,1).
+// A blackbody seen through a frequency shift g is again a blackbody at g*T, so this
+// one function carries colour shift and relativistic beaming together.
+vec3 planck(float T){
+  vec3 xx = vec3(${PLK.map(v => v.toFixed(2)).join(',')})/max(T, 150.0);
+  return vec3(${PLK_WB.map(v => v.toFixed(4)).join(',')})/(exp(min(xx, vec3(70.0))) - 1.0);
+}
+
+// ---- Kerr-Schild null geodesics, Hamiltonian form (spin axis +y) ----
+// g^{mu nu} = eta^{mu nu} - f l^mu l^nu ;  H = (-E^2 + |p|^2 - f (E + l.p)^2)/2 with E = 1
+void geo(in vec3 x, in vec3 p, out vec3 dx, out vec3 dp, out float r){
+  float a = uA; float a2 = a*a; float y2 = x.y*x.y;
+  float b = dot(x, x) - a2;
+  float D = max(sqrt(b*b + 4.0*a2*y2), 1.0e-9);
+  float r2 = max(0.5*(b + D), 1.0e-9);
+  r = sqrt(r2);
+  float A = r2 + a2; float iA = 1.0/A;
+  vec3 l = vec3((r*x.x - a*x.z)*iA, x.y/r, (r*x.z + a*x.x)*iA);
+  float W = r2*r2 + a2*y2;
+  float f = 2.0*uM*r2*r/W;
+  float L = 1.0 + dot(l, p);
+  float fL = f*L;
+  dx = p - fL*l;
+  float iD = 1.0/(r*D);
+  vec3 gr = vec3(r2*x.x, A*x.y, r2*x.z)*iD;                        // grad r
+  float k = 3.0*a2*y2 - r2*r2;
+  vec3 gf = (2.0*uM*r2/(W*W))*(k*gr - vec3(0.0, 2.0*a2*x.y*r, 0.0)); // grad f
+  float S = x.x*p.x + x.z*p.z;
+  float N = r*S + a*(x.x*p.z - x.z*p.x);
+  float q = S*iA - 2.0*r*N*iA*iA - x.y*p.y/r2;
+  vec3 gG = q*gr + vec3((r*p.x + a*p.z)*iA, p.y/r, (r*p.z - a*p.x)*iA); // grad (l.p) at fixed p
+  dp = (0.5*L*L)*gf + fL*gG;
+}
+
+// frequency ratio factors for gas on circular equatorial orbits (signed spin, disk angular momentum +y)
+void gfac(float rho, float Ly, out float gg, out float gd){
+  float aAct = -uA; float sm = sqrt(uM);
+  float rc = max(rho, uRisco); float rc15 = rc*sqrt(rc);
+  float om = sm/(rc15 + aAct*sm);
+  float q = 1.0 - 3.0*uM/rc + 2.0*aAct*sm/rc15;
+  float ut = (1.0 + aAct*sm/rc15)/sqrt(max(q, 1.0e-3));
+  float fall = 1.0;
+  if (rho < uRisco) fall = sqrt(clamp((rho - uRhor)/max(uRisco - uRhor, 1.0e-3), 0.0, 1.0)); // plunging-region fade
+  gg = fall/ut;                               // gravitational + time-dilation part
+  gd = 1.0/max(1.0 + om*Ly, 0.05);            // line-of-sight Doppler part
+}
+float gApply(float gg, float gd, float gcam){ return pow(max(gg*gcam, 1.0e-4), uRedsh)*pow(gd, uDopp); }
+
+// advected turbulence: fbm in (azimuth, log r) co-rotating with the local Keplerian flow,
+// two phase-shifted layers cross-faded so differential rotation never winds up indefinitely
+float turb(float rho, float phi, float yn){
+  float sm = sqrt(uM);
+  float om = sm/(rho*sqrt(rho) - uA*sm);
+  float lr = log(rho)*15.0 + yn*0.22;
+  float tc = uTime/uFlowP;
+  float c0 = floor(tc); float f0 = tc - c0;
+  float c1 = floor(tc + 0.5); float f1 = tc + 0.5 - c1;
+  float w0 = 1.0 - abs(2.0*f0 - 1.0); float w1 = 1.0 - w0;
+  float a0 = phi - om*(f0 - 0.5)*uFlowP + c0*2.3999;
+  float a1 = phi - om*(f1 - 0.5)*uFlowP + c1*2.3999 + 1.3;
+  float n0 = fbm(vec3(cos(a0)*2.3, sin(a0)*2.3, lr + c0*0.37));
+  float n1 = fbm(vec3(cos(a1)*2.3, sin(a1)*2.3, lr + c1*0.37 + 5.2));
+  float v = (n0*w0 + n1*w1 - 0.5)/sqrt(w0*w0 + w1*w1);
+  float rings = vnoise(vec3(log(rho)*34.0, 0.5, 7.5)) - 0.5;
+  return clamp(v*3.3 + rings*0.6 + 0.5, 0.0, 1.0);
+}
+
+void diskSample(vec3 q, float Ly, float gcam, out float sig, out vec3 S){
+  sig = 0.0; S = vec3(0.0);
+  float rho = length(q.xz);
+  float win = smoothstep(uRin, uRin*1.05 + 0.12, rho)*(1.0 - smoothstep(uRout*0.70, uRout, rho));
+  if (win <= 0.0) return;
+  float H = uThick*rho;
+  float yn = q.y/H;
+  float vert = exp(-0.5*yn*yn);
+  float phi = atan(-q.z, q.x);
+  float tv = 0.5;
+  if (uTurb > 0.001) tv = turb(rho, phi, yn);
+  float dens = win*mix(1.0, 0.03 + 3.0*tv*tv*tv + 0.5*tv, uTurb);
+  sig = uOpacity*dens*vert/(2.5066*H);
+  float xr = rho/uRin;
+  float tp = pow(xr, -0.75)*pow(max(1.0 - inversesqrt(xr), 0.0), 0.25)*2.0496;   // Novikov-Thorne-like profile, peak = 1
+  float Te = uTemp*tp*(1.0 + 0.28*uTurb*(tv - 0.5));
+  float gg; float gd; gfac(rho, Ly, gg, gd);
+  S = planck(gApply(gg, gd, gcam)*Te)*(uPlanckNorm*mix(1.0, 0.35 + 1.45*tv, uTurb));
+}
+
+vec3 starLayer(vec3 d, float scale, float seed, float dens){
+  vec3 pp = d*scale; vec3 c = floor(pp);
+  vec3 h = hash33(c + seed); vec3 h2 = hash33(c*1.37 + seed + 17.0);
+  float sz = clamp(uPixAngle*scale*0.85, 0.045, 0.16);
+  vec3 dv = pp - (c + 0.5 + (h - 0.5)*clamp(1.0 - 4.4*sz, 0.25, 0.72));
+  float I = exp(-dot(dv, dv)/(sz*sz))*(0.002025/(sz*sz));
+  float mag = 0.22 + 14.0*pow(h2.x, 9.0);
+  vec3 sc = planck(2600.0 + 13000.0*h2.y*h2.y); sc /= max(sc.r, max(sc.g, sc.b));
+  return mix(vec3(1.0), sc, 0.75)*(I*mag*step(h2.z, dens));
+}
+vec3 sky(vec3 d){
+  vec3 c = starLayer(d, 36.0, 1.0, 0.55) + starLayer(d, 74.0, 5.0, 0.6) + starLayer(d, 151.0, 9.0, 0.65);
+  const vec3 G = vec3(0.4472, 0.8944, 0.0);          // pole of the procedural "galactic" band
+  float lat = dot(d, G);
+  float n1 = fbm(d*4.0 + vec3(7.0, 1.0, 3.0));
+  float n2 = fbm(d*9.0 + vec3(21.0, 4.0, 8.0));
+  float n3 = fbm(d*17.0 + vec3(2.0, 31.0, 5.0));
+  float band = exp(-lat*lat*(10.0 + 14.0*n2));
+  float dust = smoothstep(0.42, 0.62, n3)*exp(-lat*lat*40.0);
+  vec3 neb = mix(vec3(0.16, 0.24, 0.52), vec3(0.80, 0.56, 0.40), smoothstep(0.3, 0.7, n1))*band*(0.12 + 1.6*n2*n2);
+  neb *= 1.0 - 0.8*dust;
+  neb += vec3(0.010, 0.014, 0.030)*n1;
+  return c + neb*0.16;
+}
+
+void main(){
+  vec2 fc = gl_FragCoord.xy; vec2 jt = uJitter;
+  if (uOut == 2){ fc = uProbePx; jt = vec2(0.0); }
+  vec2 ndc = (fc + jt)/uRes*2.0 - 1.0;
+  vec3 n = normalize(uCamRot*vec3(ndc*uTanFov, 1.0));
+  vec3 x = uCamPos;
+
+  // local frame of a static observer -> covariant photon momentum (E = 1)
+  float a = uA; float a2 = a*a;
+  float b0 = dot(x, x) - a2;
+  float D0 = sqrt(b0*b0 + 4.0*a2*x.y*x.y);
+  float q2 = max(0.5*(b0 + D0), 1.0e-9); float q1 = sqrt(q2); float A0 = q2 + a2;
+  vec3 l0 = vec3((q1*x.x - a*x.z)/A0, x.y/q1, (q1*x.z + a*x.x)/A0);
+  float f0 = 2.0*uM*q2*q1/(q2*q2 + a2*x.y*x.y);
+  float s0 = sqrt(max(1.0 - f0, 0.02));
+  float nl = dot(n, l0);
+  vec3 p = (n + l0*(nl*(f0/s0 - 1.0 + s0) + f0/s0))/s0;
+  float gcam = 1.0/s0;
+  float Ly = p.x*x.z - p.z*x.x;                 // conserved axial angular momentum
+  float jit = (uOut == 0) ? ign(gl_FragCoord.xy + uSeed*vec2(5.588238, 3.141593)) : 0.5;
+
+  vec3 col = vec3(0.0); vec3 gridc = vec3(0.0);
+  float Tr = 1.0; float minR = 1.0e9; float defl = 0.0;
+  int steps = 0; int cls = 3; int crossings = 0; int hitOrder = 0;
+  float hitRho = -1.0; float hitPhi = 0.0; float hitGg = 1.0; float hitGd = 1.0; float hitSide = 0.0;
+  vec3 hitP = vec3(0.0); float hitW = 0.0; bool hitOpen = true;
+  vec3 prevDir = n;
+  vec3 dx; vec3 dp; float r;
+  geo(x, p, dx, dp, r);
+  bool diskOn = uDiskOn > 0.5;
+  float Mx = max(uM, 1.0e-3);
+
+  for (int i = 0; i < uMaxSteps; i++){
+    float R = length(x);
+    minR = min(minR, r);
+    if (r < uRcap){ cls = 1; break; }
+    if (R > uResc && dot(x, dx) > 0.0){ cls = 0; break; }
+    float dl = max(length(dx), 1.0e-6);
+    vec3 dirNow = dx/dl;
+    defl += length(dirNow - prevDir);
+    prevDir = dirNow;
+
+    // adaptive step, expressed as coordinate length then converted to affine parameter
+    float ds = uStepScale*r*clamp(0.10 + 0.006*R/Mx, 0.10, 0.35);
+    float rho = length(x.xz);
+    if (diskOn && rho < uRout*1.15 && rho > uRin*0.6){
+      float hs = uStepScale*(0.08*rho + 0.25);
+      float gap = abs(x.y) - (3.0*uThick*rho + 0.02);
+      if (gap <= 0.0) ds = min(ds, hs);
+      else if (x.y*dirNow.y < 0.0) ds = min(ds, max(gap/max(abs(dirNow.y), 1.0e-3), hs));
+    }
+    float h = ds/dl;
+
+    // classical RK4 on (x, p)
+    vec3 k2x; vec3 k2p; vec3 k3x; vec3 k3p; vec3 k4x; vec3 k4p; float rt;
+    geo(x + (0.5*h)*dx, p + (0.5*h)*dp, k2x, k2p, rt);
+    geo(x + (0.5*h)*k2x, p + (0.5*h)*k2p, k3x, k3p, rt);
+    geo(x + h*k3x, p + h*k3p, k4x, k4p, rt);
+    vec3 x1 = x + (h/6.0)*(dx + 2.0*(k2x + k3x) + k4x);
+    vec3 p1 = p + (h/6.0)*(dp + 2.0*(k2p + k3p) + k4p);
+    steps = i + 1;
+    vec3 dxn; vec3 dpn; float rn;
+    geo(x1, p1, dxn, dpn, rn);
+
+    float TrPre = Tr; bool sampled = false;
+    // ---- volumetric accretion disk: Gaussian slab around y = 0, sampled along this segment ----
+    if (diskOn){
+      float rho1 = length(x1.xz);
+      float rhoMx = max(rho, rho1);
+      float y0 = x.y; float y1 = x1.y; float dy = y1 - y0;
+      float Hb = 3.0*uThick*rhoMx + 1.0e-4;
+      if ((y0*y1 < 0.0 || min(abs(y0), abs(y1)) < Hb) && rhoMx > uRin*0.95 && min(rho, rho1) - ds < uRout){
+        float ta = 0.0; float tb = 1.0;
+        if (abs(dy) > 1.0e-7){
+          float t1 = (-Hb - y0)/dy; float t2 = (Hb - y0)/dy;
+          ta = max(min(t1, t2), 0.0); tb = min(max(t1, t2), 1.0);
+        }
+        if (tb > ta){
+          sampled = true;
+          float segL = length(x1 - x)*(tb - ta);
+          float rhoA = 0.5*(rho + rho1);
+          float nf = max(abs(dy)*(tb - ta)/(0.7*uThick*rhoA), segL/(0.05*rhoA + 0.1));
+          int ns = int(clamp(ceil(nf), 1.0, float(uDiskSamples)));
+          float dss = segL/float(ns);
+          float jj = fract(jit + 0.618034*float(i));
+          for (int k = 0; k < ${NSUB_MAX}; k++){
+            if (k >= ns) break;
+            vec3 qp = mix(x, x1, ta + (tb - ta)*(float(k) + jj)/float(ns));
+            float sig; vec3 S;
+            diskSample(qp, Ly, gcam, sig, S);
+            float al = 1.0 - exp(-sig*dss);
+            float wgt = Tr*al;
+            col += wgt*S;
+            Tr *= 1.0 - al;
+            if (hitOpen && wgt > 0.0){            // emission-weighted centroid of the first disk passage
+              if (hitW == 0.0){ hitSide = qp.y >= 0.0 ? 1.0 : -1.0; hitOrder = crossings; }
+              hitP += wgt*qp; hitW += wgt;
+            }
+          }
+        }
+      }
+      if (hitOpen && !sampled && hitW > 0.0){
+        if (hitW > 0.02) hitOpen = false; else { hitW = 0.0; hitP = vec3(0.0); }
+      }
+    }
+    // ---- equatorial-plane crossing bookkeeping (diagnostics + lensed plane grid) ----
+    if (x.y*x1.y < 0.0){
+      float t = x.y/(x.y - x1.y);
+      vec3 c = mix(x, x1, t);
+      float rc = length(c.xz); float ph = atan(-c.z, c.x);
+      if (!diskOn && hitRho < 0.0 && rc > uRin && rc < uRout){     // disk hidden: use the geometric plane crossing
+        hitRho = rc; hitPhi = ph; hitOrder = crossings; hitSide = sign(x.y);
+        gfac(rc, Ly, hitGg, hitGd);
+      }
+      crossings++;
+      if ((uGrid & 4) != 0 && rc < uResc*0.98){
+        float wphi = clamp(0.06*uGridStep*12.0/(PI*max(rc, 0.1)), 0.004, 0.25);
+        float gl = max(gline(rc/uGridStep, 0.06), gline(ph*(12.0/PI), wphi));
+        gridc += TrPre*${glv(COL_PLANE)}*(0.5*gl + 0.02);
+      }
+    }
+    if ((uGrid & 2) != 0 && (r - uRph)*(rn - uRph) < 0.0){
+      vec3 c = normalize(mix(x, x1, (r - uRph)/(r - rn)));
+      float th = acos(clamp(c.y, -1.0, 1.0)); float ph = atan(c.z, c.x);
+      float gl = max(gline(th*(12.0/PI), 0.07), gline(ph*(12.0/PI), 0.07/max(sin(th), 0.08)));
+      gridc += TrPre*${glv(COL_PH)}*(0.32*gl + 0.03);
+    }
+
+    x = x1; p = p1; dx = dxn; dp = dpn; r = rn;
+    if (Tr < 0.01){ cls = 2; break; }
+  }
+
+  if (diskOn && hitW > 0.02){
+    vec3 hc = hitP/hitW;
+    hitRho = length(hc.xz); hitPhi = atan(-hc.z, hc.x);
+    gfac(hitRho, Ly, hitGg, hitGd);
+  }
+  bool bad = !(dot(col, col) < 1.0e12) || !(r == r) || !(dot(x, x) < 1.0e12);
+  if (bad){ cls = 4; col = vec3(0.0); Tr = 0.0; }
+  if (cls == 1 && (uGrid & 1) != 0){
+    vec3 c = normalize(x);
+    float th = acos(clamp(c.y, -1.0, 1.0)); float ph = atan(c.z, c.x);
+    float gl = max(gline(th*(12.0/PI), 0.07), gline(ph*(12.0/PI), 0.07/max(sin(th), 0.08)));
+    gridc += Tr*${glv(COL_HOR)}*(0.5*gl + 0.035);
+  }
+
+  // finish escaping rays with the analytic far-field bending (Schwarzschild-coordinate form)
+  vec3 dirOut = normalize(dx);
+  bool outward = dot(x, dx) > 0.0;
+  if (cls == 0){
+    float R = length(x); float xd = dot(x, dirOut);
+    vec3 e = x - xd*dirOut; float bb = length(e);
+    if (bb > 1.0e-5){ float c = xd/R; dirOut = normalize(dirOut - (uM/bb*(1.0 - c)*(1.0 - c)*(2.0 + c))*(e/bb)); }
+  }
+  vec3 wdir = uSkyRot*dirOut;
+  float gHit = gApply(hitGg, hitGd, gcam);
+
+  if (uOut == 1){
+    outColor = vec4(float(steps & 255)/255.0, float(steps >> 8)/255.0, float(cls)/255.0, 1.0);
+    return;
+  }
+  if (uOut == 2){
+    int k = int(gl_FragCoord.x);
+    if (k == 0) outColor = vec4(float(steps), minR, defl, float(cls));
+    else if (k == 1) outColor = vec4(hitRho, hitPhi, gHit, float(crossings));
+    else if (k == 2) outColor = vec4(wdir, Tr);
+    else outColor = vec4(hitGg, hitGd, Ly, float(hitOrder));
+    return;
+  }
+
+  vec3 outc;
+  if (uMode == 0){
+    bool seesSky = cls == 0 || (cls == 3 && outward && r > 2.0*uRph);
+    if (seesSky) col += Tr*sky(wdir)*(uStarGain*min(pow(gcam, 4.0*uRedsh), 8.0));
+    outc = col + gridc;
+  } else {
+    if (uMode == 1){
+      outc = rampHeat(log(1.0 + float(steps))/log(1.0 + float(uMaxSteps)));
+    } else if (uMode == 2){
+      outc = rampTurbo(sqrt(defl/TAU));
+      if (cls == 1) outc *= 0.32;
+    } else if (uMode == 3){
+      if (hitRho > 0.0){
+        float lg = clamp(log2(max(gHit, 1.0e-3)), -1.0, 1.0);
+        outc = lg < 0.0 ? mix(vec3(0.96), vec3(0.86, 0.10, 0.08), -lg) : mix(vec3(0.96), vec3(0.08, 0.28, 0.95), lg);
+        outc *= 1.0 - 0.22*gline(gHit*10.0, 0.07);
+        if (hitOrder > 0) outc *= 0.7;
+      } else outc = (cls == 1) ? vec3(0.0) : vec3(0.06, 0.065, 0.08);
+    } else if (uMode == 4){
+      if (hitRho > 0.0){
+        float ck = mod(floor(hitRho/uGridStep) + floor((hitPhi + PI)*(12.0/PI)), 2.0);
+        float v = (ck < 0.5 ? 1.0 : 0.58)*(hitOrder == 0 ? 1.0 : (hitOrder == 1 ? 0.62 : 0.38));
+        outc = hsv(hitPhi/TAU + 0.5, hitSide > 0.0 ? 0.85 : 0.40, v);
+      } else outc = (cls == 1) ? vec3(0.0) : vec3(0.06, 0.065, 0.08);
+    } else if (uMode == 5){
+      if (cls == 1) outc = vec3(0.0);
+      else {
+        outc = rampTurbo(log(max(minR, uDistRange.x)/uDistRange.x)/log(uDistRange.y/uDistRange.x));
+        outc *= 1.0 - 0.3*gline(minR/Mx, 0.05)*step(minR, 12.0*Mx);
+      }
+    } else {
+      if (cls == 0) outc = (defl > PI) ? ${glv(CLS_COL.lens)} : ${glv(CLS_COL.esc)};
+      else if (cls == 1) outc = ${glv(CLS_COL.cap)};
+      else if (cls == 2) outc = ${glv(CLS_COL.disk)};
+      else if (cls == 3) outc = ${glv(CLS_COL.fail)};
+      else outc = ${glv(CLS_COL.nan)};
+      if (cls == 0 || cls == 1) outc = mix(outc, ${glv(CLS_COL.disk)}, (1.0 - Tr)*0.85);
+    }
+    outc += gridc*0.8;
+  }
+  if (uLDR > 0.5) outc = sqrt(outc/(1.0 + outc));
+  vec4 prev = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
+  outColor = mix(prev, vec4(outc, 1.0), uBlend);
+}`;
+
+const DOWN_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uSrc; uniform vec2 uTexel; uniform float uPre; uniform float uExposure;
+vec3 pre(vec3 c){
+  c *= uExposure;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return c*smoothstep(0.55, 1.9, l);
+}
+void main(){
+  vec3 a = texture(uSrc, vUv + uTexel*vec2(-1.0, -1.0)).rgb;
+  vec3 b = texture(uSrc, vUv + uTexel*vec2( 1.0, -1.0)).rgb;
+  vec3 c = texture(uSrc, vUv + uTexel*vec2(-1.0,  1.0)).rgb;
+  vec3 d = texture(uSrc, vUv + uTexel*vec2( 1.0,  1.0)).rgb;
+  if (uPre > 0.5){
+    a = pre(a); b = pre(b); c = pre(c); d = pre(d);
+    vec4 w = 1.0/(1.0 + vec4(dot(a, vec3(0.2126, 0.7152, 0.0722)), dot(b, vec3(0.2126, 0.7152, 0.0722)), dot(c, vec3(0.2126, 0.7152, 0.0722)), dot(d, vec3(0.2126, 0.7152, 0.0722))));
+    o = vec4((a*w.x + b*w.y + c*w.z + d*w.w)/(w.x + w.y + w.z + w.w), 1.0);   // Karis average tames fireflies
+  } else o = vec4((a + b + c + d)*0.25, 1.0);
+}`;
+
+const UP_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uSrc; uniform vec2 uTexel;
+void main(){
+  vec2 d = uTexel;
+  vec3 s = texture(uSrc, vUv).rgb*4.0;
+  s += (texture(uSrc, vUv + vec2(d.x, 0.0)).rgb + texture(uSrc, vUv - vec2(d.x, 0.0)).rgb + texture(uSrc, vUv + vec2(0.0, d.y)).rgb + texture(uSrc, vUv - vec2(0.0, d.y)).rgb)*2.0;
+  s += texture(uSrc, vUv + d).rgb + texture(uSrc, vUv - d).rgb + texture(uSrc, vUv + vec2(d.x, -d.y)).rgb + texture(uSrc, vUv + vec2(-d.x, d.y)).rgb;
+  o = vec4(s*(1.0/16.0), 1.0);
+}`;
+
+const POST_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uTex; uniform sampler2D uBloomTex;
+uniform float uExposure; uniform float uContrast; uniform float uBloom; uniform float uDiag; uniform float uLDR; uniform float uVig;
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x + 0.03))/(x*(2.43*x + 0.59) + 0.14), 0.0, 1.0); }
+void main(){
+  vec3 c = texture(uTex, vUv).rgb;
+  if (uLDR > 0.5){ c = c*c; c = c/max(1.0 - c, 1.0e-3); }
+  if (uDiag < 0.5){
+    c *= uExposure;
+    c += texture(uBloomTex, vUv).rgb*uBloom;
+    c = max(c, 0.0);
+    c = 0.18*pow(c/0.18, vec3(uContrast));        // contrast pivoting on mid grey
+    c = aces(c);
+    c = pow(c, vec3(1.0/2.2));
+    vec2 q = vUv - 0.5;
+    c *= 1.0 - uVig*smoothstep(0.15, 0.85, dot(q, q)*2.0);
+  }
+  c += (ign(gl_FragCoord.xy) - 0.5)/255.0;
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+/* ---------- small utilities ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const DEG = Math.PI / 180, TAU = Math.PI * 2;
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vmul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vlen = a => Math.hypot(a[0], a[1], a[2]);
+const vnorm = a => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const fmt = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '–';
+const FLAGS = new URLSearchParams(location.search);
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c);
+  return e;
+}
+
+/* ---------- parameters ---------- */
+const SPEC = {
+  mass:       { label: 'Mass / lensing strength', unit: 'M', min: 0, max: 3, step: 0.01, def: 1, dig: 2, kind: 'trace', tip: 'Gravitating mass M. Scales the horizon, photon sphere and all light bending. 0 = flat space (no lensing).' },
+  spin:       { label: 'Spin a/M', unit: '', min: -0.998, max: 0.998, step: 0.002, def: 0.6, dig: 3, kind: 'trace', tip: 'Kerr spin parameter. Positive = hole co-rotates with the disk. Rays are integrated in the exact Kerr metric.' },
+  horizon:    { label: 'Event-horizon size', unit: '× r₊', min: 0.5, max: 3, step: 0.01, def: 1, dig: 2, kind: 'trace', tip: 'Radius of the absorbing surface relative to the physical horizon r₊. 1 = physical. The shadow itself is set by the photon sphere, so it only grows once this exceeds ≈1.5.' },
+  rin:        { label: 'Disk inner radius', unit: '', min: 1, max: 20, step: 0.01, def: 3.83, dig: 2, kind: 'trace', tip: 'Inner edge of the accretion disk. Physically this sits at the innermost stable circular orbit (ISCO).' },
+  rout:       { label: 'Disk outer radius', unit: '', min: 3, max: 40, step: 0.1, def: 15, dig: 1, kind: 'trace', tip: 'Outer edge of the accretion disk.' },
+  thick:      { label: 'Disk thickness H/r', unit: '', min: 0.005, max: 0.4, step: 0.005, def: 0.02, dig: 3, kind: 'trace', tip: 'Gaussian scale height of the volumetric disk as a fraction of radius.' },
+  incl:       { label: 'Disk inclination', unit: '°', min: -90, max: 90, step: 0.5, def: 0, dig: 1, kind: 'trace', tip: 'Tilt of the disk plane and spin axis against the star-field horizon.' },
+  temp:       { label: 'Disk temperature', unit: 'K', min: 1500, max: 30000, step: 50, def: 5500, dig: 0, kind: 'trace', tip: 'Peak blackbody temperature of the disk. Emission follows a Novikov–Thorne-like radial profile.' },
+  turb:       { label: 'Turbulence', unit: '', min: 0, max: 1, step: 0.01, def: 0.7, dig: 2, kind: 'trace', tip: 'Strength of the advected density / temperature structure.' },
+  opacity:    { label: 'Disk opacity τ', unit: '', min: 0.1, max: 10, step: 0.1, def: 3.5, dig: 1, kind: 'trace', tip: 'Face-on optical depth of the disk.' },
+  doppler:    { label: 'Doppler strength', unit: '', min: 0, max: 2, step: 0.01, def: 1, dig: 2, kind: 'trace', tip: 'Exponent on the line-of-sight Doppler factor. 1 = physical beaming, 0 = off (symmetric disk).' },
+  redshift:   { label: 'Redshift strength', unit: '', min: 0, max: 2, step: 0.01, def: 1, dig: 2, kind: 'trace', tip: 'Exponent on the gravitational redshift / time-dilation factor. 1 = physical, 0 = off.' },
+  exposure:   { label: 'Exposure', unit: 'EV', min: -4, max: 4, step: 0.05, def: 0, dig: 2, kind: 'post', tip: 'Exposure compensation in stops.' },
+  contrast:   { label: 'Contrast', unit: '', min: 0.6, max: 1.6, step: 0.01, def: 1, dig: 2, kind: 'post', tip: 'Contrast around mid grey, applied before the filmic tone curve.' },
+  bloom:      { label: 'Bloom', unit: '', min: 0, max: 2, step: 0.01, def: 0.55, dig: 2, kind: 'post', tip: 'Strength of the multi-scale glow approximation.' },
+  stars:      { label: 'Star field brightness', unit: '', min: 0, max: 4, step: 0.05, def: 1, dig: 2, kind: 'trace', tip: 'Brightness of the procedural star field and galactic band.' },
+  stepSize:   { label: 'Ray step size', unit: '×', min: 0.25, max: 3, step: 0.05, def: 1, dig: 2, kind: 'trace', tip: 'Multiplier on the adaptive RK4 step. Smaller = more accurate and slower.' },
+  maxSteps:   { label: 'Max integration steps', unit: '', min: 16, max: 1000, step: 1, def: 320, dig: 0, kind: 'trace', tip: 'Step budget per ray. Rays that run out are flagged as integration failures.' },
+  diskSamples:{ label: 'Disk samples / step', unit: '', min: 1, max: 8, step: 1, def: 6, dig: 0, kind: 'trace', tip: 'Volumetric samples taken inside the disk per integration step.' },
+  scale:      { label: 'Render resolution', unit: '×', min: 0.2, max: 1.5, step: 0.05, def: 1, dig: 2, kind: 'res', tip: 'Internal resolution relative to the canvas. With adaptive resolution on, this is the upper limit.' },
+  fov:        { label: 'Field of view', unit: '°', min: 10, max: 110, step: 0.5, def: 50, dig: 1, kind: 'cam', tip: 'Lens field of view across the shorter screen side.' },
+  roll:       { label: 'Roll (Dutch angle)', unit: '°', min: -45, max: 45, step: 0.5, def: 0, dig: 1, kind: 'cam', tip: 'Camera roll around the view axis.' },
+  orbitSpeed: { label: 'Auto-orbit speed', unit: '°/s', min: -30, max: 30, step: 0.5, def: 6, dig: 1, kind: 'ui', tip: 'Angular speed of the automatic orbit.' },
+  smoothing:  { label: 'Camera smoothing', unit: '', min: 0, max: 0.95, step: 0.01, def: 0.6, dig: 2, kind: 'ui', tip: 'Inertia of camera motion. 0 = immediate.' },
+  timeScale:  { label: 'Time speed', unit: 'M/s', min: -20, max: 40, step: 0.5, def: 8, dig: 1, kind: 'ui', tip: 'Simulation time advanced per real second, in units of GM/c³.' },
+  simTime:    { label: 'Simulation time', unit: 'M', min: 0, max: 2000, step: 1, def: 0, dig: 0, kind: 'time', tip: 'Scrub the disk flow. Time wraps at 2000 M.' },
+};
+const P = {}; for (const k in SPEC) P[k] = SPEC[k].def;
+const S = {
+  paused: false, mode: 0, autoOrbit: false, tour: false, letterbox: false,
+  adaptive: true, quality: 'high', accum: 'full', iscoLock: true, diskOn: true,
+  ov: { horizon: false, photon: false, plane: false, ray: true, diagram: true }, ovStyle: 'geo', hud: true, follow: false,
+  panelOpen: true, tab: 'view',
+};
+const MODES = [
+  { name: 'Final render', short: 'Final', desc: 'Cinematic image: lensed stars + volumetric disk, bloom and filmic tone map.' },
+  { name: 'Ray step count', short: 'Steps', desc: 'RK4 steps each ray used, relative to the step budget.' },
+  { name: 'Deflection magnitude', short: 'Deflection', desc: 'Total turning angle accumulated along each geodesic.' },
+  { name: 'Redshift × Doppler', short: 'g-factor', desc: 'Frequency ratio g = ν_obs/ν_emit at the first disk crossing.' },
+  { name: 'Disk coordinates', short: 'Disk coords', desc: 'Where each ray meets the disk: hue = azimuth, checker = radius.' },
+  { name: 'Distance to hole', short: 'Distance', desc: 'Closest approach radius of each ray (periapsis).' },
+  { name: 'Ray classification', short: 'Outcome', desc: 'Escaped, captured, absorbed in disk, or ran out of steps.' },
+];
+const QUALITY = {
+  low:    { label: 'Low',    scale: 0.5,  stepSize: 1.6, maxSteps: 140, diskSamples: 3, accum: 'light' },
+  medium: { label: 'Medium', scale: 0.75, stepSize: 1.25, maxSteps: 220, diskSamples: 4, accum: 'full' },
+  high:   { label: 'High',   scale: 1.0,  stepSize: 1.0, maxSteps: 320, diskSamples: 6, accum: 'full' },
+  ultra:  { label: 'Ultra',  scale: 1.25, stepSize: 0.6, maxSteps: 600, diskSamples: 8, accum: 'full' },
+};
+
+/* ---------- physics (CPU mirror of the shader) ---------- */
+function planckRGB(T) { return PLK.map((c, i) => PLK_WB[i] / (Math.exp(Math.min(c / Math.max(T, 150), 70)) - 1)); }
+const luma = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+function kerr(M, chi) {
+  const c2 = chi * chi, ac = Math.abs(chi), rh = M * (1 + Math.sqrt(Math.max(0, 1 - c2)));
+  const z1 = 1 + Math.cbrt(1 - c2) * (Math.cbrt(1 + chi) + Math.cbrt(1 - chi));
+  const z2 = Math.sqrt(3 * c2 + z1 * z1);
+  const risco = M * (3 + z2 - Math.sign(chi) * Math.sqrt(Math.max(0, (3 - z1) * (3 + z1 + 2 * z2))));
+  const rphPro = 2 * M * (1 + Math.cos(2 / 3 * Math.acos(-ac))), rphRet = 2 * M * (1 + Math.cos(2 / 3 * Math.acos(ac)));
+  return { rh, risco, rphPro, rphRet, rph: 0.5 * (rphPro + rphRet), bPro: 3 * Math.sqrt(M * rphPro) - ac * M, bRet: 3 * Math.sqrt(M * rphRet) + ac * M };
+}
+function derive(p) {
+  const M = p.mass, chi = p.spin, K = kerr(M, chi);
+  const rin = p.rin, rout = Math.max(p.rout, rin + 0.5), rcap = K.rh * p.horizon;
+  return Object.assign(K, {
+    M, chi, aKS: -chi * M, rcap, rin, rout, resc: Math.max(1.2 * rout + 1, 30 * M + 2),
+    thick: p.thick, temp: p.temp, turb: p.turb, opacity: p.opacity, diskOn: p.diskOn !== false,
+    doppler: p.doppler, redshift: p.redshift, stepScale: p.stepSize, maxSteps: p.maxSteps | 0, diskSamples: p.diskSamples | 0,
+    incl: p.incl * DEG, stars: p.stars, gridStep: rout > 24 ? 4 : rout > 10 ? 2 : 1,
+    planckNorm: 0.62 / Math.max(luma(planckRGB(p.temp)), 1e-9), camMinR: Math.max(2.6 * M, 1.2 * rcap, 0.4), flowP: 90,
+  });
+}
+// d(x,p)/d(lambda) for null geodesics in Kerr–Schild coordinates; o = [dx(3), dp(3), r, f, L]
+function ksDeriv(x, p, M, a, o) {
+  const X = x[0], Y = x[1], Z = x[2], a2 = a * a, y2 = Y * Y;
+  const b = X * X + y2 + Z * Z - a2;
+  const D = Math.max(Math.sqrt(b * b + 4 * a2 * y2), 1e-12);
+  const r2 = Math.max(0.5 * (b + D), 1e-12), r = Math.sqrt(r2);
+  const A = r2 + a2, iA = 1 / A;
+  const lx = (r * X - a * Z) * iA, ly = Y / r, lz = (r * Z + a * X) * iA;
+  const W = r2 * r2 + a2 * y2, f = 2 * M * r2 * r / W;
+  const L = 1 + lx * p[0] + ly * p[1] + lz * p[2], fL = f * L;
+  o[0] = p[0] - fL * lx; o[1] = p[1] - fL * ly; o[2] = p[2] - fL * lz;
+  const iD = 1 / (r * D), grx = r2 * X * iD, gry = A * Y * iD, grz = r2 * Z * iD;
+  const k = 3 * a2 * y2 - r2 * r2, c1 = 2 * M * r2 / (W * W);
+  const gfx = c1 * k * grx, gfy = c1 * (k * gry - 2 * a2 * Y * r), gfz = c1 * k * grz;
+  const Sx = X * p[0] + Z * p[2], N = r * Sx + a * (X * p[2] - Z * p[0]);
+  const q = Sx * iA - 2 * r * N * iA * iA - Y * p[1] / r2;
+  const hL = 0.5 * L * L;
+  o[3] = hL * gfx + fL * (q * grx + (r * p[0] + a * p[2]) * iA);
+  o[4] = hL * gfy + fL * (q * gry + p[1] / r);
+  o[5] = hL * gfz + fL * (q * grz + (r * p[2] - a * p[0]) * iA);
+  o[6] = r; o[7] = f; o[8] = L;
+  return o;
+}
+function ksField(x, M, a) {
+  const X = x[0], Y = x[1], Z = x[2], a2 = a * a, y2 = Y * Y, b = X * X + y2 + Z * Z - a2;
+  const r2 = Math.max(0.5 * (b + Math.sqrt(b * b + 4 * a2 * y2)), 1e-12), r = Math.sqrt(r2), A = r2 + a2;
+  return { r, f: 2 * M * r2 * r / (r2 * r2 + a2 * y2), l: [(r * X - a * Z) / A, Y / r, (r * Z + a * X) / A] };
+}
+function initMomentum(x, n, M, a) {
+  const F = ksField(x, M, a), l = F.l, f = F.f, s = Math.sqrt(Math.max(1 - f, 0.02));
+  const nl = vdot(n, l), c = nl * (f / s - 1 + s) + f / s;
+  return { p: [(n[0] + l[0] * c) / s, (n[1] + l[1] * c) / s, (n[2] + l[2] * c) / s], s, f, r: F.r };
+}
+function hamiltonian(x, p, M, a) {
+  const F = ksField(x, M, a), L = 1 + vdot(F.l, p);
+  return 0.5 * (-1 + vdot(p, p) - F.f * L * L);
+}
+function gfac(rho, Ly, d) {
+  const aAct = d.chi * d.M, sm = Math.sqrt(d.M), rc = Math.max(rho, d.risco), rc15 = rc * Math.sqrt(rc);
+  const om = sm / (rc15 + aAct * sm), q = 1 - 3 * d.M / rc + 2 * aAct * sm / rc15;
+  const ut = (1 + aAct * sm / rc15) / Math.sqrt(Math.max(q, 1e-3));
+  const fall = rho < d.risco ? Math.sqrt(clamp((rho - d.rh) / Math.max(d.risco - d.rh, 1e-3), 0, 1)) : 1;
+  return { gg: fall / ut, gd: 1 / Math.max(1 + om * Ly, 0.05), omega: om };
+}
+const gApply = (gg, gd, gcam, d) => Math.pow(Math.max(gg * gcam, 1e-4), d.redshift) * Math.pow(gd, d.doppler);
+function diskTemp(rho, d) { const xr = rho / d.rin; return xr <= 1 ? 0 : d.temp * Math.pow(xr, -0.75) * Math.pow(1 - 1 / Math.sqrt(xr), 0.25) * 2.0496; }
+const diskWindow = (rho, d) => sstep(d.rin, d.rin * 1.05 + 0.12, rho) * (1 - sstep(d.rout * 0.70, d.rout, rho));
+
+// Integrates one ray in the black-hole frame with exactly the stepping rule the shader uses.
+function traceRay(o, n, d, record) {
+  const M = d.M, a = d.aKS, Mx = Math.max(M, 1e-3);
+  const x = [o[0], o[1], o[2]], im = initMomentum(x, n, M, a), p = im.p, gcam = 1 / im.s;
+  const Ly = p[0] * x[2] - p[2] * x[0], b0 = vlen(vcross(x, p));
+  const k1 = new Float64Array(9), k2 = new Float64Array(9), k3 = new Float64Array(9), k4 = new Float64Array(9), xa = [0, 0, 0], pa = [0, 0, 0];
+  ksDeriv(x, p, M, a, k1);
+  const path = record ? [] : null, cross = [];
+  let cls = 3, steps = 0, minR = Infinity, periIdx = 0, defl = 0, prev = n.slice(), Hmax = 0, Lerr = 0, len = 0;
+  let nCross = 0, Trs = 1, absIdx = -1, hit = null, phiAcc = 0, phiPrev = Math.atan2(-x[2], x[0]);
+  for (let i = 0; i < d.maxSteps; i++) {
+    if (path) path.push(x[0], x[1], x[2]);
+    const R = Math.hypot(x[0], x[1], x[2]), r = k1[6];
+    if (r < minR) { minR = r; periIdx = i; }
+    if (r < d.rcap) { cls = 1; break; }
+    if (R > d.resc && x[0] * k1[0] + x[1] * k1[1] + x[2] * k1[2] > 0) { cls = 0; break; }
+    const dl = Math.max(Math.hypot(k1[0], k1[1], k1[2]), 1e-6), dir = [k1[0] / dl, k1[1] / dl, k1[2] / dl];
+    defl += Math.hypot(dir[0] - prev[0], dir[1] - prev[1], dir[2] - prev[2]); prev = dir;
+    let ds = d.stepScale * r * clamp(0.10 + 0.006 * R / Mx, 0.10, 0.35);
+    const rho = Math.hypot(x[0], x[2]);
+    if (d.diskOn && rho < d.rout * 1.15 && rho > d.rin * 0.6) {
+      const hs = d.stepScale * (0.08 * rho + 0.25), gap = Math.abs(x[1]) - (3 * d.thick * rho + 0.02);
+      if (gap <= 0) ds = Math.min(ds, hs);
+      else if (x[1] * dir[1] < 0) ds = Math.min(ds, Math.max(gap / Math.max(Math.abs(dir[1]), 1e-3), hs));
+    }
+    const h = ds / dl, x0 = [x[0], x[1], x[2]];
+    for (let j = 0; j < 3; j++) { xa[j] = x[j] + 0.5 * h * k1[j]; pa[j] = p[j] + 0.5 * h * k1[3 + j]; }
+    ksDeriv(xa, pa, M, a, k2);
+    for (let j = 0; j < 3; j++) { xa[j] = x[j] + 0.5 * h * k2[j]; pa[j] = p[j] + 0.5 * h * k2[3 + j]; }
+    ksDeriv(xa, pa, M, a, k3);
+    for (let j = 0; j < 3; j++) { xa[j] = x[j] + h * k3[j]; pa[j] = p[j] + h * k3[3 + j]; }
+    ksDeriv(xa, pa, M, a, k4);
+    for (let j = 0; j < 3; j++) {
+      x[j] += h / 6 * (k1[j] + 2 * (k2[j] + k3[j]) + k4[j]);
+      p[j] += h / 6 * (k1[3 + j] + 2 * (k2[3 + j] + k3[3 + j]) + k4[3 + j]);
+    }
+    steps = i + 1;
+    ksDeriv(x, p, M, a, k1);
+    len += Math.hypot(x[0] - x0[0], x[1] - x0[1], x[2] - x0[2]);
+    const ph1 = Math.atan2(-x[2], x[0]); let dph = ph1 - phiPrev;
+    if (dph > Math.PI) dph -= TAU; else if (dph < -Math.PI) dph += TAU;
+    phiAcc += dph; phiPrev = ph1;
+    if (x0[1] * x[1] < 0) {
+      const t = x0[1] / (x0[1] - x[1]);
+      const c = [lerp(x0[0], x[0], t), 0, lerp(x0[2], x[2], t)], rc = Math.hypot(c[0], c[2]);
+      const seg = vnorm(vsub(x, x0)), inDisk = rc > d.rin && rc < d.rout;
+      const cr = { i: i + 1, pos: c, rho: rc, phi: Math.atan2(-c[2], c[0]), order: nCross, side: Math.sign(x0[1]), inDisk };
+      if (inDisk) {
+        const g = gfac(rc, Ly, d);
+        cr.gg = g.gg; cr.gd = g.gd; cr.g = gApply(g.gg, g.gd, gcam, d); cr.Te = diskTemp(rc, d); cr.To = cr.g * cr.Te;
+        if (d.diskOn) {
+          cr.tau = d.opacity * diskWindow(rc, d) / Math.max(Math.abs(seg[1]), 0.02);
+          Trs *= Math.exp(-cr.tau); cr.Tr = Trs;
+          if (Trs < 0.01 && absIdx < 0) absIdx = i + 1;
+        }
+        if (!hit) hit = cr;
+      }
+      cross.push(cr); nCross++;
+    }
+    if (k1[6] > d.rcap) {
+      Hmax = Math.max(Hmax, Math.abs(hamiltonian(x, p, M, a)));
+      Lerr = Math.max(Lerr, Math.abs(p[0] * x[2] - p[2] * x[0] - Ly));
+    }
+  }
+  if (path) path.push(x[0], x[1], x[2]);
+  const dlf = Math.max(Math.hypot(k1[0], k1[1], k1[2]), 1e-9);
+  let dir = [k1[0] / dlf, k1[1] / dlf, k1[2] / dlf];
+  if (cls === 0) {
+    const R = vlen(x), xd = vdot(x, dir), e = vsub(x, vmul(dir, xd)), bb = vlen(e);
+    if (bb > 1e-6) { const c = xd / R; dir = vnorm(vsub(dir, vmul(e, M / bb * (1 - c) * (1 - c) * (2 + c) / bb))); }
+  }
+  return { cls, steps, minR, periIdx, defl, dir, Hmax, Lerr, Ly, b: b0, len, path, cross, hit, absIdx, Trs, gcam, camF: im.f, camR: im.r, windings: phiAcc / TAU, end: x.slice() };
+}
+
+/* ---------- WebGL ---------- */
+const canvas = $('#gl'), ovc = $('#ov');
+let gl = null;
+const G = { HDR: true, floatProbe: false, rw: 0, rh: 0, acc: [], bloom: [], cur: 0, accN: 0, frame: 0, lost: false, renderer: '', software: false, maxTex: 4096, ready: false };
+let D = derive(Object.assign({}, P, { diskOn: true }));
+const dirty = { trace: true, post: true, overlay: true, sel: false };
+const perf = { fps: 0, ms: 16.7, avgSteps: 0, maxStepsSeen: 0, cls: [0, 0, 0, 0, 0], traced: false, wasTraced: false, wasMoving: false, statsAt: 0, hz: 60, ring: [], probe: null };
+const adapt = { scale: 1, cool: 1.2, hold: 0, holdLen: 3, msPerMP: 0, target: 60, probe: null, fresh: 0, settle: 0 };
+
+class GLError extends Error { constructor(kind, msg, detail) { super(msg); this.kind = kind; this.detail = detail || ''; } }
+
+function compileShader(type, src, name) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s) || '(no log from the driver)';
+    gl.deleteShader(s);
+    throw new GLError('shader', 'The ' + name + ' shader failed to compile.', log);
+  }
+  return s;
+}
+function makeProgram(name, fsSrc) {
+  const p = gl.createProgram();
+  const vs = compileShader(gl.VERTEX_SHADER, VS, name + ' vertex'), fs = compileShader(gl.FRAGMENT_SHADER, fsSrc, name + ' fragment');
+  gl.attachShader(p, vs); gl.attachShader(p, fs); gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new GLError('shader', 'The ' + name + ' program failed to link.', gl.getProgramInfoLog(p) || '');
+  gl.deleteShader(vs); gl.deleteShader(fs);
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+function makeTarget(w, h, kind) {   // kind: 'hdr' | 'ldr' | 'f32'
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  if (kind === 'hdr') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else if (kind === 'f32') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  const filt = kind === 'f32' ? gl.NEAREST : gl.LINEAR;
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fbo, w, h, ok };
+}
+function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } }
+
+function initGL() {
+  const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false };
+  gl = FLAGS.get('fail') === 'webgl2' ? null : canvas.getContext('webgl2', opts);
+  if (!gl) throw new GLError('nowebgl2', 'WebGL2 is not available in this browser.', canvas.getContext('webgl') ? 'WebGL 1 is present, but this renderer needs WebGL 2 (GLSL ES 3.00 loops, 3D textures and float render targets).' : 'No WebGL context could be created at all.');
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  G.renderer = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  G.software = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(G.renderer);
+  G.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const cbf = gl.getExtension('EXT_color_buffer_float'), cbh = gl.getExtension('EXT_color_buffer_half_float');
+  gl.getExtension('OES_texture_float_linear');
+  G.HDR = !!(cbf || cbh) && FLAGS.get('ldr') !== '1';
+  G.floatProbe = !!cbf;
+  G.loseExt = gl.getExtension('WEBGL_lose_context');
+
+  let src = TRACE_FS;
+  if (FLAGS.get('fail') === 'shader') src = src.replace('void main(){', 'void main(){ this line is a deliberate syntax error for testing;');
+  G.pTrace = makeProgram('geodesic tracer', src);
+  G.pDown = makeProgram('bloom downsample', DOWN_FS);
+  G.pUp = makeProgram('bloom upsample', UP_FS);
+  G.pPost = makeProgram('tone-map', POST_FS);
+
+  G.vao = gl.createVertexArray(); gl.bindVertexArray(G.vao);
+  G.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G.vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  // procedural noise lattice (deterministic)
+  const N = 32, data = new Uint8Array(N * N * N); let s = 0x2f6e2b1;
+  for (let i = 0; i < data.length; i++) { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; data[i] = ((t ^ (t >>> 14)) >>> 0) & 255; }
+  G.noise = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, G.noise);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, N, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_WRAP_R, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+
+  if (G.HDR) { const t = makeTarget(4, 4, 'hdr'); if (!t.ok) G.HDR = false; freeTarget(t); }
+  G.stats = makeTarget(32, 18, 'ldr');
+  G.statsBuf = new Uint8Array(32 * 18 * 4);
+  G.probe = null;
+  if (G.floatProbe) { G.probe = makeTarget(4, 1, 'f32'); if (!G.probe.ok) { freeTarget(G.probe); G.probe = null; G.floatProbe = false; } }
+  G.probeBuf = new Float32Array(16);
+  G.calib = makeTarget(256, 144, G.HDR ? 'hdr' : 'ldr');
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  G.rw = G.rh = 0; G.acc = []; G.bloom = []; G.accN = 0;
+  const err = gl.getError();
+  if (err !== gl.NO_ERROR) console.warn('WebGL reported error 0x' + err.toString(16) + ' during initialisation');
+}
+
+function allocTargets() {
+  const sc = S.adaptive ? adapt.scale : P.scale;
+  const rw = clamp(Math.round(canvas.width * sc), 16, G.maxTex), rh = clamp(Math.round(canvas.height * sc), 16, G.maxTex);
+  if (rw === G.rw && rh === G.rh && G.acc.length) return;
+  G.acc.forEach(freeTarget); G.bloom.forEach(freeTarget);
+  const kind = G.HDR ? 'hdr' : 'ldr';
+  G.acc = [makeTarget(rw, rh, kind), makeTarget(rw, rh, kind)];
+  G.bloom = [];
+  if (G.HDR) for (let i = 0, w = rw, h = rh; i < 6; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); G.bloom.push(makeTarget(w, h, 'hdr')); if (w <= 4 || h <= 4) break; }
+  G.rw = rw; G.rh = rh; G.cur = 0; G.accN = 0;
+}
+function bindTex(unit, target, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, tex); }
+const drawTri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+function gridMask() { return S.ovStyle === 'geo' ? 0 : (S.ov.horizon ? 1 : 0) | (S.ov.photon ? 2 : 0) | (S.ov.plane ? 4 : 0); }
+
+function traceUniforms(c, w, h, o) {
+  const u = G.pTrace.u, d = o.d || D;
+  gl.uniform2f(u.uRes, w, h);
+  gl.uniform2f(u.uJitter, o.jx || 0, o.jy || 0);
+  gl.uniform1f(u.uBlend, o.blend == null ? 1 : o.blend);
+  gl.uniform3fv(u.uCamPos, c.pos); gl.uniformMatrix3fv(u.uCamRot, false, c.rot);
+  gl.uniform2f(u.uTanFov, c.tanX, c.tanY); gl.uniformMatrix3fv(u.uSkyRot, false, c.sky);
+  gl.uniform1f(u.uM, d.M); gl.uniform1f(u.uA, d.aKS); gl.uniform1f(u.uRcap, d.rcap); gl.uniform1f(u.uRhor, d.rh);
+  gl.uniform1f(u.uRph, d.rph); gl.uniform1f(u.uRisco, d.risco); gl.uniform1f(u.uResc, d.resc);
+  gl.uniform1f(u.uRin, d.rin); gl.uniform1f(u.uRout, d.rout); gl.uniform1f(u.uThick, d.thick); gl.uniform1f(u.uTemp, d.temp);
+  gl.uniform1f(u.uTurb, d.turb); gl.uniform1f(u.uOpacity, d.opacity); gl.uniform1f(u.uDiskOn, d.diskOn ? 1 : 0);
+  gl.uniform1f(u.uDopp, d.doppler); gl.uniform1f(u.uRedsh, d.redshift);
+  gl.uniform1f(u.uTime, o.time == null ? P.simTime : o.time); gl.uniform1f(u.uFlowP, d.flowP);
+  gl.uniform1f(u.uStepScale, d.stepScale); gl.uniform1i(u.uMaxSteps, d.maxSteps); gl.uniform1i(u.uDiskSamples, Math.min(d.diskSamples, NSUB_MAX));
+  gl.uniform1i(u.uMode, o.mode == null ? S.mode : o.mode); gl.uniform1i(u.uOut, o.out || 0);
+  gl.uniform1i(u.uGrid, o.grid == null ? gridMask() : o.grid); gl.uniform1f(u.uGridStep, d.gridStep);
+  gl.uniform2f(u.uProbePx, o.px || 0, o.py || 0);
+  gl.uniform1f(u.uSeed, o.seed || 0); gl.uniform1f(u.uStarGain, d.stars);
+  gl.uniform1f(u.uPixAngle, 2 * c.tanY / h); gl.uniform1f(u.uLDR, G.HDR ? 0 : 1); gl.uniform1f(u.uPlanckNorm, d.planckNorm);
+  const dmin = d.M > 0 ? d.rh : 0.5;
+  gl.uniform2f(u.uDistRange, dmin, Math.max(o.distMax || 30, dmin * 4));
+}
+function tracePass(target, prevTex, c, o) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+  gl.viewport(0, 0, target.w, target.h);
+  gl.useProgram(G.pTrace.p);
+  bindTex(0, gl.TEXTURE_2D, prevTex); gl.uniform1i(G.pTrace.u.uPrev, 0);
+  bindTex(1, gl.TEXTURE_3D, G.noise); gl.uniform1i(G.pTrace.u.uNoise, 1);
+  traceUniforms(c, o.w || target.w, o.h || target.h, o);
+  drawTri();
+}
+function halton(i, b) { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
+
+function renderTrace(c, plan) {
+  const src = G.acc[G.cur], dst = G.acc[1 - G.cur];
+  const j = plan.jitter ? (G.accN % 64) + 1 : 0;
+  tracePass(dst, src.tex, c, {
+    blend: plan.blend, jx: j ? halton(j, 2) - 0.5 : 0, jy: j ? halton(j, 3) - 0.5 : 0,
+    seed: plan.jitter ? (G.frame % 1024) : 0, distMax: Math.max(vlen(c.pos), 12),
+  });
+  G.cur = 1 - G.cur;
+}
+function renderBloom() {
+  const B = G.bloom; if (!B.length) return;
+  gl.useProgram(G.pDown.p);
+  let src = G.acc[G.cur];
+  for (let i = 0; i < B.length; i++) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B[i].fbo); gl.viewport(0, 0, B[i].w, B[i].h);
+    bindTex(0, gl.TEXTURE_2D, src.tex); gl.uniform1i(G.pDown.u.uSrc, 0);
+    gl.uniform2f(G.pDown.u.uTexel, 0.5 / src.w, 0.5 / src.h);
+    gl.uniform1f(G.pDown.u.uPre, i === 0 ? 1 : 0); gl.uniform1f(G.pDown.u.uExposure, Math.pow(2, P.exposure));
+    drawTri(); src = B[i];
+  }
+  gl.useProgram(G.pUp.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  for (let i = B.length - 1; i > 0; i--) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B[i - 1].fbo); gl.viewport(0, 0, B[i - 1].w, B[i - 1].h);
+    bindTex(0, gl.TEXTURE_2D, B[i].tex); gl.uniform1i(G.pUp.u.uSrc, 0);
+    gl.uniform2f(G.pUp.u.uTexel, 1 / B[i].w, 1 / B[i].h);
+    drawTri();
+  }
+  gl.disable(gl.BLEND);
+}
+function renderPost() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.useProgram(G.pPost.p);
+  const u = G.pPost.u, bloomOn = S.mode === 0 && G.bloom.length > 0 && P.bloom > 0;
+  bindTex(0, gl.TEXTURE_2D, G.acc[G.cur].tex); gl.uniform1i(u.uTex, 0);
+  bindTex(1, gl.TEXTURE_2D, bloomOn ? G.bloom[0].tex : G.acc[G.cur].tex); gl.uniform1i(u.uBloomTex, 1);
+  gl.uniform1f(u.uExposure, Math.pow(2, P.exposure)); gl.uniform1f(u.uContrast, P.contrast);
+  gl.uniform1f(u.uBloom, bloomOn ? P.bloom / G.bloom.length * 1.6 : 0);
+  gl.uniform1f(u.uDiag, S.mode === 0 ? 0 : 1); gl.uniform1f(u.uLDR, G.HDR ? 0 : 1); gl.uniform1f(u.uVig, 0.28);
+  drawTri();
+}
+function renderStats(c) {
+  tracePass(G.stats, G.acc[G.cur].tex, c, { out: 1, mode: 0, grid: 0 });
+  gl.readPixels(0, 0, 32, 18, gl.RGBA, gl.UNSIGNED_BYTE, G.statsBuf);
+  let sum = 0, mx = 0; const cl = [0, 0, 0, 0, 0], b = G.statsBuf, n = 32 * 18;
+  for (let i = 0; i < n; i++) { const st = b[i * 4] + 256 * b[i * 4 + 1]; sum += st; if (st > mx) mx = st; cl[Math.min(b[i * 4 + 2], 4)]++; }
+  perf.avgSteps = sum / n; perf.maxStepsSeen = mx; perf.cls = cl.map(v => v / n);
+}
+// Reads the integration results for one screen ray straight from the shader (4 RGBA32F texels).
+function gpuProbe(c, u, v, d) {
+  if (!G.probe || G.lost) return null;
+  tracePass(G.probe, G.acc.length ? G.acc[G.cur].tex : G.stats.tex, c, { out: 2, mode: 0, grid: 0, w: 1024, h: 1024, px: u * 1024, py: v * 1024, d });
+  gl.readPixels(0, 0, 4, 1, gl.RGBA, gl.FLOAT, G.probeBuf);
+  const b = G.probeBuf;
+  if (gl.getError() !== gl.NO_ERROR) return null;
+  return { steps: b[0], minR: b[1], defl: b[2], cls: b[3], hitRho: b[4], hitPhi: b[5], g: b[6], crossings: b[7], dir: [b[8], b[9], b[10]], Tr: b[11], gg: b[12], gd: b[13], Ly: b[14], order: b[15] };
+}
+// One-off timing of the tracer at two small sizes; the slope gives ms per megapixel without fixed overhead.
+function calibrate(c) {
+  const t = G.calib, px = new Uint8Array(4);
+  const run = (w, h) => {
+    const t0 = performance.now();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.viewport(0, 0, w, h); gl.useProgram(G.pTrace.p);
+    bindTex(0, gl.TEXTURE_2D, G.stats.tex); gl.uniform1i(G.pTrace.u.uPrev, 0);
+    bindTex(1, gl.TEXTURE_3D, G.noise); gl.uniform1i(G.pTrace.u.uNoise, 1);
+    traceUniforms(c, w, h, { mode: 0, grid: 0 });
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h); drawTri(); gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.stats.fbo); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // forces the queue to drain
+    return performance.now() - t0;
+  };
+  run(64, 36);                                    // warm-up (shader specialisation, first-use costs)
+  // Best of three per size: a hiccup (GC, a busy GPU process) can only make a run slower, never faster.
+  let ta = Infinity, tb = Infinity;
+  for (let i = 0; i < 3; i++) { ta = Math.min(ta, run(128, 72)); tb = Math.min(tb, run(256, 144)); }
+  adapt.msPerMP = Math.max(tb - ta, 0) / ((256 * 144 - 128 * 72) / 1e6);
+  return adapt.msPerMP;
+}
+
+/* ---------- camera ---------- */
+const PRESETS = [
+  { name: 'Gargantua',     yaw: 0,    pitch: 7.5,  dist: 30, fov: 50, roll: 0,   t: [0, 0, 0],    note: 'Classic near edge-on view' },
+  { name: 'Grazing edge',  yaw: 24,   pitch: 1.4,  dist: 23, fov: 56, roll: 0,   t: [0, 0, 0],    note: 'Camera almost in the disk plane' },
+  { name: 'Polar halo',    yaw: 0,    pitch: 72,   dist: 40, fov: 48, roll: 0,   t: [0, 0, 0],    note: 'Near face-on: rings and photon ring' },
+  { name: 'Photon ring',   yaw: -18,  pitch: 16,   dist: 11.5, fov: 62, roll: 0, t: [0, 0, 0],    note: 'Close orbit just outside the disk rim' },
+  { name: 'Wide field',    yaw: 42,   pitch: 17,   dist: 96, fov: 40, roll: 0,   t: [0, 0, 0],    note: 'Distant view: lensed star field' },
+  { name: 'Underside',     yaw: 152,  pitch: -21,  dist: 27, fov: 52, roll: 0,   t: [0, 0, 0],    note: 'From below the disk' },
+  { name: 'Dutch drama',   yaw: -40,  pitch: 9,    dist: 19, fov: 66, roll: -17, t: [1.5, 0.4, 0], note: 'Tilted wide-angle close pass' },
+];
+const CAMKEYS = ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz', 'fov', 'roll'];
+const cam = { yaw: 0, pitch: 7.5, dist: 30, tx: 0, ty: 0, tz: 0, fov: 50, roll: 0 };
+const camT = Object.assign({}, cam);
+let tween = null, presetIdx = 0, tourT = 0, lastCamKey = '';
+const aspect = () => canvas.width / Math.max(1, canvas.height);
+const wrap180 = a => ((a + 180) % 360 + 360) % 360 - 180;
+
+function camWorld(c, asp) {
+  const cy = Math.cos(c.yaw * DEG), sy = Math.sin(c.yaw * DEG), cp = Math.cos(c.pitch * DEG), sp = Math.sin(c.pitch * DEG);
+  const fwd = [-cp * sy, -sp, -cp * cy];
+  let pos = vsub([c.tx, c.ty, c.tz], vmul(fwd, c.dist));
+  const r = vlen(pos), rmin = D.camMinR;
+  if (r < rmin) pos = r > 1e-6 ? vmul(pos, rmin / r) : [0, 0, rmin];       // never place the observer inside the hole
+  let right = vcross(fwd, [0, 1, 0]); right = vlen(right) < 1e-5 ? [1, 0, 0] : vnorm(right);
+  let up = vcross(right, fwd);
+  if (c.roll) { const cr = Math.cos(c.roll * DEG), sr = Math.sin(c.roll * DEG), r2 = vadd(vmul(right, cr), vmul(up, sr)); up = vadd(vmul(right, -sr), vmul(up, cr)); right = r2; }
+  const th = Math.tan(c.fov * DEG / 2);
+  return { pos, right, up, fwd, tanX: th * Math.max(asp, 1), tanY: th * Math.max(1 / asp, 1) };
+}
+// world <-> black-hole frame (the disk/spin axis is tilted about the world x axis)
+function w2bh(v, d) { const c = Math.cos(d.incl), s = Math.sin(d.incl); return [v[0], c * v[1] + s * v[2], -s * v[1] + c * v[2]]; }
+function bh2w(v, d) { const c = Math.cos(d.incl), s = Math.sin(d.incl); return [v[0], c * v[1] - s * v[2], s * v[1] + c * v[2]]; }
+function toBH(cw, d) {
+  const c = Math.cos(d.incl), s = Math.sin(d.incl);
+  return { pos: w2bh(cw.pos, d), rot: new Float32Array([...w2bh(cw.right, d), ...w2bh(cw.up, d), ...w2bh(cw.fwd, d)]), sky: new Float32Array([1, 0, 0, 0, c, s, 0, -s, c]), tanX: cw.tanX, tanY: cw.tanY };
+}
+function clampCamT() {
+  camT.pitch = clamp(camT.pitch, -89.5, 89.5);
+  camT.dist = clamp(camT.dist, Math.max(D.camMinR, 0.5), 600);
+  camT.fov = clamp(camT.fov, SPEC.fov.min, SPEC.fov.max);
+  camT.roll = clamp(camT.roll, SPEC.roll.min, SPEC.roll.max);
+}
+function userCam() {       // any manual camera input cancels scripted motion
+  if (tween) { Object.assign(camT, cam); tween = null; }
+  if (S.tour) setTour(false);
+}
+function gotoPreset(i, dur) {
+  presetIdx = ((i % PRESETS.length) + PRESETS.length) % PRESETS.length;
+  const pr = PRESETS[presetIdx];
+  const to = { yaw: cam.yaw + wrap180(pr.yaw - cam.yaw), pitch: pr.pitch, dist: Math.max(pr.dist, D.camMinR), tx: pr.t[0], ty: pr.t[1], tz: pr.t[2], fov: pr.fov, roll: pr.roll };
+  tween = { from: Object.assign({}, cam), to, t: 0, dur: dur == null ? 2.2 : dur };
+  if (tween.dur <= 0) { Object.assign(cam, to); Object.assign(camT, to); tween = null; syncCamSliders(); }
+  const sp = $('#tb-preset'); if (sp) sp.value = String(presetIdx);
+  document.querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.preset === String(presetIdx)));
+}
+function stepCamera(dt) {
+  if (tween) {
+    tween.t += dt;
+    const k = clamp(tween.t / tween.dur, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    for (const key of CAMKEYS) cam[key] = lerp(tween.from[key], tween.to[key], e);
+    if (k >= 1) { Object.assign(cam, tween.to); Object.assign(camT, tween.to); tween = null; }
+    syncCamSliders();
+    return;
+  }
+  if (S.autoOrbit && !input.dragging) camT.yaw += P.orbitSpeed * dt;
+  if (S.tour) { tourT += dt; camT.yaw += 2.4 * dt; if (tourT > 10) { tourT = 0; gotoPreset(presetIdx + 1, 5); return; } }
+  if (Math.abs(camT.yaw) > 720) { const sft = Math.sign(camT.yaw) * 360; camT.yaw -= sft; cam.yaw -= sft; }
+  const tau = 0.012 + 0.55 * P.smoothing * P.smoothing, k = 1 - Math.exp(-dt / tau);
+  for (const key of CAMKEYS) { const dl = camT[key] - cam[key]; cam[key] = Math.abs(dl) < 1e-5 ? camT[key] : cam[key] + dl * k; }
+}
+
+/* ---------- pointer, wheel, keyboard ---------- */
+const input = { dragging: false, ptrs: new Map(), mode: '', moved: 0, downT: 0, button: 0, pd: 0, pc: null };
+function panBy(dx, dy) {
+  const cw = camWorld(camT, aspect()), rect = canvas.getBoundingClientRect();
+  const k = 2 * camT.dist * cw.tanY / Math.max(rect.height, 1);
+  const mv = vadd(vmul(cw.right, -dx * k), vmul(cw.up, dy * k));
+  camT.tx += mv[0]; camT.ty += mv[1]; camT.tz += mv[2];
+}
+function zoomBy(f) { userCam(); camT.dist *= f; clampCamT(); }
+function bindInput() {
+  canvas.addEventListener('pointerdown', e => {
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    canvas.focus({ preventScroll: true });
+    input.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (input.ptrs.size === 1) {
+      input.mode = (e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey || e.metaKey) ? 'pan' : 'orbit';
+      input.moved = 0; input.downT = performance.now(); input.button = e.button;
+    } else if (input.ptrs.size === 2) {
+      const [a, b] = [...input.ptrs.values()];
+      input.mode = 'pinch'; input.moved = 99; input.pd = Math.hypot(a.x - b.x, a.y - b.y); input.pc = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    }
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', e => {
+    const pt = input.ptrs.get(e.pointerId); if (!pt) return;
+    const dx = e.clientX - pt.x, dy = e.clientY - pt.y; pt.x = e.clientX; pt.y = e.clientY;
+    if (input.ptrs.size === 1) {
+      input.moved += Math.abs(dx) + Math.abs(dy);
+      if (input.moved < 4) return;                       // dead zone: a still click selects a ray instead
+      userCam(); input.dragging = true; canvas.classList.add('dragging');
+      if (input.mode === 'pan') panBy(dx, dy);
+      else { camT.yaw -= dx * 0.28; camT.pitch += dy * 0.28; }
+      clampCamT();
+    } else if (input.ptrs.size === 2) {
+      const [a, b] = [...input.ptrs.values()], dd = Math.hypot(a.x - b.x, a.y - b.y), c = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      userCam(); input.dragging = true;
+      if (input.pd > 0 && dd > 0) camT.dist *= input.pd / dd;
+      panBy(c[0] - input.pc[0], c[1] - input.pc[1]);
+      input.pd = dd; input.pc = c; clampCamT();
+    }
+  });
+  const up = e => {
+    if (!input.ptrs.has(e.pointerId)) return;
+    const click = e.type === 'pointerup' && input.ptrs.size === 1 && input.moved < 4 && input.button === 0 && input.mode === 'orbit' && performance.now() - input.downT < 700;
+    input.ptrs.delete(e.pointerId);
+    if (input.ptrs.size === 0) { input.dragging = false; canvas.classList.remove('dragging'); }
+    if (click) selectRayAt(e.clientX, e.clientY);
+  };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -400, 400) * 0.0013)); }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!$('#modal').hidden) { if (e.key === 'Escape') closeModal(); return; }
+    const t = e.target, tag = t && t.tagName, ty = t && t.type;
+    if ((tag === 'INPUT' && ty !== 'range' && ty !== 'checkbox' && ty !== 'radio') || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const free = t === canvas || t === document.body || t === document.documentElement, k = e.key;
+    const orb = (dy, dp) => { userCam(); if (e.shiftKey) panBy(-dy * 6, dp * 6); else { camT.yaw += dy; camT.pitch += dp; } clampCamT(); e.preventDefault(); };
+    if (k === ' ') { if (tag === 'BUTTON') return; togglePause(); e.preventDefault(); }
+    else if (k >= '1' && k <= '7') setMode(+k - 1);
+    else if (k === 'c') gotoPreset(presetIdx + 1); else if (k === 'C') gotoPreset(presetIdx - 1);
+    else if (k === 'o' || k === 'O') setOrbit(!S.autoOrbit);
+    else if (k === 'r' || k === 'R') { userCam(); gotoPreset(0, 1.4); }
+    else if (k === 'h' || k === 'H') setPanel(!S.panelOpen);
+    else if (k === 'g' || k === 'G') { const on = !(S.ov.horizon && S.ov.photon && S.ov.plane); for (const key of ['horizon', 'photon', 'plane']) setOverlay(key, on); }
+    else if (k === 'Escape') clearSelection();
+    else if (k === '?') showAbout();
+    else if (k === '.') { if (!S.paused) togglePause(); setTime(P.simTime + 2); }
+    else if (k === '+' || k === '=' || (free && k === 'PageUp')) { zoomBy(0.9); e.preventDefault(); }
+    else if (k === '-' || k === '_' || (free && k === 'PageDown')) { zoomBy(1 / 0.9); e.preventDefault(); }
+    else if (free && k === 'ArrowLeft') orb(-4, 0); else if (free && k === 'ArrowRight') orb(4, 0);
+    else if (free && k === 'ArrowUp') orb(0, 3); else if (free && k === 'ArrowDown') orb(0, -3);
+  });
+}
+
+/* ---------- selected ray ---------- */
+let sel = null, selAt = 0;
+function selectRayAt(cx, cy) {
+  const rect = canvas.getBoundingClientRect();
+  sel = { u: clamp((cx - rect.left) / rect.width, 0, 1), v: clamp(1 - (cy - rect.top) / rect.height, 0, 1), cw: camWorld(cam, aspect()), res: null, gpu: null };
+  if ($('#inspector').hidden) setInspectorMin(window.matchMedia('(max-width:760px)').matches);
+  $('#inspector').hidden = false;
+  refreshSelection();
+  toast('Ray selected — orbit the camera to see its path in 3D');
+}
+function setInspectorMin(min) {
+  const b = $('#insp-min'); $('#inspector').classList.toggle('min', !!min);
+  b.setAttribute('aria-expanded', String(!min)); b.setAttribute('aria-label', min ? 'Expand ray inspector' : 'Collapse ray inspector');
+  if (!min && sel && sel.res) drawDiagram();
+}
+function clearSelection() { if (!sel) return; sel = null; $('#inspector').hidden = true; dirty.overlay = true; }
+function refreshSelection() {
+  if (!sel) return;
+  selAt = performance.now(); dirty.sel = false;
+  if (S.follow) sel.cw = camWorld(cam, aspect());
+  const cw = sel.cw, dc = vnorm([(2 * sel.u - 1) * cw.tanX, (2 * sel.v - 1) * cw.tanY, 1]);
+  const dw = vnorm(vadd(vadd(vmul(cw.right, dc[0]), vmul(cw.up, dc[1])), vmul(cw.fwd, dc[2])));
+  const c = toBH(cw, D), res = traceRay(c.pos, w2bh(dw, D), D, true);
+  const n = res.path.length / 3, pw = new Array(n);
+  for (let i = 0; i < n; i++) pw[i] = bh2w([res.path[i * 3], res.path[i * 3 + 1], res.path[i * 3 + 2]], D);
+  sel.res = res; sel.pathW = pw; sel.dirW = dw; sel.originW = cw.pos.slice(); sel.dirB = w2bh(dw, D); sel.originB = c.pos.slice();
+  sel.gpu = G.ready ? gpuProbe(c, sel.u, sel.v, D) : null;
+  updateInspector(); drawDiagram(); dirty.overlay = true;
+}
+const CLS_NAME = ['Escaped to the sky', 'Captured by the horizon', 'Absorbed in the disk', 'Step budget exhausted', 'Numerical failure'];
+const CLS_CSS = ['#5aa8ff', '#ff6577', '#ffb25e', '#ff3ad0', '#ffffff'];
+function updateInspector() {
+  if (!sel || !sel.res) return;
+  const r = sel.res, g = sel.gpu, d = D, M = Math.max(d.M, 1e-9);
+  const cls = g ? Math.round(g.cls) : (r.absIdx >= 0 ? 2 : r.cls);
+  $('#insp-out span').textContent = CLS_NAME[cls] || '?'; $('#insp-out i').style.background = CLS_CSS[cls] || '#fff';
+  $('#insp-title').textContent = 'Selected ray · px ' + Math.round(sel.u * canvas.clientWidth) + ', ' + Math.round((1 - sel.v) * canvas.clientHeight);
+  let sub = S.follow ? 'Following the screen pixel.' : 'Pinned in space — move the camera to view the path.';
+  if (cls === 2 && r.cls !== 2) sub += ' Geometric continuation: ' + (r.cls === 1 ? 'would reach the horizon.' : r.cls === 0 ? 'would escape.' : 'unresolved.');
+  $('#insp-sub').textContent = sub;
+  $('#insp-brief').textContent = (g ? Math.round(g.steps) : r.steps) + ' steps · closest r ' + fmt(g ? g.minR : r.minR, 2) + ' · bent ' + fmt((g ? g.defl : r.defl) / DEG, 1) + '°';
+  const rows = [];
+  const add = (k, v) => rows.push(el('dt', { text: k }), el('dd', { html: v }));
+  if (cls === 2 && r.absIdx >= 0 && r.absIdx < r.steps) add('steps', (g ? '<b>' + Math.round(g.steps) + '</b> GPU · ' : '') + '≈' + r.absIdx + ' CPU to absorption <em>· ' + r.steps + ' if the disk were clear / ' + d.maxSteps + ' max</em>');
+  else add('steps', (g ? '<b>' + Math.round(g.steps) + '</b> GPU · ' : '') + r.steps + ' CPU <em>/ ' + d.maxSteps + ' max</em>');
+  add('impact b', fmt(r.b, 3) + (d.M > 0 ? ' <em>= ' + fmt(r.b / M, 2) + ' M · b꜀ ' + (Math.abs(d.chi) < 1e-3 ? fmt(d.bPro, 2) : fmt(d.bPro, 2) + '–' + fmt(d.bRet, 2)) + '</em>' : ''));
+  add('closest r', fmt(g ? g.minR : r.minR, 3) + (d.M > 0 ? ' <em>= ' + fmt((g ? g.minR : r.minR) / d.rph, 2) + ' r_ph</em>' : ''));
+  const net = Math.acos(clamp(vdot(sel.dirB, r.dir), -1, 1)) / DEG;
+  add('deflection', fmt((g ? g.defl : r.defl) / DEG, 1) + '° total' + (r.cls === 0 ? ' <em>· net ' + fmt(net, 1) + '°</em>' : ''));
+  add('azimuth', fmt(Math.abs(r.windings), 2) + ' turns <em>· L_axis ' + fmt(r.Ly, 3) + '</em>');
+  add('path length', fmt(r.len, 1) + ' <em>(coordinate)</em>');
+  const hits = r.cross.filter(c => c.inDisk);
+  if (hits.length) {
+    const h = hits[0];
+    add('mid-plane hit', 'r = ' + fmt(h.rho, 2) + ' · φ = ' + fmt(h.phi / DEG, 0) + '° <em>· ' + (h.side > 0 ? 'top' : 'underside') + (h.order ? ', order ' + h.order : '') + '</em>');
+    if (g && g.hitRho > 0 && d.diskOn) add('light from', 'r ≈ ' + fmt(g.hitRho, 2) + ' · φ ≈ ' + fmt(g.hitPhi / DEG, 0) + '° <em>· emission-weighted, GPU</em>');
+    add('g-factor', (g && g.hitRho > 0 ? '<b>' + fmt(g.g, 3) + '</b> GPU <em>· ' : '<b>' + fmt(h.g, 3) + '</b> <em>· ') + 'mid-plane ' + fmt(h.g, 3) + ' = grav ' + fmt(h.gg * r.gcam, 3) + ' × doppler ' + fmt(h.gd, 3) + '</em>');
+    const rgb = planckRGB(h.To).map(v => v * d.planckNorm), mx = Math.max(rgb[0], rgb[1], rgb[2], 1e-9);
+    const css = 'rgb(' + rgb.map(v => Math.round(255 * Math.pow(clamp(v / mx, 0, 1), 1 / 2.2))).join(',') + ')';
+    add('temperature', fmt(h.Te, 0) + ' K → <b>' + fmt(h.To, 0) + ' K</b><i class="sw" style="background:' + css + '"></i>');
+    add('crossings', r.cross.length + ' plane · ' + hits.length + ' disk' + (d.diskOn && h.tau != null ? ' <em>· τ₁ ' + fmt(h.tau, 1) + '</em>' : ''));
+  } else add('mid-plane hit', '<em>none' + (r.cross.length ? ' (' + r.cross.length + ' plane crossing' + (r.cross.length > 1 ? 's' : '') + ' outside the disk)' : '') + '</em>');
+  if (r.cls === 0) {
+    const w = g ? g.dir : bh2w(r.dir, d);
+    add('sky direction', 'lon ' + fmt(Math.atan2(w[0], -w[2]) / DEG, 1) + '° · lat ' + fmt(Math.asin(clamp(w[1], -1, 1)) / DEG, 1) + '°');
+  }
+  add('observer', 'r = ' + fmt(r.camR, 2) + ' <em>· static frame, blueshift ×' + fmt(r.gcam, 3) + '</em>');
+  add('invariants', '|H| ≤ ' + r.Hmax.toExponential(1) + ' <em>· ΔL ≤ ' + r.Lerr.toExponential(1) + '</em>');
+  $('#insp-vals').replaceChildren(...rows);
+}
+
+/* ---------- trajectory diagram (launch-plane projection) ---------- */
+function drawDiagram() {
+  const cv = $('#diagram'); if (!sel || !sel.res || cv.offsetParent === null) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.max(2, Math.round(cv.clientWidth * dpr)), H = Math.max(2, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'), r = sel.res, d = D, O = sel.originB, Dn = sel.dirB;
+  g.clearRect(0, 0, W, H);
+  const e1 = vnorm(O); let e2 = vsub(Dn, vmul(e1, vdot(Dn, e1)));
+  if (vlen(e2) < 1e-4) e2 = Math.abs(e1[1]) < 0.9 ? vcross(e1, [0, 1, 0]) : vcross(e1, [1, 0, 0]);
+  e2 = vnorm(e2); const nrm = vcross(e1, e2);
+  const rO = vlen(O), unit = d.M > 0 ? d.M : 1;
+  const Rv = clamp(3.4 * Math.max(r.minR, d.rcap), 8 * unit, 1.1 * rO);
+  const sc = 0.5 * Math.min(W / 1.9, H) / Rv, cx = W * 0.5, cy = H * 0.5;
+  const X = p => [cx - vdot(p, e1) * sc, cy - vdot(p, e2) * sc];
+  const circ = (rad, style, dash, fill) => { g.beginPath(); g.arc(cx, cy, rad * sc, 0, TAU); g.setLineDash(dash || []); if (fill) { g.fillStyle = fill; g.fill(); } if (style) { g.strokeStyle = style; g.stroke(); } g.setLineDash([]); };
+  g.lineWidth = dpr; g.font = (9.5 * dpr) + 'px ' + getComputedStyle(document.body).fontFamily; g.textBaseline = 'middle';
+  const label = (txt, x, y, align, col) => { g.textAlign = align || 'left'; g.lineJoin = 'round'; g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(5,7,12,.9)'; g.strokeText(txt, x, y); g.fillStyle = col || 'rgba(255,255,255,.72)'; g.fillText(txt, x, y); g.lineWidth = dpr; };
+  // radial scale rings
+  const stepR = [1, 2, 5, 10, 20, 50, 100].map(s => s * unit).find(s => Rv / s <= 5) || 100 * unit;
+  for (let q = stepR; q < Rv * 2.2; q += stepR) circ(q, 'rgba(255,255,255,.07)');
+  // the disk: where the launch plane cuts the equatorial plane
+  if (d.diskOn) {
+    const ld = vcross(nrm, [0, 1, 0]);
+    if (vlen(ld) < 0.06) { g.beginPath(); g.arc(cx, cy, d.rout * sc, 0, TAU); g.arc(cx, cy, d.rin * sc, 0, TAU, true); g.fillStyle = 'rgba(255,160,70,.20)'; g.fill(); }
+    else {
+      const l = vnorm(ld); g.strokeStyle = 'rgba(255,160,70,.85)'; g.lineWidth = Math.max(2 * dpr, d.thick * d.rout * sc * 0.9); g.lineCap = 'butt';
+      for (const sgn of [1, -1]) { const a = X(vmul(l, sgn * d.rin)), b = X(vmul(l, sgn * d.rout)); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+      g.lineWidth = dpr;
+    }
+  }
+  if (d.M > 0) {
+    circ(d.risco, 'rgba(255,255,255,.22)', [2 * dpr, 4 * dpr]);
+    circ(d.rph, 'rgba(255,209,102,.9)', [4 * dpr, 3 * dpr]);
+    circ(d.rcap, 'rgba(255,93,108,.95)', null, '#000');
+  }
+  // flat-space reference: where the ray would have gone without gravity
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.setLineDash([3 * dpr, 4 * dpr]); g.beginPath();
+  const s0 = X(O), s1 = X(vadd(O, vmul(Dn, rO + Rv * 3))); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); g.setLineDash([]);
+  // the geodesic
+  const n = r.path.length / 3, cut = r.absIdx >= 0 ? r.absIdx : n;
+  const seg = (i0, i1, style, w) => {
+    if (i1 <= i0) return; g.beginPath(); g.strokeStyle = style; g.lineWidth = w * dpr; g.lineJoin = 'round';
+    for (let i = i0; i <= i1 && i < n; i++) { const q = X([r.path[i * 3], r.path[i * 3 + 1], r.path[i * 3 + 2]]); if (i === i0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); }
+    g.stroke();
+  };
+  seg(0, Math.min(cut, n - 1), 'rgba(124,201,255,1)', 1.8);
+  if (cut < n - 1) { g.setLineDash([3 * dpr, 3 * dpr]); seg(cut, n - 1, 'rgba(124,201,255,.4)', 1.2); g.setLineDash([]); }
+  g.fillStyle = 'rgba(255,255,255,.75)';                         // one tick per integration step
+  for (let i = 1; i < n; i++) { const q = X([r.path[i * 3], r.path[i * 3 + 1], r.path[i * 3 + 2]]); g.fillRect(q[0] - 0.7 * dpr, q[1] - 0.7 * dpr, 1.4 * dpr, 1.4 * dpr); }
+  // markers
+  const dot = (p, col, rad) => { const q = X(p); g.beginPath(); g.arc(q[0], q[1], rad * dpr, 0, TAU); g.fillStyle = col; g.fill(); return q; };
+  for (const c of r.cross) if (c.inDisk) dot(c.pos, '#ffb25e', 3);
+  const pi = r.periIdx, pp = [r.path[pi * 3], r.path[pi * 3 + 1], r.path[pi * 3 + 2]];
+  if (r.cls !== 1 && pi > 0 && pi < n - 1) { const q = dot(pp, '#fff', 2.4); label('r min ' + fmt(r.minR, 2), q[0] + (q[0] > W * 0.72 ? -6 : 6) * dpr, q[1] - 9 * dpr, q[0] > W * 0.72 ? 'right' : 'left', 'rgba(255,255,255,.9)'); }
+  const last = [r.path[(n - 1) * 3], r.path[(n - 1) * 3 + 1], r.path[(n - 1) * 3 + 2]], ql = X(last);
+  if (r.cls === 0) {
+    const tip = X(vadd(last, vmul(r.dir, Rv * 0.25))), ang = Math.atan2(tip[1] - ql[1], tip[0] - ql[0]);
+    g.strokeStyle = 'rgba(124,201,255,.9)'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(ql[0], ql[1]); g.lineTo(tip[0], tip[1]);
+    g.moveTo(tip[0], tip[1]); g.lineTo(tip[0] - 7 * dpr * Math.cos(ang - 0.45), tip[1] - 7 * dpr * Math.sin(ang - 0.45));
+    g.moveTo(tip[0], tip[1]); g.lineTo(tip[0] - 7 * dpr * Math.cos(ang + 0.45), tip[1] - 7 * dpr * Math.sin(ang + 0.45)); g.stroke();
+  } else if (r.cls === 1) dot(last, '#ff6577', 3);
+  else dot(last, '#ff3ad0', 3);
+  // camera marker (or an arrow toward it when off the diagram)
+  const qc = X(O);
+  if (qc[0] > 6 * dpr) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(qc[0] + 7 * dpr, qc[1]); g.lineTo(qc[0] - 4 * dpr, qc[1] - 5 * dpr); g.lineTo(qc[0] - 4 * dpr, qc[1] + 5 * dpr); g.fill(); label('camera', qc[0] - 4 * dpr, qc[1] + 13 * dpr); }
+  else label('◀ camera at r = ' + fmt(rO, 1), 6 * dpr, cy + 12 * dpr);
+  // captions
+  label('rings every ' + stepR + (d.M > 0 ? ' · dashed: photon sphere' : ''), 6 * dpr, H - 9 * dpr, 'left', 'rgba(255,255,255,.55)');
+  label('launch-plane view', W - 6 * dpr, 10 * dpr, 'right', 'rgba(255,255,255,.55)');
+  // frame dragging pulls the ray out of the plane it was launched in
+  if (r.cls === 0) { const tilt = Math.asin(clamp(Math.abs(vdot(r.dir, nrm)), 0, 1)) / DEG; if (tilt > 0.5) label('exits ' + fmt(tilt, 1) + '° out of this plane (frame dragging)', 6 * dpr, 10 * dpr, 'left', 'rgba(255,209,102,.8)'); }
+  else { let oop = 0; for (let i = 0; i < n; i++) oop = Math.max(oop, Math.abs(r.path[i * 3] * nrm[0] + r.path[i * 3 + 1] * nrm[1] + r.path[i * 3 + 2] * nrm[2])); if (oop > 0.05) label('leaves this plane by ' + fmt(oop, 2) + ' (frame dragging)', 6 * dpr, 10 * dpr, 'left', 'rgba(255,209,102,.8)'); }
+}
+
+/* ---------- geometric overlays (2D canvas, unlensed projection of the 3D scene) ---------- */
+const octx = ovc.getContext('2d');
+function drawOverlay(cw) {
+  const W = ovc.width, H = ovc.height, dpr = G.dpr || 1, g = octx, d = D;
+  g.clearRect(0, 0, W, H);
+  const geo = S.ovStyle !== 'lensed';
+  const showRay = sel && sel.res && S.ov.ray;
+  if (!(geo && (S.ov.horizon || S.ov.photon || S.ov.plane)) && !showRay) return;
+  const NEAR = 0.05;
+  const toCam = p => { const v = vsub(p, cw.pos); return [vdot(v, cw.right), vdot(v, cw.up), vdot(v, cw.fwd)]; };
+  const P2 = c => [(c[0] / (c[2] * cw.tanX) * 0.5 + 0.5) * W, (0.5 - c[1] / (c[2] * cw.tanY) * 0.5) * H];
+  const proj = p => { const c = toCam(p); return c[2] > NEAR ? P2(c) : null; };
+  // polyline in world space with near-plane clipping; mask(i) optionally selects a subset of segments
+  const line3 = (pts, mask) => {
+    g.beginPath(); let pen = false, a = toCam(pts[0]);
+    for (let i = 1; i < pts.length; i++) {
+      const b = toCam(pts[i]); let A = a, B = b, ok = !mask || mask(i);
+      if (ok && (a[2] > NEAR || b[2] > NEAR)) {
+        if (a[2] <= NEAR) { const t = (NEAR - a[2]) / (b[2] - a[2]); A = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), NEAR]; pen = false; }
+        if (b[2] <= NEAR) { const t = (NEAR - a[2]) / (b[2] - a[2]); B = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), NEAR]; }
+        const qa = P2(A), qb = P2(B);
+        if (!pen) g.moveTo(qa[0], qa[1]);
+        g.lineTo(qb[0], qb[1]); pen = b[2] > NEAR;
+      } else pen = false;
+      a = b;
+    }
+    g.stroke();
+  };
+  const W3 = v => bh2w(v, d);
+  const ring = (rad, y, nseg) => { const o = []; for (let i = 0; i <= nseg; i++) { const t = i / nseg * TAU; o.push(W3([rad * Math.cos(t), y, rad * Math.sin(t)])); } return o; };
+  const label = (p, text, col, dy) => { const q = proj(p); if (!q) return; g.font = '600 ' + (10.5 * dpr) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText(text, q[0] + dpr, q[1] + (dy || 0) * dpr + dpr); g.fillStyle = col; g.fillText(text, q[0], q[1] + (dy || 0) * dpr); };
+  // spheroid r = const in Kerr–Schild coordinates: equatorial radius sqrt(r²+a²), polar radius r
+  const spheroid = (rk, col, dash) => {
+    const re = Math.sqrt(rk * rk + d.aKS * d.aKS), lines = [];
+    for (let j = 1; j < 6; j++) { const th = j * Math.PI / 6; lines.push(ring(re * Math.sin(th), rk * Math.cos(th), 56)); }
+    for (let j = 0; j < 6; j++) { const ph = j * Math.PI / 6, o = []; for (let i = 0; i <= 56; i++) { const th = i / 56 * TAU; o.push(W3([re * Math.sin(th) * Math.cos(ph), rk * Math.cos(th), re * Math.sin(th) * Math.sin(ph)])); } lines.push(o); }
+    const cen = [0, 0, 0];
+    for (const pass of [0, 1]) {
+      g.strokeStyle = col; g.globalAlpha = pass ? 0.95 : 0.22; g.lineWidth = (pass ? 1.2 : 1) * dpr; g.setLineDash(dash ? [4 * dpr, 4 * dpr] : []);
+      for (const L of lines) line3(L, i => { const m = vmul(vadd(L[i], L[i - 1]), 0.5); return (vdot(vsub(m, cen), vsub(cw.pos, m)) > 0) === !!pass; });
+    }
+    g.globalAlpha = 1; g.setLineDash([]);
+  };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (geo && S.ov.plane) {
+    const col = 'rgb(112,227,194)', R = Math.max(d.rout * 1.25, d.rin + 2);
+    g.strokeStyle = col; g.lineWidth = dpr; g.globalAlpha = 0.22;
+    for (let q = d.gridStep; q < R; q += d.gridStep) line3(ring(q, 0, 72));
+    for (let j = 0; j < 12; j++) { const t = j * Math.PI / 6; line3([W3([0.01 * Math.cos(t), 0, 0.01 * Math.sin(t)]), W3([R * Math.cos(t), 0, R * Math.sin(t)])]); }
+    g.globalAlpha = 0.9; g.lineWidth = 1.4 * dpr;
+    if (d.diskOn) { line3(ring(d.rin, 0, 96)); line3(ring(d.rout, 0, 96)); }
+    if (d.M > 0) { g.setLineDash([3 * dpr, 5 * dpr]); g.globalAlpha = 0.7; line3(ring(d.risco, 0, 96)); g.setLineDash([]); }
+    // rotation sense of the disk (+y angular momentum) and the spin axis
+    g.globalAlpha = 0.9; const ra = R * 1.04, arc = [];
+    for (let i = 0; i <= 14; i++) { const t = -0.5 + i / 14 * 0.5; arc.push(W3([ra * Math.cos(t), 0, -ra * Math.sin(t)])); }
+    line3(arc);                                                     // arrow head at phi = 0, pointing toward increasing phi
+    line3([W3([(ra + 0.045 * R) * Math.cos(-0.07), 0, (ra + 0.045 * R) * Math.sin(0.07)]), arc[14], W3([(ra - 0.045 * R) * Math.cos(-0.07), 0, (ra - 0.045 * R) * Math.sin(0.07)])]);
+    g.globalAlpha = 0.45; g.setLineDash([2 * dpr, 5 * dpr]); line3([W3([0, -R * 0.55, 0]), W3([0, R * 0.55, 0])]); g.setLineDash([]); g.globalAlpha = 1;
+    label(W3([0, R * 0.55, 0]), 'spin axis', col, -8);
+    label(W3([R * 1.02, 0, 0]), 'disk plane · grid ' + d.gridStep, col, 14);
+    if (d.M > 0) label(W3([0, 0, d.risco]), 'ISCO ' + fmt(d.risco, 2), col, 12);
+  }
+  if (geo && S.ov.photon && d.M > 0) {
+    const col = 'rgb(255,209,102)';
+    spheroid(d.rph, col, true);
+    if (Math.abs(d.chi) > 0.01) { g.strokeStyle = col; g.lineWidth = 1.5 * dpr; g.globalAlpha = 0.95; line3(ring(Math.hypot(d.rphPro, d.aKS), 0, 72)); line3(ring(Math.hypot(d.rphRet, d.aKS), 0, 72)); g.globalAlpha = 1; }
+    label(W3([0, d.rph, 0]), Math.abs(d.chi) > 0.01 ? 'photon orbits ' + fmt(d.rphPro, 2) + '–' + fmt(d.rphRet, 2) : 'photon sphere ' + fmt(d.rph, 2), col, -8);
+  }
+  if (geo && S.ov.horizon && d.M > 0) {
+    spheroid(d.rcap, 'rgb(255,93,108)', false);
+    label(W3([0, -d.rcap, 0]), (Math.abs(P.horizon - 1) > 0.005 ? 'absorber ' : 'event horizon r₊ ') + fmt(d.rcap, 2), 'rgb(255,120,133)', 14);
+  }
+  if (showRay) {
+    const r = sel.res, pw = sel.pathW, n = pw.length, cut = r.absIdx >= 0 ? r.absIdx : n;
+    g.shadowColor = 'rgba(124,201,255,.9)'; g.shadowBlur = 6 * dpr;
+    g.strokeStyle = 'rgb(160,220,255)'; g.lineWidth = 2 * dpr; line3(pw, i => i <= cut);
+    g.shadowBlur = 0;
+    if (cut < n - 1) { g.strokeStyle = 'rgba(160,220,255,.5)'; g.lineWidth = 1.2 * dpr; g.setLineDash([4 * dpr, 4 * dpr]); line3(pw, i => i > cut); g.setLineDash([]); }
+    const mark = (p, col, rad) => { const q = proj(p); if (!q) return null; g.beginPath(); g.arc(q[0], q[1], rad * dpr, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = dpr; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); return q; };
+    for (const c of r.cross) if (c.inDisk) mark(W3(c.pos), '#ffb25e', 3.5);
+    if (r.cls !== 1 && r.periIdx > 0 && r.periIdx < n - 1) { const q = mark(pw[r.periIdx], '#fff', 3); if (q) { g.font = (10.5 * dpr) + 'px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('r min ' + fmt(r.minR, 2), q[0] + 7 * dpr, q[1] - 7 * dpr); } }
+    const last = pw[n - 1];
+    if (r.cls === 0) { g.strokeStyle = 'rgba(160,220,255,.75)'; g.lineWidth = 1.2 * dpr; g.setLineDash([2 * dpr, 6 * dpr]); line3([last, vadd(last, vmul(bh2w(r.dir, d), d.resc * 3))]); g.setLineDash([]); }
+    else mark(last, r.cls === 1 ? '#ff6577' : '#ff3ad0', 4);
+    // launch marker: the selected pixel while the camera has not moved, the ray origin afterwards
+    const q = proj(vadd(sel.originW, vmul(sel.dirW, Math.max(0.02 * vlen(sel.originW), 0.2))));
+    if (q) { g.strokeStyle = '#fff'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(q[0], q[1], 7 * dpr, 0, TAU); g.moveTo(q[0] - 12 * dpr, q[1]); g.lineTo(q[0] - 4 * dpr, q[1]); g.moveTo(q[0] + 4 * dpr, q[1]); g.lineTo(q[0] + 12 * dpr, q[1]); g.moveTo(q[0], q[1] - 12 * dpr); g.lineTo(q[0], q[1] - 4 * dpr); g.moveTo(q[0], q[1] + 4 * dpr); g.lineTo(q[0], q[1] + 12 * dpr); g.stroke(); }
+  }
+}
+
+/* ---------- UI: controls ---------- */
+const ctl = {}, syncers = [];
+const sec = t => el('div', { class: 'sec', text: t });
+function setFill(r) { r.style.setProperty('--fill', ((+r.value - +r.min) / (+r.max - +r.min) * 100).toFixed(1) + '%'); }
+function sliderRow(id) {
+  const sp = SPEC[id];
+  const range = el('input', { type: 'range', id: 's-' + id, min: sp.min, max: sp.max, step: sp.step, value: P[id] });
+  const num = el('input', { type: 'number', class: 'num', id: 'n-' + id, min: sp.min, max: sp.max, step: sp.step, value: fmt(P[id], sp.dig), 'aria-label': sp.label + ' value', inputmode: 'decimal' });
+  range.addEventListener('input', () => setParam(id, +range.value, 'range'));
+  num.addEventListener('change', () => { const v = parseFloat(num.value); if (Number.isFinite(v)) setParam(id, v, 'num'); else num.value = fmt(P[id], sp.dig); });
+  num.addEventListener('keydown', e => { if (e.key === 'Enter') num.blur(); });
+  ctl[id] = { range, num, sp }; setFill(range);
+  return el('div', { class: 'row', title: sp.tip }, el('label', { for: 's-' + id }, sp.label, sp.unit ? [' ', el('small', { text: sp.unit })] : null), num, range);
+}
+function syncCtl(id, src) {
+  const c = ctl[id]; if (!c) return;
+  if (src !== 'range') c.range.value = P[id];
+  if (src !== 'num' || +c.num.value !== P[id]) c.num.value = fmt(P[id], c.sp.dig);
+  setFill(c.range);
+}
+function refreshDerived() { D = derive(Object.assign({}, P, { diskOn: S.diskOn })); clampCamT(); }
+function setParam(id, v, src) {
+  const sp = SPEC[id]; if (!sp) return;
+  v = clamp(v, sp.min, sp.max); if (sp.step >= 1) v = Math.round(v);
+  if (id === 'rin' && src && S.iscoLock) { S.iscoLock = false; syncAll(); }
+  P[id] = v;
+  if ((id === 'mass' || id === 'spin') && S.iscoLock) { P.rin = clamp(kerr(P.mass, P.spin).risco, SPEC.rin.min, SPEC.rin.max); syncCtl('rin'); }
+  if ((id === 'fov' || id === 'roll') && src) { userCam(); camT[id] = v; }
+  if (src && (id === 'scale' || id === 'stepSize' || id === 'maxSteps' || id === 'diskSamples') && S.quality !== 'custom') { S.quality = 'custom'; syncAll(); }
+  if (id === 'scale') { adapt.scale = S.adaptive ? Math.min(adapt.scale, v) : v; adaptReset(); adapt.hold = 0.5; }
+  syncCtl(id, src);
+  if (sp.kind === 'trace' || sp.kind === 'time') { refreshDerived(); dirty.trace = true; dirty.sel = true; dirty.overlay = true; }
+  else if (sp.kind === 'post') dirty.post = true;
+  else if (sp.kind === 'res') dirty.trace = true;
+  if (sp.kind === 'trace') updateReadouts();
+  if (id === 'maxSteps' || id === 'mass' || id === 'spin' || id === 'horizon') updateLegend();
+}
+function syncCamSliders() { for (const id of ['fov', 'roll']) if (Math.abs(P[id] - cam[id]) > 1e-4) { P[id] = clamp(cam[id], SPEC[id].min, SPEC[id].max); syncCtl(id); } }
+function check(id, label, get, set, tip) {
+  const inp = el('input', { type: 'checkbox', id }); inp.checked = !!get();
+  inp.addEventListener('change', () => set(inp.checked));
+  syncers.push(() => { inp.checked = !!get(); });
+  return el('label', { class: 'chk', title: tip }, inp, el('span', { text: label }));
+}
+function seg(id, label, opts, get, set) {
+  const box = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label, id });
+  for (const [val, text, tip] of opts) box.append(el('button', { role: 'radio', 'data-v': val, 'aria-checked': 'false', title: tip, onclick: () => set(val) }, text));
+  syncers.push(() => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === String(get())))));
+  return box;
+}
+function toggleBtn(id, label, get, set, tip) {
+  const b = el('button', { class: 'btn', id, 'aria-pressed': 'false', title: tip, onclick: () => set(!get()) }, label);
+  syncers.push(() => b.setAttribute('aria-pressed', String(!!get())));
+  return b;
+}
+function syncAll() { for (const f of syncers) f(); }
+
+/* ---------- actions ---------- */
+function togglePause() { S.paused = !S.paused; syncAll(); updateHUD(); toast(S.paused ? 'Paused' : 'Running'); }
+function setTime(v) { P.simTime = ((v % 2000) + 2000) % 2000; syncCtl('simTime'); dirty.trace = true; }
+function setMode(m) { S.mode = clamp(m | 0, 0, MODES.length - 1); dirty.trace = true; dirty.post = true; syncAll(); updateLegend(); updateHUD(); }
+function setOrbit(on) { S.autoOrbit = !!on; if (on && tween) { Object.assign(camT, cam); tween = null; } syncAll(); }
+function setTour(on) { S.tour = !!on; tourT = 0; if (on) { gotoPreset(presetIdx + 1, 4); toast('Cinematic tour — any camera input stops it'); } syncAll(); }
+function setLetterbox(on) { S.letterbox = !!on; $('#app').classList.toggle('letterbox', S.letterbox); syncAll(); }
+function setPanel(on) { S.panelOpen = !!on; $('#app').classList.toggle('panel-closed', !S.panelOpen); $('#app').classList.toggle('panel-open', S.panelOpen); syncAll(); }
+function setOverlay(key, on) { S.ov[key] = !!on; dirty.overlay = true; dirty.trace = true; if (key === 'diagram') { $('#diagram').hidden = !on; if (on) drawDiagram(); } syncAll(); }
+function setOvStyle(v) { S.ovStyle = v; dirty.overlay = true; dirty.trace = true; syncAll(); }
+function setHud(on) { S.hud = !!on; $('#app').classList.toggle('nohud', !S.hud); syncAll(); }
+function setDisk(on) { S.diskOn = !!on; refreshDerived(); dirty.trace = true; dirty.sel = true; dirty.overlay = true; syncAll(); }
+function setIscoLock(on) { S.iscoLock = !!on; if (on) { P.rin = clamp(kerr(P.mass, P.spin).risco, SPEC.rin.min, SPEC.rin.max); syncCtl('rin'); refreshDerived(); dirty.trace = true; dirty.sel = true; dirty.overlay = true; updateReadouts(); } syncAll(); }
+function setAdaptive(on) { S.adaptive = !!on; adapt.scale = P.scale; adapt.cool = 0.8; adaptReset(); dirty.trace = true; syncAll(); }
+function setAccum(v) { S.accum = v; dirty.trace = true; syncAll(); }
+function setFollow(on) { S.follow = !!on; $('#insp-follow').checked = S.follow; dirty.sel = true; }
+function setQuality(name, quiet) {
+  const q = QUALITY[name]; if (!q) return;
+  S.quality = name; const prevLimit = P.scale;
+  for (const k of ['scale', 'stepSize', 'maxSteps', 'diskSamples']) { P[k] = q[k]; syncCtl(k); }
+  // keep the same fraction of the new resolution limit; the controller corrects from there
+  S.accum = q.accum; adapt.scale = S.adaptive ? clamp(adapt.scale * q.scale / Math.max(prevLimit, 0.05), Math.min(0.2, q.scale), q.scale) : q.scale; adaptReset(); adapt.hold = 0.5; adapt.cool = 0.8;
+  refreshDerived(); dirty.trace = true; dirty.sel = true; syncAll(); updateLegend();
+  if (!quiet) toast('Quality: ' + q.label);
+}
+function resetAll() {
+  for (const k in SPEC) if (k !== 'simTime') { P[k] = SPEC[k].def; syncCtl(k); }
+  Object.assign(S, { iscoLock: true, diskOn: true, accum: 'full' });
+  P.rin = clamp(kerr(P.mass, P.spin).risco, SPEC.rin.min, SPEC.rin.max); syncCtl('rin');
+  setQuality(G.software ? 'low' : 'high', true);
+  refreshDerived(); userCam(); gotoPreset(0, 1.2);
+  dirty.trace = dirty.post = dirty.sel = dirty.overlay = true; syncAll(); updateReadouts(); updateLegend(); toast('All settings reset');
+}
+let toastT = 0;
+function toast(msg) {
+  const t = $('#toast'), i = $('#inspector');
+  // On the phone layout the ray inspector sits where toasts appear: lift the toast above the card.
+  t.style.bottom = !i.hidden && window.matchMedia('(max-width:760px)').matches ? Math.round($('#stage').getBoundingClientRect().bottom - i.getBoundingClientRect().top + 8) + 'px' : '';
+  t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function selectTab(id) {
+  const narrow = window.matchMedia('(max-width:760px)').matches;
+  if (narrow && S.tab === id && S.panelOpen) { setPanel(false); return; }
+  S.tab = id; if (!S.panelOpen) setPanel(true);
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.id === 'tab-' + id)));
+  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.id !== 'pane-' + id; });
+  $('#panes').scrollTop = 0;
+}
+
+function buildUI() {
+  const TABS = [['view', 'View'], ['hole', 'Black hole'], ['disk', 'Disk'], ['render', 'Render'], ['analyze', 'Analyze']];
+  for (const [id, name] of TABS) {
+    $('#tabs').append(el('button', { class: 'tab', role: 'tab', id: 'tab-' + id, 'aria-selected': String(id === S.tab), 'aria-controls': 'pane-' + id, onclick: () => selectTab(id) }, name));
+    $('#panes').append(el('div', { class: 'pane', role: 'tabpanel', id: 'pane-' + id, 'aria-labelledby': 'tab-' + id, hidden: id !== S.tab }));
+  }
+  // --- View ---
+  $('#pane-view').append(
+    sec('Camera presets'),
+    el('div', { class: 'grid2' }, PRESETS.map((p, i) => el('button', { class: 'btn', 'data-preset': i, 'aria-pressed': String(i === 0), title: p.note, onclick: () => { userCam(); gotoPreset(i); } }, p.name)),
+      el('button', { class: 'btn', id: 'b-resetcam', title: 'Return to the default view (R)', onclick: () => { userCam(); gotoPreset(0, 1.4); } }, 'Reset view')),
+    sec('Cinematic motion'),
+    el('div', { class: 'btns' },
+      toggleBtn('b-orbit', 'Auto-orbit', () => S.autoOrbit, setOrbit, 'Slowly orbit the black hole (O)'),
+      toggleBtn('b-tour', 'Tour', () => S.tour, setTour, 'Fly through the presets automatically'),
+      toggleBtn('b-letterbox', 'Letterbox', () => S.letterbox, setLetterbox, 'Cinema-scope 2.39:1 framing bars')),
+    sliderRow('orbitSpeed'), sliderRow('fov'), sliderRow('roll'), sliderRow('smoothing'),
+    el('p', { class: 'hint', text: 'Drag to orbit · right-drag or Shift-drag to pan · wheel or pinch to zoom · click or tap the image to inspect a ray.' }),
+    sec('Simulation time'),
+    el('div', { class: 'btns' },
+      toggleBtn('b-pause', 'Pause', () => S.paused, () => togglePause(), 'Pause / resume the disk flow (Space)'),
+      el('button', { class: 'btn', id: 'b-step', title: 'Advance time by 2 M (.)', onclick: () => { if (!S.paused) togglePause(); setTime(P.simTime + 2); } }, 'Step +2 M'),
+      el('button', { class: 'btn', id: 'b-t0', title: 'Rewind simulation time to zero', onclick: () => setTime(0) }, 'Rewind')),
+    sliderRow('timeScale'), sliderRow('simTime'));
+  // --- Black hole ---
+  $('#pane-hole').append(
+    sec('Spacetime'), sliderRow('mass'), sliderRow('spin'), sliderRow('horizon'),
+    el('dl', { class: 'kv', id: 'ro-hole' }),
+    el('p', { class: 'hint', text: 'Lengths are in geometric units (GM/c² = 1 at mass 1). Rays follow exact Kerr null geodesics, integrated with RK4 in Kerr–Schild coordinates from a static observer.' }),
+    sec('Relativistic shifts'), sliderRow('doppler'), sliderRow('redshift'),
+    el('p', { class: 'hint', text: 'Observed disk colour is a blackbody at g·T, where g combines Doppler beaming with gravitational redshift. Strength 1 is physical; 0 switches the effect off.' }));
+  // --- Disk ---
+  $('#pane-disk').append(
+    sec('Geometry'),
+    el('div', { class: 'checks' }, check('c-disk', 'Show accretion disk', () => S.diskOn, setDisk, 'Toggle the volumetric disk')),
+    sliderRow('rin'),
+    el('div', { class: 'checks' }, check('c-isco', 'Lock inner edge to the ISCO', () => S.iscoLock, setIscoLock, 'Keep the inner edge at the innermost stable circular orbit as mass and spin change')),
+    sliderRow('rout'), sliderRow('thick'), sliderRow('incl'),
+    sec('Emission'), sliderRow('temp'), sliderRow('turb'), sliderRow('opacity'),
+    el('dl', { class: 'kv', id: 'ro-disk' }));
+  // --- Render ---
+  $('#pane-render').append(
+    sec('Quality'),
+    seg('q-seg', 'Quality level', [['low', 'Low', 'Half resolution, coarse steps'], ['medium', 'Medium', ''], ['high', 'High', 'Default'], ['ultra', 'Ultra', 'Supersampled, fine steps']], () => S.quality, v => setQuality(v)),
+    el('div', { class: 'checks' }, check('c-adaptive', 'Adaptive resolution (hold frame rate)', () => S.adaptive, setAdaptive, 'Automatically lowers the internal resolution on slow devices and raises it again when there is headroom')),
+    sliderRow('scale'), sliderRow('stepSize'), sliderRow('maxSteps'), sliderRow('diskSamples'),
+    sec('Temporal accumulation / antialiasing'),
+    seg('acc-seg', 'Temporal accumulation', [['off', 'Off', 'One sample per pixel, no history'], ['light', 'TAA', 'Jittered exponential blend'], ['full', 'Progressive', 'Converges to a clean image whenever the view is still']], () => S.accum, setAccum),
+    el('p', { class: 'hint', text: 'Progressive mode averages jittered frames while the scene is static (pause to converge fully) and falls back to a short blend while it moves.' }),
+    sec('Image'), sliderRow('exposure'), sliderRow('contrast'), sliderRow('bloom'), sliderRow('stars'),
+    el('div', { class: 'btns' }, el('button', { class: 'btn', id: 'b-resetall', onclick: resetAll }, 'Reset all settings')));
+  // --- Analyze ---
+  const modes = el('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Visualization mode' });
+  MODES.forEach((m, i) => {
+    const inp = el('input', { type: 'radio', name: 'mode', id: 'mode-' + i, value: i }); inp.checked = i === S.mode;
+    inp.addEventListener('change', () => setMode(i));
+    syncers.push(() => { inp.checked = S.mode === i; });
+    modes.append(el('label', { for: 'mode-' + i }, inp, el('kbd', { text: String(i + 1) }), el('b', { text: m.name }), el('small', { text: m.desc })));
+  });
+  $('#pane-analyze').append(
+    sec('Visualization mode'), modes,
+    sec('Overlays'),
+    el('div', { class: 'checks' },
+      check('c-ov-horizon', 'Event horizon', () => S.ov.horizon, v => setOverlay('horizon', v), 'Wireframe of the horizon surface r₊'),
+      check('c-ov-photon', 'Photon sphere', () => S.ov.photon, v => setOverlay('photon', v), 'Photon sphere / photon orbits'),
+      check('c-ov-plane', 'Disk plane', () => S.ov.plane, v => setOverlay('plane', v), 'Polar grid in the equatorial plane with ISCO, disk edges, spin axis'),
+      check('c-ov-ray', 'Selected ray path', () => S.ov.ray, v => setOverlay('ray', v), 'Path of the selected ray drawn in 3D'),
+      check('c-ov-diagram', 'Trajectory diagram', () => S.ov.diagram, v => setOverlay('diagram', v), 'Small diagram in the ray inspector'),
+      check('c-hud', 'Performance overlay', () => S.hud, setHud, 'FPS, resolution, steps, quality, mode, camera, pause state')),
+    seg('ov-seg', 'Overlay style', [['geo', 'Geometric', 'Unlensed wireframes: where things really are'], ['lensed', 'Lensed', 'Grids traced through the shader: how they appear'], ['both', 'Both', '']], () => S.ovStyle, setOvStyle),
+    el('p', { class: 'hint', text: 'Geometric guides show true positions; lensed guides are drawn by the ray tracer itself, so they bend exactly like the image.' }),
+    sec('Tools'),
+    el('div', { class: 'btns' },
+      el('button', { class: 'btn', id: 'b-selftest', onclick: showSelfTest }, 'Run physics self-test'),
+      el('button', { class: 'btn', id: 'b-clear', onclick: clearSelection }, 'Clear selected ray'),
+      el('button', { class: 'btn', id: 'b-about', onclick: showAbout }, 'About & shortcuts')));
+  // --- toolbar ---
+  const sm = $('#tb-mode'), spz = $('#tb-preset');
+  MODES.forEach((m, i) => sm.append(el('option', { value: i }, (i + 1) + ' · ' + m.name)));
+  PRESETS.forEach((p, i) => spz.append(el('option', { value: i }, p.name)));
+  sm.addEventListener('change', () => setMode(+sm.value));
+  spz.addEventListener('change', () => { userCam(); gotoPreset(+spz.value); });
+  $('#tb-pause').addEventListener('click', togglePause);
+  $('#tb-orbit').addEventListener('click', () => setOrbit(!S.autoOrbit));
+  $('#tb-reset').addEventListener('click', () => { userCam(); gotoPreset(0, 1.4); });
+  $('#tb-help').addEventListener('click', showAbout);
+  $('#tb-panel').addEventListener('click', () => setPanel(!S.panelOpen));
+  $('#insp-close').addEventListener('click', clearSelection);
+  $('#insp-min').addEventListener('click', () => setInspectorMin(!$('#inspector').classList.contains('min')));
+  $('#insp-follow').addEventListener('change', e => setFollow(e.target.checked));
+  $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
+  // A button pressed with the pointer hands keyboard focus back to the view, so Space, 1-7, arrows... keep working.
+  // Keyboard activation (detail 0) leaves focus where it is.
+  document.addEventListener('click', e => { if (e.detail > 0 && $('#modal').hidden && $('#fatal').hidden && e.target.closest && e.target.closest('button')) canvas.focus({ preventScroll: true }); });
+  syncers.push(() => {
+    sm.value = String(S.mode);
+    const tp = $('#tb-pause'); tp.setAttribute('aria-pressed', String(S.paused)); tp.setAttribute('aria-label', S.paused ? 'Resume simulation' : 'Pause simulation');
+    tp.firstElementChild.innerHTML = S.paused ? '<path d="M8 5l11 7-11 7z"/>' : '<path d="M8 5v14M16 5v14"/>';
+    const bp = $('#b-pause'); if (bp) bp.textContent = S.paused ? 'Resume' : 'Pause';
+    $('#tb-orbit').setAttribute('aria-pressed', String(S.autoOrbit));
+    $('#tb-panel').setAttribute('aria-pressed', String(S.panelOpen));
+    $('#hud').classList.toggle('paused', S.paused);
+  });
+  syncAll(); updateReadouts(); updateLegend();
+}
+function updateReadouts() {
+  const d = D, kv = (k, v) => [el('dt', { text: k }), el('dd', { text: v })];
+  const h = $('#ro-hole'); if (!h) return;
+  h.replaceChildren(
+    ...kv('horizon r₊', fmt(d.rh, 3)), ...kv('absorbing radius', fmt(d.rcap, 3)),
+    ...kv('photon orbits', Math.abs(d.chi) < 1e-3 ? fmt(d.rph, 3) : fmt(d.rphPro, 3) + ' – ' + fmt(d.rphRet, 3)),
+    ...kv('ISCO', fmt(d.risco, 3) + (d.chi < 0 ? ' (retrograde)' : '')),
+    ...kv('shadow edge b꜀', Math.abs(d.chi) < 1e-3 ? fmt(d.bPro, 3) : fmt(d.bPro, 3) + ' – ' + fmt(d.bRet, 3)));
+  const peakR = d.rin * 49 / 36, om = d.M > 0 ? Math.sqrt(d.M) / (Math.pow(d.rin, 1.5) + d.chi * d.M * Math.sqrt(d.M)) : 0;
+  $('#ro-disk').replaceChildren(
+    ...kv('inner edge', fmt(d.rin, 2) + (S.iscoLock ? ' (ISCO)' : d.rin < d.risco - 0.005 ? ' (inside ISCO)' : '')),
+    ...kv('hottest radius', fmt(peakR, 2)), ...kv('inner orbital speed', d.M > 0 ? fmt(Math.min(om * d.rin, 0.999), 3) + ' c' : '–'),
+    ...kv('inner orbital period', om > 0 ? fmt(TAU / om, 1) + ' M' : '–'));
+}
+
+/* ---------- legend + performance overlay ---------- */
+const rampJS = (stops, t) => { t = clamp(t, 0, 1) * (stops.length - 1); const i = Math.min(Math.floor(t), stops.length - 2), f = t - i; return stops[i].map((c, k) => c + (stops[i + 1][k] - c) * f); };
+const css3 = c => 'rgb(' + c.map(v => Math.round(clamp(v, 0, 1) * 255)).join(',') + ')';
+function updateLegend() {
+  const L = $('#legend'), m = S.mode, d = D; if (!L) return;
+  const bar = (fn, ticks, note) => {
+    const cv = el('canvas', { width: 256, height: 1 }), g = cv.getContext('2d');
+    for (let i = 0; i < 256; i++) { g.fillStyle = css3(fn(i / 255)); g.fillRect(i, 0, 1, 1); }
+    return [cv, el('div', { class: 'ticks' }, ticks.map(t => el('span', { text: t }))), note ? el('p', { text: note }) : null];
+  };
+  const kids = [el('h3', { text: MODES[m].name })];
+  if (m === 0) kids.push(el('p', { style: 'margin:0', text: 'Lensed star field and blackbody disk · ACES tone map' + (G.HDR ? '' : ' · LDR fallback') }));
+  else if (m === 1) kids.push(...bar(t => rampJS(RAMP_HEAT, t), [0, 0.25, 0.5, 0.75, 1].map((q, i) => Math.round(Math.pow(d.maxSteps + 1, q) - 1) + (i === 4 ? ' steps' : '')), 'RK4 steps taken per ray (log scale). Bright = long integrations near the photon sphere; rays absorbed by the disk stop early.'));
+  else if (m === 2) kids.push(...bar(t => rampJS(RAMP_TURBO, t), ['0°', '22°', '90°', '202°', '≥360°'], 'Accumulated bending angle. Captured rays are shown darkened.'));
+  else if (m === 3) kids.push(...bar(t => { const lg = t * 2 - 1; return lg < 0 ? [0.96, 0.96, 0.96].map((w, k) => w + ([0.86, 0.10, 0.08][k] - w) * -lg) : [0.96, 0.96, 0.96].map((w, k) => w + ([0.08, 0.28, 0.95][k] - w) * lg); }, ['g 0.5', '0.71', '1', '1.41', '2'], 'g = ν observed / ν emitted at the first disk crossing. Red = redshifted (receding / deep in the well), blue = Doppler-boosted. Contours every 0.1.'));
+  else if (m === 4) kids.push(...bar(t => { const k = [0, 2 / 3, 1 / 3].map(o => clamp(Math.abs(((t + 0.5 + o) % 1) * 6 - 3) - 1, 0, 1)); return k.map(v => 1 + (v - 1) * 0.85); }, ['φ −180°', '−90°', '0°', '90°', '180°'], 'Hue = disk azimuth, checker = ' + d.gridStep + ' radial unit × 15°. Pale = underside, dim = higher-order (lensed) image.'));
+  else if (m === 5) kids.push(...bar(t => rampJS(RAMP_TURBO, t), [d.M > 0 ? 'r₊ ' + fmt(d.rh, 1) : '0.5', 'log scale', fmt(Math.max(vlen(camWorld(cam, aspect()).pos), 12, (d.M > 0 ? d.rh : 0.5) * 4), 0)], 'Closest approach of each ray to the hole. Contour lines every 1 M inside 12 M; black = captured.'));
+  else {
+    const c = perf.cls, pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
+    const items = [[CLS_COL.esc, 'Escaped to sky', c[0]], [CLS_COL.lens, 'Escaped, bent > 180°', null], [CLS_COL.cap, 'Captured by horizon', c[1]], [CLS_COL.disk, 'Absorbed in disk', c[2]], [CLS_COL.fail, 'Step limit (failure)', c[3]], [CLS_COL.nan, 'Numerical failure', c[4]]];
+    kids.push(el('ul', null, items.map(([col, name, f]) => el('li', null, el('i', { style: 'background:' + css3(col) }), name, f == null ? null : el('span', { text: pct(f) })))));
+  }
+  L.replaceChildren(...kids.flat().filter(Boolean));
+}
+function updateHUD(cw) {
+  cw = cw || camWorld(cam, aspect());
+  const d = D, sc = S.adaptive ? adapt.scale : P.scale, anim = !S.paused && P.timeScale !== 0;
+  const narrow = $('#stage').clientWidth < 560;                       // phones: shorter lines, same facts
+  const acc = S.accum === 'off' ? '' : ' · acc ' + G.accN;
+  $('#hud-state').textContent = S.paused ? 'Paused' : 'Running';
+  $('#hud-fps').textContent = perf.fps ? perf.fps.toFixed(perf.fps < 10 ? 1 : 0) : '–';
+  $('#hud-ms').textContent = fmt(perf.ms, 1) + ' ms' + (perf.traced ? '' : ' · idle');
+  $('#hud-res').innerHTML = '<b>' + G.rw + '×' + G.rh + '</b> · ' + fmt(sc, 2) + '×' + (G.dpr > 1 && !narrow ? ' · dpr ' + fmt(G.dpr, 1) : '');
+  const selSteps = sel && sel.res ? (sel.gpu ? Math.round(sel.gpu.steps) : sel.res.steps) : null;
+  $('#hud-steps').innerHTML = 'avg <b>' + fmt(perf.avgSteps, 1) + '</b>' + (selSteps != null ? ' · ray <b>' + selSteps + '</b>' : ' · ' + (narrow ? 'pk ' : 'peak ') + perf.maxStepsSeen) + (narrow ? '/' : ' / ') + d.maxSteps;
+  $('#hud-q').textContent = (S.quality === 'custom' ? 'Custom' : QUALITY[S.quality].label) + (S.adaptive ? ' · adaptive' : ' · fixed') + (G.HDR ? '' : ' · LDR') + (G.software && !narrow ? ' · software GL' : '');
+  $('#hud-mode').textContent = MODES[S.mode].name;
+  const pb = w2bh(cw.pos, d), rc = vlen(cw.pos), inc = Math.acos(clamp(pb[1] / Math.max(rc, 1e-9), -1, 1)) / DEG;
+  $('#hud-cam').innerHTML = 'r <b>' + fmt(rc, 1) + '</b>' + (d.M > 0 && !narrow ? ' = ' + fmt(rc / d.M, 1) + ' M' : '') + ' · i ' + fmt(inc, 0) + '°';
+  $('#hud-time').textContent = (narrow ? '' : (S.paused ? 'paused' : anim ? 'running' : 'stopped') + ' · ') + 't ' + fmt(P.simTime, 0) + ' M' + acc;
+  if (anim && document.activeElement !== ctl.simTime.range && document.activeElement !== ctl.simTime.num) syncCtl('simTime');
+  if (S.mode === 6) updateLegend();
+}
+
+/* ---------- dialogs: about, self-test, fatal errors ---------- */
+function showModal(nodes) { const m = $('#modal'), b = $('#modal-body'); b.replaceChildren(...nodes, el('div', { class: 'btns', style: 'margin-top:14px' }, el('button', { class: 'btn primary', id: 'modal-close', onclick: closeModal }, 'Close'))); m.hidden = false; b.focus(); }
+function closeModal() { $('#modal').hidden = true; canvas.focus({ preventScroll: true }); }
+function showAbout() {
+  const keys = [['Space', 'Pause / resume'], ['1 – 7', 'Visualization modes'], ['C / Shift+C', 'Next / previous camera preset'], ['O', 'Auto-orbit'], ['R', 'Reset view'], ['Arrows', 'Orbit (Shift: pan)'], ['+ / −', 'Zoom'], ['G', 'Toggle guide overlays'], ['.', 'Step time while paused'], ['H', 'Hide / show controls'], ['Esc', 'Clear selected ray'], ['?', 'This dialog']];
+  showModal([
+    el('h2', { text: 'Black Hole & Gravitational Lensing Explorer' }),
+    el('p', { text: 'Every pixel is a photon traced backwards from the camera through the Kerr spacetime of a spinning black hole. Nothing is pre-rendered: moving the camera or any control re-integrates every ray.' }),
+    el('div', { class: 'cols' }, keys.flatMap(([k, v]) => [el('kbd', { text: k }), el('span', { text: v })])),
+    el('h2', { style: 'font-size:14px;margin-top:14px', text: 'Model' }),
+    el('ul', null, [
+      'Geodesics: exact Kerr null geodesics in Kerr–Schild coordinates (Hamiltonian form), classical RK4 with a radius-adaptive step; outgoing rays beyond the escape radius are completed with the analytic far-field bending.',
+      'Observer: static, with a local orthonormal frame, so close-up views include the correct aberration-free blueshift.',
+      'Disk: Gaussian slab around the equatorial plane sampled volumetrically along each ray; Keplerian circular orbits; Novikov–Thorne-like temperature profile; blackbody colour at g·T.',
+      'Approximations: no light-travel-time delay across the disk; gas inside the ISCO uses frozen ISCO orbital constants with a fade toward the horizon; colour from three Planck bands; turbulence is procedural, not MHD.',
+      'Event-horizon size and the Doppler / redshift strengths are deliberate dials: at 1 they are physical.',
+    ].map(t => el('li', { text: t }))),
+    el('p', { style: 'color:var(--muted);font-size:11.5px', text: 'Renderer: ' + (G.renderer || 'n/a') + (G.HDR ? ' · HDR float targets' : ' · 8-bit fallback targets') }),
+  ]);
+}
+function selfTest() {
+  const rows = [], base = {}; for (const k in SPEC) base[k] = SPEC[k].def;
+  const add = (name, expected, measured, tol) => rows.push({ name, expected, measured, tol, pass: Number.isFinite(measured) && Math.abs(measured - expected) <= tol });
+  const mk = over => derive(Object.assign({}, base, { diskOn: false, maxSteps: 6000, stepSize: 1, horizon: 1 }, over));
+  const bcrit = (chi, side) => {
+    const d = mk({ mass: 1, spin: chi }); let lo = 0.5, hi = 12, bl = 0, bh = 0;
+    for (let i = 0; i < 44; i++) { const mid = 0.5 * (lo + hi), t = traceRay([0, 0, 1000], vnorm([side * mid, 0, -1000]), d, false); if (t.cls === 1) { lo = mid; bl = Math.abs(t.Ly); } else { hi = mid; bh = Math.abs(t.Ly); } }
+    return 0.5 * (bl + bh);
+  };
+  add('Schwarzschild shadow edge b = √27 M', Math.sqrt(27), bcrit(0, 1), 0.004);
+  const k9 = kerr(1, 0.9);
+  add('Kerr a = 0.9: prograde shadow edge (approaching side)', k9.bPro, bcrit(0.9, -1), 0.01);
+  add('Kerr a = 0.9: retrograde shadow edge (receding side)', k9.bRet, bcrit(0.9, 1), 0.01);
+  { const n = vnorm([100, 0, -3000]), bend = t => Math.acos(clamp(vdot(n, t.dir), -1, 1)), exact = b => 4 / b + 15 * Math.PI / 4 / (b * b);
+    const tw = traceRay([0, 0, 3000], n, mk({ mass: 1, spin: 0, rout: 400 }), false), tn = traceRay([0, 0, 3000], n, mk({ mass: 1, spin: 0 }), false);
+    add('Weak-field bending at b ≈ 100 M, integrated out to r = 481 M (rad)', exact(tw.b), bend(tw), 1e-4);
+    add('Same ray, default escape radius (first-order analytic far field)', exact(tn.b), bend(tn), 6e-4); }
+  { const d = mk({ mass: 0 }), n = vnorm([3, 1, -30]), t = traceRay([0, 0, 30], n, d, false);
+    add('Flat space (M = 0): total deflection (rad)', 0, t.defl, 1e-9); }
+  add('ISCO radius, a = 0', 6, kerr(1, 0).risco, 1e-9);
+  add('ISCO radius, a = +0.998 (prograde)', 1.2370, kerr(1, 0.998).risco, 1e-3);
+  add('ISCO radius, a = −0.998 (retrograde)', 8.9944, kerr(1, -0.998).risco, 1e-3);
+  { const d = mk({ mass: 1, spin: 0.6 }), t = traceRay([0, 0, 30], vnorm([5.6, 0.4, -30]), d, false);
+    add('Null constraint |H| on a near-critical Kerr ray', 0, t.Hmax, 5e-3); add('Axial angular-momentum drift on the same ray', 0, t.Lerr, 5e-3); }
+  if (G.probe && G.ready) {
+    const save = D; D = derive(Object.assign({}, base, { diskOn: false }));
+    const cw = camWorld({ yaw: 0, pitch: 7.5, dist: 30, tx: 0, ty: 0, tz: 0, fov: 50, roll: 0 }, 16 / 9), d = D, cb = toBH(cw, d);
+    let worstSteps = 0, worstR = 0, worstDefl = 0, clsOK = 1, n = 0;
+    for (const [u, v] of [[0.5, 0.5], [0.61, 0.5], [0.36, 0.56], [0.5, 0.74], [0.2, 0.3], [0.585, 0.52], [0.43, 0.47], [0.9, 0.9]]) {
+      const dc = vnorm([(2 * u - 1) * cw.tanX, (2 * v - 1) * cw.tanY, 1]), dw = vnorm(vadd(vadd(vmul(cw.right, dc[0]), vmul(cw.up, dc[1])), vmul(cw.fwd, dc[2])));
+      const c = traceRay(cb.pos, w2bh(dw, d), d, false), g = gpuProbe(cb, u, v, d); if (!g) continue; n++;
+      worstSteps = Math.max(worstSteps, Math.abs(g.steps - c.steps)); worstR = Math.max(worstR, Math.abs(g.minR - c.minR) / c.minR);
+      worstDefl = Math.max(worstDefl, Math.abs(g.defl - c.defl)); if (Math.round(g.cls) !== c.cls) clsOK = 0;
+    }
+    add('GPU vs CPU: step count difference over ' + n + ' rays', 0, worstSteps, 3);
+    add('GPU vs CPU: closest-approach relative difference', 0, worstR, 0.01);
+    add('GPU vs CPU: deflection difference (rad)', 0, worstDefl, 0.03);
+    add('GPU vs CPU: ray classification agrees', 1, clsOK, 0);
+    const d2 = derive(Object.assign({}, base, { diskOn: true })), cb2 = toBH(cw, d2);
+    const gl_ = gpuProbe(cb2, 0.30, 0.5, d2), gr_ = gpuProbe(cb2, 0.70, 0.5, d2);
+    if (gl_ && gr_) { add('Doppler factor, approaching (left) side > 1', 1, gl_.gd > 1.02 ? 1 : 0, 0); add('Doppler factor, receding (right) side < 1', 1, gr_.gd < 0.98 ? 1 : 0, 0); rows.push({ name: 'Approaching / receding g-factor', expected: NaN, measured: gl_.g / gr_.g, tol: NaN, pass: gl_.g > gr_.g, info: fmt(gl_.g, 3) + ' vs ' + fmt(gr_.g, 3) }); }
+    D = save;
+  } else rows.push({ name: 'GPU probe (float render targets)', expected: NaN, measured: NaN, tol: NaN, pass: true, info: 'not available on this device — CPU checks only' });
+  return rows;
+}
+function showSelfTest() {
+  const rows = selfTest(), ok = rows.every(r => r.pass), f = v => Number.isFinite(v) ? (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(2) : v.toFixed(4)) : '–';
+  showModal([
+    el('h2', { text: 'Physics self-test' }),
+    el('p', { text: (ok ? 'All ' : 'Some of the ') + rows.length + ' checks ' + (ok ? 'passed.' : 'failed.') + ' The CPU integrator used here is the same code that feeds the ray inspector, and the GPU rows read values back from the live shader.' }),
+    el('table', { id: 'selftest-table' }, el('thead', null, el('tr', null, ['Check', 'Expected', 'Measured', 'Result'].map(t => el('th', { text: t })))),
+      el('tbody', null, rows.map(r => el('tr', null, el('td', { text: r.name }), el('td', { text: f(r.expected) }), el('td', { text: r.info || f(r.measured) }), el('td', { class: r.pass ? 'ok' : 'no', text: r.pass ? 'pass' : 'FAIL' }))))),
+  ]);
+  return rows;
+}
+function showFatal(err) {
+  const kind = err && err.kind, body = $('#fatal-body'), nodes = [];
+  if (kind === 'nowebgl2') nodes.push(el('span', { class: 'tag', text: 'WebGL2 unavailable' }), el('h2', { text: 'This explorer needs WebGL2' }),
+    el('p', { text: 'The black hole is ray-traced on the GPU, and that requires a WebGL2 context, which this browser or device did not provide.' }),
+    el('ul', null, ['Use a current version of Chrome, Edge, Firefox or Safari.', 'Make sure hardware acceleration is enabled in the browser settings.', 'Update the graphics driver, or try a different device if the GPU is block-listed.', 'Remote-desktop sessions and some virtual machines disable WebGL.'].map(t => el('li', { text: t }))));
+  else if (kind === 'shader') nodes.push(el('span', { class: 'tag', text: 'Shader compilation failed' }), el('h2', { text: 'The graphics driver rejected the ray-tracing shader' }),
+    el('p', { text: err.message + ' WebGL2 is available, but the GLSL program could not be built on this GPU/driver, so nothing can be rendered.' }),
+    el('ul', null, ['Update the graphics driver and browser, then reload.', 'Try another browser — shader translators differ between them.', 'The driver log below identifies the failing line.'].map(t => el('li', { text: t }))));
+  else nodes.push(el('span', { class: 'tag', text: 'Unexpected error' }), el('h2', { text: 'The explorer could not start' }), el('p', { text: String(err && err.message || err) }));
+  const detail = (err && (err.detail || err.stack)) || '';
+  if (detail) nodes.push(el('pre', { id: 'fatal-detail', text: String(detail).split('\n').slice(0, 24).join('\n') }));
+  nodes.push(el('div', { class: 'btns' }, el('button', { class: 'btn primary', onclick: () => location.reload() }, 'Reload')));
+  body.replaceChildren(...nodes);
+  $('#fatal').hidden = false; $('#splash').classList.add('gone');
+  console.error('[black hole explorer] ' + (kind || 'error') + ': ' + String(err && err.message || err) + (detail ? '\n' + detail : ''));
+  window.BHX = Object.assign(window.BHX || {}, { fatal: { kind: kind || 'error', message: String(err && err.message || err), detail: String(detail) } });
+}
+
+/* ---------- frame loop ---------- */
+function accumPlan(animating) {
+  const n = G.accN;
+  if (S.accum === 'off') return { trace: animating || n < 1, blend: 1, jitter: false };
+  if (animating) { const b = S.accum === 'light' ? 0.34 : 0.2; return { trace: true, blend: Math.max(1 / (n + 1), b), jitter: true, keep: Math.round(1 / b) }; }   // short exponential history while things move
+  const cap = S.accum === 'light' ? 12 : 96;
+  return n >= cap ? { trace: false } : { trace: true, blend: 1 / (n + 1), jitter: true };
+}
+function adaptStep(dt) {
+  if (!S.adaptive) { adapt.scale = P.scale; return; }
+  adapt.scale = Math.min(adapt.scale, P.scale); adapt.cool -= dt; adapt.hold -= dt;
+  // Decide only on frames measured at the current resolution (adapt.fresh counts them); a stale estimate over-corrects.
+  const fresh = adapt.fresh >= 10;
+  if (adapt.probe && perf.traced && fresh) adapt.probe.worst = Math.min(adapt.probe.worst, perf.fps);   // slowest moment of the probe, not just its last frame
+  if (!perf.traced || adapt.cool > 0 || !fresh) return;
+  const target = Math.min(perf.hz, adapt.target), fps = perf.fps, floor = Math.min(0.2, P.scale), before = adapt.scale;
+  // A step up is a probe. If the frame rate has not held by the end of its cool-down, undo it and wait longer before the next one.
+  const probe = adapt.probe; adapt.probe = null;
+  if (probe && adapt.scale === probe.to && Math.min(fps, probe.worst) < target * 0.96) {
+    adapt.scale = probe.from; adapt.cool = 0.7; adapt.holdLen = Math.min((adapt.holdLen || 3) * 2, 48); adapt.hold = adapt.holdLen;
+  } else if (fps < target * 0.72 && adapt.scale > floor + 0.004) {
+    adapt.scale = clamp(adapt.scale * Math.sqrt(clamp(fps / (target * 1.05), 0.2, 0.95)), floor, P.scale);   // aim a little above the target rate
+    adapt.cool = 0.7; adapt.holdLen = Math.min((adapt.holdLen || 3) * 2, 48); adapt.hold = adapt.holdLen;
+  } else if (fps > target * 0.96 && adapt.scale < P.scale - 0.004 && adapt.hold <= 0) {
+    const from = adapt.scale; adapt.scale = Math.min(P.scale, from * 1.09); adapt.probe = { from, to: adapt.scale, worst: Infinity }; adapt.cool = 1.6;
+  }
+  if (adapt.scale !== before) adapt.fresh = 0;
+}
+// A new canvas size or quality level is a new situation: forget the back-off and measure again.
+function adaptReset() { adapt.hold = 0; adapt.holdLen = 3; adapt.probe = null; adapt.fresh = 0; adapt.settle = 0.4; }   // settle: skip the slow frames of the change itself
+let lastT = 0, hudAt = 0, wantRead = null;
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (G.lost || !G.ready) { lastT = t; return; }
+  if ((window.devicePixelRatio || 1) !== G.rawDpr) onResize();      // a pixel-ratio change alone fires no resize event
+  const dtRaw = lastT ? (t - lastT) / 1000 : 1 / 60; lastT = t;
+  const dt = Math.min(dtRaw, 0.1);
+  // Frame time = median of the last 9 frames, then smoothed: one long frame (tab switch, GC, a screenshot) is not a trend.
+  perf.ring.push(Math.min(dtRaw * 1000, 2000)); if (perf.ring.length > 9) perf.ring.shift();
+  const med = perf.ring.slice().sort((a, b) => a - b)[perf.ring.length >> 1];
+  if (adapt.settle > 0) { adapt.settle -= dt; adapt.fresh = 0; }
+  perf.ms = ++adapt.fresh === 10 ? med : lerp(perf.ms, med, 0.15); perf.fps = 1000 / Math.max(perf.ms, 0.1);
+  if (perf.probe) {                                  // right after start-up: measure the display cadence with the tracer idle
+    const pr = perf.probe;
+    if (pr.first) pr.first = false;
+    else {
+      if (pr.skip > 0) pr.skip--; else pr.dts.push(dtRaw * 1000);
+      if (pr.dts.length < 9) return;
+      const m = pr.dts.sort((a, b) => a - b)[4];
+      perf.hz = clamp(Math.round(1000 / m), 20, 360); perf.ms = m; perf.ring = pr.dts.map(() => m); perf.probe = null; adapt.cool = 0.8; adapt.fresh = 0;
+    }
+  }
+  stepCamera(dt);
+  const animating = !S.paused && P.timeScale !== 0;
+  if (animating) P.simTime = (((P.simTime + dt * P.timeScale) % 2000) + 2000) % 2000;
+  const cw = camWorld(cam, aspect());
+  const key = cw.pos.concat(cw.fwd, cw.up, [cw.tanX, cw.tanY]).map(v => v.toFixed(5)).join(',');
+  const moved = key !== lastCamKey; lastCamKey = key;
+  if (moved) { G.accN = 0; dirty.overlay = true; if (S.follow) dirty.sel = true; }
+  if (dirty.trace) { G.accN = 0; dirty.trace = false; }
+  adaptStep(dt);
+  allocTargets();
+  const moving = animating && D.diskOn;
+  if (moving !== perf.wasMoving) { G.accN = 0; perf.wasMoving = moving; }     // a still frame must not inherit motion-blurred history
+  const c = toBH(cw, D), plan = accumPlan(moving);
+  if (plan.trace && !perf.wasTraced) { adapt.cool = Math.max(adapt.cool, 0.6); adapt.fresh = 0; }   // let the timing settle after an idle spell
+  perf.wasTraced = perf.traced = plan.trace;
+  if (plan.trace) { renderTrace(c, plan); G.accN = plan.keep ? Math.min(G.accN + 1, plan.keep) : G.accN + 1; G.frame++; }
+  if (plan.trace || dirty.post) { if (S.mode === 0 && P.bloom > 0) renderBloom(); renderPost(); dirty.post = false; }
+  if (wantRead) { const w = wantRead; wantRead = null; const px = new Uint8Array(4 * w.w * w.h); gl.bindFramebuffer(gl.FRAMEBUFFER, null); renderPost(); gl.readPixels(w.x, w.y, w.w, w.h, gl.RGBA, gl.UNSIGNED_BYTE, px); w.done(px); }
+  if (t - perf.statsAt > 500 && (plan.trace || perf.statsAt === 0)) { renderStats(c); perf.statsAt = t; }
+  if (dirty.sel && sel && t - selAt > 90) refreshSelection();
+  if (dirty.overlay) { drawOverlay(cw); dirty.overlay = false; }
+  if (t - hudAt > 200) { updateHUD(cw); hudAt = t; }
+}
+
+/* ---------- start-up ---------- */
+function onResize() {
+  const st = $('#stage'); G.rawDpr = window.devicePixelRatio || 1; G.dpr = Math.min(G.rawDpr, 2);
+  const w = Math.max(2, Math.round(st.clientWidth * G.dpr)), h = Math.max(2, Math.round(st.clientHeight * G.dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    // If the GPU was the limit before the resize, carry the pixel budget over; if it was not, stay at full resolution and let the controller judge.
+    if (G.ready && S.adaptive && adapt.scale < P.scale - 0.005) adapt.scale = clamp(adapt.scale * Math.sqrt(canvas.width * canvas.height / (w * h)), Math.min(0.2, P.scale), P.scale);
+    canvas.width = w; canvas.height = h; ovc.width = w; ovc.height = h; dirty.trace = dirty.overlay = dirty.post = true; if (sel && S.follow) dirty.sel = true;
+    adaptReset();
+  }
+  if (sel) drawDiagram();
+}
+function startGL() {
+  initGL(); onResize();
+  const cw = camWorld(cam, aspect());
+  const mpp = calibrate(toBH(cw, D)), fullMP = canvas.width * canvas.height / 1e6;
+  if (!FLAGS.get('quality') && (G.software || mpp * fullMP > 60)) setQuality(mpp * fullMP > 160 ? 'low' : 'medium', true);
+  // Devices that cannot trace a quarter of the pixels at 60 fps aim for 30 fps instead: sharper beats smoother down there.
+  adapt.target = mpp * fullMP * 0.25 > 1000 / 60 * 0.7 ? 30 : 60;
+  const budget = 1000 / Math.min(perf.hz, adapt.target) * 0.7;
+  adapt.scale = clamp(Math.sqrt(budget / Math.max(mpp * fullMP, 1e-3)), Math.min(0.2, P.scale), P.scale);
+  adaptReset(); adapt.cool = 1.5; adapt.hold = 1.5;
+  G.ready = true; G.lost = false; lastT = 0; perf.statsAt = 0; perf.probe = { first: true, skip: 2, dts: [] };
+  dirty.trace = dirty.post = dirty.overlay = true; if (sel) dirty.sel = true;
+}
+function boot() {
+  buildUI(); bindInput();
+  if (window.matchMedia('(max-width:760px)').matches) setPanel(false);
+  const q = FLAGS.get('quality'); if (q && QUALITY[q]) setQuality(q, true);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G.lost = true; G.ready = false; toast('WebGL context lost — waiting for the browser to restore it…'); });
+  canvas.addEventListener('webglcontextrestored', () => { try { startGL(); toast('WebGL context restored'); } catch (err) { showFatal(err); } });
+  try { startGL(); } catch (err) { showFatal(err); return; }
+  new ResizeObserver(onResize).observe($('#stage'));
+  window.addEventListener('resize', onResize);
+  $('#splash').classList.add('gone');
+  G.bootMs = performance.now();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- debug / automation surface ---------- */
+window.BHX = {
+  state: () => ({
+    params: Object.assign({}, P), ui: JSON.parse(JSON.stringify(S)), camera: Object.assign({}, cam), cameraTarget: Object.assign({}, camT),
+    derived: { rh: D.rh, rcap: D.rcap, rph: D.rph, rphPro: D.rphPro, rphRet: D.rphRet, risco: D.risco, bPro: D.bPro, bRet: D.bRet, resc: D.resc, rin: D.rin, rout: D.rout },
+    render: { width: G.rw, height: G.rh, canvas: [canvas.width, canvas.height], dpr: G.dpr, scale: S.adaptive ? adapt.scale : P.scale, accumulated: G.accN, frame: G.frame, hdr: G.HDR, renderer: G.renderer, software: G.software, lost: G.lost, ready: G.ready, msPerMP: adapt.msPerMP, targetFps: Math.min(perf.hz, adapt.target), bootMs: G.bootMs },
+    perf: { fps: perf.fps, ms: perf.ms, displayHz: perf.hz, avgSteps: perf.avgSteps, peakSteps: perf.maxStepsSeen, classes: perf.cls.slice(), tracing: perf.traced },
+    selected: sel && sel.res ? { u: sel.u, v: sel.v, cpu: { cls: sel.res.cls, steps: sel.res.steps, minR: sel.res.minR, defl: sel.res.defl, b: sel.res.b, Ly: sel.res.Ly, Hmax: sel.res.Hmax, Lerr: sel.res.Lerr, windings: sel.res.windings, crossings: sel.res.cross.length, hit: sel.res.hit ? { rho: sel.res.hit.rho, phi: sel.res.hit.phi, g: sel.res.hit.g, gg: sel.res.hit.gg, gd: sel.res.hit.gd, Te: sel.res.hit.Te, To: sel.res.hit.To } : null, pathPoints: sel.res.path.length / 3, absorbedAt: sel.res.absIdx }, gpu: sel.gpu } : null,
+  }),
+  probe: (u, v) => { const cw = camWorld(cam, aspect()); return gpuProbe(toBH(cw, D), u, v, D); },
+  cpuRay: (u, v) => { const cw = camWorld(cam, aspect()), dc = vnorm([(2 * u - 1) * cw.tanX, (2 * v - 1) * cw.tanY, 1]), dw = vnorm(vadd(vadd(vmul(cw.right, dc[0]), vmul(cw.up, dc[1])), vmul(cw.fwd, dc[2]))); const r = traceRay(toBH(cw, D).pos, w2bh(dw, D), D, false); return { cls: r.cls, visibleCls: r.absIdx >= 0 ? 2 : r.cls, absorbedAtStep: r.absIdx, steps: r.steps, minR: r.minR, defl: r.defl, b: r.b, Ly: r.Ly, hit: r.hit && { rho: r.hit.rho, phi: r.hit.phi, g: r.hit.g, gg: r.hit.gg, gd: r.hit.gd }, crossings: r.cross.length }; },
+  readPixels: (x, y, w, h) => new Promise(res => { wantRead = { x, y, w: w || 1, h: h || 1, done: px => res(Array.from(px)) }; }),
+  selfTest: () => selfTest().map(r => ({ name: r.name, expected: r.expected, measured: r.measured, pass: r.pass, info: r.info })),
+  glError: () => gl ? gl.getError() : -1,
+  loseContext: () => G.loseExt && G.loseExt.loseContext(), restoreContext: () => G.loseExt && G.loseExt.restoreContext(),
+};
+
+requestAnimationFrame(() => setTimeout(boot, 0));
+})();
+</script>
+</body>
+</html>

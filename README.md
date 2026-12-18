@@ -28,7 +28,10 @@
 
 ---
 
-![Trial gallery comparing submitted builds for the same prompt](docs/gallery-results-preview.png)
+<picture>
+  <source media="(max-width: 580px)" srcset="docs/gallery-results-mobile.png">
+  <img alt="Trial gallery comparing submitted builds for the same prompt" src="docs/gallery-results-preview.png">
+</picture>
 
 ## Why this project?
 
@@ -54,9 +57,9 @@ Keep the benchmarks. Get your hands on the work.
 
 ## What you can do
 
-- **Compare the same brief.** Browse three models side by side on desktop, two on smaller screens, or one on mobile. Use the arrows or swipe through the model lineup. **Expand** shows every entry in a grid with as many rows as needed: three columns on desktop, two on smaller screens, and one on mobile, with Look for hints above. Filter by model, task, status, or text.
-- **Explore one model.** Select a model to see its builds in a compact grid across prompts, with prompt titles and Look for hints on each card. **Expand** opens its complete collection at full size; **Copy link** shares that collection with its own screenshot preview.
-- **Try the output.** Run live HTML builds across the full viewport, or choose desktop, tablet, and mobile sizes. Switch models without leaving the prompt, and open **Look for** when you want a few useful things to try. Download the source to inspect it yourself.
+- **Compare models on one brief.** Pick two or more models in **Compare models**. Start with the prompts they share, or include every prompt they attempted. Use the arrows, swipe through the results or expand a prompt to see the full grid. **Share selection** copies a link to those models and your choice of prompts. [Try the five latest additions together](https://trial-by-pyro.netlify.app/#compare-models/all/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
+- **See what each model built.** The [model index](https://trial-by-pyro.netlify.app/#models) maps models to prompts. Select a model to open its collection, a prompt number to compare entries, or a colored square to launch an app.
+- **Try a build.** Select a screenshot or **Run**. Switch models while keeping the same prompt and viewport. **Look for** suggests what to try. The info button opens the screenshot, source download and build details.
 - **Share a build, comparison, or model collection.** Choose **Copy link** on a card to share its maximized app, beside a prompt to share the expanded comparison, or in a model heading to share all of its builds. Each has its own title and screenshot preview.
 - **Run any of the 24 prompts.** Read and copy the complete task, including validation checks and delivery requirements, from the prompt library.
 - **Watch the whole production.** The [Video lab](https://trial-by-pyro.netlify.app/videos/) gives filmmaking experiments their own space: the same brief, different models, finished films. Compare research, storytelling, motion design, narration, and sound. Open the original prompt, switch films in the player, or share an experiment or a single film.
@@ -84,7 +87,14 @@ What happens when the output has a timeline instead of a toolbar? I wanted to se
 
 The first experiment, [**What follows if the curve keeps going?**](https://trial-by-pyro.netlify.app/videos/accelerate/), asks for an original documentary about a deliberately conditional scenario: AI progress keeps compounding. Look at the research, the pacing, and whether the visuals actually explain the argument. Listen to the mix. Notice where evidence ends and extrapolation begins. A convincing film is not proof of its predictions.
 
-Video experiments sit alongside the 24 HTML challenges and keep their own briefs and outputs. Films play from YouTube; the site hosts the original prompt and a small public catalog, not video files or production evidence. Add another experiment through [`videos/catalog.json`](videos/catalog.json); the [results guide](docs/results.md#add-a-video-experiment) covers the format.
+| Model | Watch in Trial | Runtime |
+|---|---|---:|
+| Astra 6.3 | [Two Minutes](https://trial-by-pyro.netlify.app/videos/accelerate/NEmHNaUnmnM/) | 6:59 |
+| GPT-6.1 Sol | [If the Curve Keeps Going](https://trial-by-pyro.netlify.app/videos/accelerate/O8_O6q4zivw/) | 7:01 |
+| Opus 5.5 | [If the Curve Holds](https://trial-by-pyro.netlify.app/videos/accelerate/3PY9Zk8pYJI/) | 8:11 |
+| GPT-6 Astra | [If the Curve Keeps Going](https://trial-by-pyro.netlify.app/videos/accelerate/724PehuxQtI/) | 7:01 |
+
+Video experiments sit alongside the 24 HTML challenges and keep their own briefs and outputs. YouTube streams the films. Trial hosts the original prompt and a small public catalog. To add another experiment, edit [`videos/catalog.json`](videos/catalog.json) using the [results guide](docs/results.md#add-a-video-experiment).
 
 ## Quick Start
 
@@ -124,39 +134,41 @@ Then choose **Refresh** in the gallery. The [results guide](docs/results.md) cov
 
 ### Customize the gallery
 
-Edit [`gallery/static/appsettings.json`](gallery/static/appsettings.json) to set model names, colors, and order. For example:
+Set display names, colors and release dates in [`gallery/static/appsettings.json`](gallery/static/appsettings.json). A minimal split deployment looks like this.
 
 ```json
 {
   "siteUrl": "https://trial-by-pyro.netlify.app",
+  "artifactOrigin": "https://trial-by-pyro-builds.netlify.app",
   "models": [
-    {"key": "gpt-6_astra", "label": "GPT-6 Astra", "color": "#8FD7AF"},
-    {"key": "anthropic_opus5", "label": "Opus 5", "color": "#D8ACE7"},
-    {"key": "xai_grok4.6", "label": "Grok 4.6", "color": "#E8AD82"},
-    {"key": "zai_glm5.3_flash", "label": "GLM 5.3 Flash", "color": "#DED27B"},
-    {"key": "google_gemini3.8_flash", "label": "Gemini 3.8 Flash", "color": "#91B5FF"},
-    {"key": "alibaba_qwen3.8_flash", "label": "Qwen 3.8 Flash", "color": "#76D7D6"}
+    {"key": "gpt-6.3_astra", "label": "Astra 6.3", "color": "#77DFC0", "releaseDate": "2026-12-11"},
+    {"key": "google_gemini_neon", "label": "Gemini Neon", "color": "#90ACFF", "releaseDate": "2026-11-18"}
   ]
 }
 ```
 
-`key` identifies the model, `label` is its displayed name, and `color` must be a six-digit hex value. Array order controls showcase columns and the model picker. Scores remain sorted by score, with configured order breaking ties. Unlisted models follow the listed models alphabetically and receive stable fallback colors.
+`key` matches a folder under `results/`. Use a six-digit hex value for `color`. The gallery and share previews show the newest releases first. Equal dates keep their array order. Entries without a valid `YYYY-MM-DD` date follow in array order, then unlisted models in alphabetical order. The score view ranks by score and uses release order for ties.
 
-`siteUrl` supplies the public origin for link-preview images and canonical share URLs. Set it to your own domain when hosting a copy. This file is public presentation configuration. Choose **Refresh** to reload local settings; redeploy to update the public site.
+`siteUrl` supplies the public origin for link previews and canonical URLs. `artifactOrigin` hosts the runnable HTML. Set both for your own [deployment](docs/DEPLOYMENT.md). This file is public. Choose **Refresh** to reload local settings and redeploy to update the public site.
 
-Record the shared harness and setting in `results/<model>/model.toml`. Cards show the setup beneath the model name; **Setup** in the maximized viewer adds provider, harness, and optional runtime and quantization links. The current collection uses:
+Record the shared harness and setting in `results/<model>/model.toml`. Cards show the setup beneath the model name. **Setup** in the live viewer adds provider, harness and optional runtime and quantization links. Release dates below refer to the first announced rollout. Each date links to the corresponding release.
 
-| Model | Harness | Setting |
-|---|---|---|
-| GPT-6.1 Sol | [Codex](https://openai.com/codex/) | Max |
-| Opus 5.5 | [Claude Code](https://claude.com/product/claude-code) | xhigh |
-| GPT-6 Astra | [Codex CLI](https://developers.openai.com/codex/cli) | Max |
-| Opus 5 | [Claude Code](https://claude.com/product/claude-code) | Max |
-| Grok 4.6 | [Cursor Desktop](https://cursor.com/) | High Fast |
-| SWE-2 | [Devin CLI](https://devin.ai/cli) | High |
-| GLM 5.3 Flash | [Pi](https://pi.dev/) | High |
-| Gemini 3.8 Flash | [Antigravity CLI](https://antigravity.google/) | High |
-| Qwen 3.8 Flash | [Pi](https://pi.dev/) | xhigh |
+| Model | Release | Harness | Setting |
+|---|---|---|---|
+| Astra 6.3 | [2026-12-11](https://openai.com/index/introducing-gpt-6-3-astra/) | [Codex CLI](https://developers.openai.com/codex/cli) | persistent |
+| Gemini Neon | [2026-11-18](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/) | [Antigravity CLI](https://antigravity.google/) | xhigh |
+| Astra 6.2 | [2026-11-17](https://openai.com/index/introducing-gpt-6-2-astra-sol/) | [Codex CLI](https://developers.openai.com/codex/cli) | xhigh |
+| Gemini Carbon | [2026-11-10](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-4-carbon-developers/) | [Antigravity CLI](https://antigravity.google/) | high |
+| Fable 5.2 | [2026-11-09](https://www.anthropic.com/claude-fable-and-mythos-5-2) | [Claude Code CLI](https://claude.com/product/claude-code) | xhigh |
+| GPT-6.1 Sol | [2026-09-29](https://openai.com/index/introducing-gpt-6-1-sol/) | [Codex](https://openai.com/codex/) | Max |
+| Opus 5.5 | [2026-09-22](https://www.anthropic.com/claude-opus-5-5) | [Claude Code](https://claude.com/product/claude-code) | xhigh |
+| SWE-2 | [2026-09-10](https://cognition.com/blog/swe-2) | [Devin CLI](https://devin.ai/cli) | High |
+| GPT-6 Astra | [2026-09-03](https://openai.com/index/gpt-6-astra/) | [Codex CLI](https://developers.openai.com/codex/cli) | Max |
+| Gemini 3.8 Flash | [2026-09-02](https://blog.google/innovation-and-ai/models-and-research/gemini-models/3-8-flash-and-3-8-flash-cyber/) | [Antigravity CLI](https://antigravity.google/) | High |
+| GLM 5.3 Flash | [2026-08-26](https://docs.z.ai/release-notes/new-released) | [Pi](https://pi.dev/) | High |
+| Qwen 3.8 Flash | [2026-08-26](https://github.com/QwenLM/Qwen4/blob/main/README.md) | [Pi](https://pi.dev/) | xhigh |
+| Grok 4.6 | [2026-08-12](https://cursor.com/blog/grok-4-6) | [Cursor Desktop](https://cursor.com/) | High Fast |
+| Opus 5 | [2026-07-24](https://www.anthropic.com/news/claude-opus-5) | [Claude Code](https://claude.com/product/claude-code) | Max |
 
 Qwen runs locally through [MTPLX](https://mtplx.com/) using [Youssofal's Optimized Speed quant](https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed). The model card describes dynamic 4-bit quantization with 8-bit attention; this setup is recorded separately from the harness and effort setting.
 

@@ -1,6 +1,188 @@
 # Verification record
 
-These checks validate the package and gallery, not implementations or model performance. The current catalog contains 24 challenges; older entries below describe the collection as it existed at the time.
+These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
+
+## Gemini Carbon • Chronoforge · 2026-12-13
+
+The [Chronoforge download](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/17-echo-loop-puzzler/) matches the original 230,795-byte HTML file (SHA-256 `24fdc1385e2bbca34ea739e40dbd3efd435fc97334e8d813ca62deba668f74c3`). The 1280 × 800 preview uses the supplied `12-level6-multi-echo-cooperation.png`, which shows two echoes in Trinity Paradox. All 282 earlier entries and four films are unchanged.
+
+All 12 production URL checks passed. The 17 Carbon and 15 Fable downloads matched the original files, and their share pages and thumbnails loaded. Chromium verified 283 entries in the model matrix, ten submissions for prompt 17 and 68 builds in the four-model comparison across the first 17 prompts.
+
+On desktop, one echo held the door open in First Reflection. Both the original run and the exported replay reached the goal on tick 188. A 390 × 844 emulated touch viewport covered movement, echo creation and undo, pause, single stepping and checkpoints. Both layouts supported saving a local slot, exporting and reimporting level JSON and starting a playtest.
+
+Netlify published gallery `6b1f09abcd97c362638ac040` and apps `6b1f09a6122c466cd9032c6b`.
+
+## Astra 6.3 • Two Minutes · 2026-12-13
+
+[Two Minutes](https://trial-by-pyro.netlify.app/videos/accelerate/NEmHNaUnmnM/) is the fourth film in the [documentary experiment](https://trial-by-pyro.netlify.app/videos/accelerate/). YouTube reports 419 seconds and allows embedding. The exported site contains the film link and metadata. The 282 HTML builds, the three earlier films and the shared prompt are unchanged.
+
+All 156 automated tests passed across the main run and the separate two-test browser bridge run. This includes ten video tests. All 13 production URL checks passed. Chromium played the film from the gallery on desktop and from its direct link in an emulated 390 × 844 touch viewport. Checks covered poster loading, release order, prompt text, copying the film URL, switching models and removing the player on close.
+
+The film collection fit without horizontal scrolling at 27 widths from 320 to 1920 pixels. The four cards fit one row at 1440 and 1280 pixels, two rows at 1150 and 900 pixels and one column at 390 pixels. Five automated axe checks of the collection across both themes found no violations.
+
+Netlify published gallery `6b1e8ea50c0d7ffc5f92091a`. The apps remain on `6b1e85f0d96538dced416726`.
+
+## Fable 5.2 and Gemini Carbon prompt 15 · 2026-12-13
+
+The [Fable 5.2](https://trial-by-pyro.netlify.app/share/anthropic_fable52/15-digital-logic-lab/) download matches the original 282,992-byte HTML file (SHA-256 `50dd103f17c44738b15265b4d9782ccfaf51330070f19b6cdf672ebc045cb658`). The 1280 × 800 preview shows the binary counter paused at tick 50 in the final submission. The [Gemini Carbon](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/15-digital-logic-lab/) HTML and preview still match their originals. All 281 previous entries are unchanged. The gallery lists 282 builds and eleven submissions for prompt 15.
+
+All 15 production URL checks passed. The 15 Fable and 16 Carbon downloads match the source files, and their share pages and thumbnails loaded. The five newest models share 15 prompts.
+
+Chromium on desktop and in an emulated 390 × 844 touch viewport verified both binary counters and their CSV and VCD exports. Fable passed all four half-adder input combinations and all eight rows of the full-adder truth table. Reopening its JSON restored the circuit and switch state. The tiny CPU summed five through one and halted with 15. On narrow screens some CPU labels overlap at fit zoom. Carbon passed the eight multiplexer combinations and its CPU produced the Fibonacci sequence through 233 before restarting.
+
+Netlify published gallery `6b1e85f60e680a918fae8e14` and apps `6b1e85f0d96538dced416726`.
+
+## Astra 6.3 completes all 24 prompts · 2026-12-13
+
+All 24 downloads in the [Astra 6.3 collection](https://trial-by-pyro.netlify.app/models/gpt-6.3_astra/) match the original HTML byte for byte. All 24 share pages and thumbnails loaded. The three new HTML files match the authors’ validation records. The previous 278 entries are unchanged. The gallery lists 281 builds and each of the last three prompts has nine submissions. All 24 checks of the updated production files and download links passed.
+
+| Prompt | HTML bytes | Supplied screenshot | SHA-256 |
+|---|---:|---|---|
+| [22 · Forma](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/22-vector-layout-studio/) | 156,405 | `ab-delivery-file.png` | `38cb0dbf320d1e185cf7420073e517d48071681a8c0c4c1bce2b73c1d7181e89` |
+| [23 · Project Planning Studio](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/23-project-planning-studio/) | 160,192 | `desktop.png` | `27fda72c125f698d5f29f2fbc0f6ffe89346ddcb3cd2d5889794ba23cf39847b` |
+| [24 · Flockwork](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/24-capstone/) | 139,716 | `desktop.png` | `fb86bc0216bddfa4b246d4f8c5bb8f6c441e83de5fda996fc8f01cb6f499b88f` |
+
+Chromium tests ran on desktop and in an emulated 390 × 844 touch viewport. All three projects reopened with the saved edits.
+
+- In Forma, editing the poster headline, undoing and redoing the edit produced the expected SVG text and a 1200 × 800 PNG.
+- In Project Planning Studio, doubling Studio capacity reduced the schedule from eight to six workdays. After undoing that change, extending Design by a day brought the schedule to nine workdays. The Gantt bars agreed with the CSV dates.
+- In Flockwork, the wing and pushrod tracked the calculated pose. With the same notch, the point, roller and flat followers produced 0%, 16% and 74% lift. The exported animated SVG and 2400 × 1650 PNG opened successfully.
+
+Netlify published gallery `6b1e83e741eedede37b4deb3` and apps `6b1e83e1572a40781ef3ec2b`.
+
+## Gemini Carbon prompt 15 · 2026-12-13
+
+The [Digital Logic & Tiny-CPU Laboratory](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/15-digital-logic-lab/) download matches the original 369,066-byte HTML file (SHA-256 `5129e4109a062af821af429cf6c907be905440aee558c2960b5a6fbc09784147`). The preview uses `04-binary-counter-waveforms.png`. All 277 previous entries are unchanged. All 12 production URL checks passed. Chromium showed 278 builds in the matrix, 16 in Carbon’s collection and ten in the prompt comparison.
+
+On desktop and in a 390 × 844 touch viewport, the multiplexer returned the expected output for all eight input combinations. The counter advanced from zero to five and exported CSV and VCD waveforms. The CPU ran for over 160 clock cycles in each test. The exported traces showed the Fibonacci sequence from 1, 1 through 233 and the restart at 1, 1. Pausing stopped the clock and sampling. Reset returned the clock to zero.
+
+Netlify published gallery `6b1e2657249d61e0edb497d6` and apps `6b1e26510de0f571b71e0fe6`.
+
+## Astra 6.3 prompt 21 · 2026-12-13
+
+The [Spreadsheet & Chart Studio](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/21-spreadsheet-chart-studio/) download matches the original 301,136-byte HTML file and its supplied SHA-256 `fe88c7692026692bfba8361c65e473cba3689e7adf047636616e5baaa71606e6`. The preview uses `01-seed.png`. All 276 previous entries are unchanged. All 12 production URL checks passed. The matrix lists 277 builds and the prompt comparison includes nine models.
+
+Chromium on desktop and in a 390 × 844 touch viewport produced identical JSON, CSV, SVG and PNG exports. Changing A1 updated the dependent formulas and chart total from 26 to 35. A circular reference removed the affected chart points and undo restored them. After a reset, reimporting the JSON restored the workbook and edited line chart. Changing B2 then updated the total to 43 in both the sheet and the chart.
+
+Netlify published gallery `6b1e2455d7b7ccf4c56fae7a` and apps `6b1e24503851a96fc1834a49`.
+
+## Astra 6.3 prompt 20 · 2026-12-13
+
+The [Cityflow](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/20-city-traffic-transit/) download matches the original 299,886-byte HTML file byte for byte (SHA-256 `2abc64e331d490c3f5298f8e0986ed6c548ea46a395f88f4122e650182ccd35d`). The preview uses the supplied `workflow-delivery-01-city.png`. All 275 previous entries are unchanged. All 12 production URL checks passed. The model matrix shows 276 builds and the prompt 20 comparison lists nine.
+
+Chromium tests on desktop and in a 390 × 844 touch viewport covered pause, single stepping, 10× playback, queue overlays, map projections, analytics and JSON, CSV and PNG downloads. Pinch zoom worked in the touch viewport. In both tests, reloading the saved JSON restored the full exported state, including 357 vehicles.
+
+Netlify published gallery `6b1e225c0a2ed5c7f9570494` and apps `6b1e22562241501bc38902e2`.
+
+## Astra 6.3 prompt 19 and Gemini Carbon prompt 14 · 2026-12-13
+
+Both downloads match the original HTML byte for byte. All 273 previous entries are unchanged. The final gallery contains 275 builds. All 20 production URL checks passed.
+
+| Model | Prompt | HTML bytes | Supplied screenshot |
+|---|---:|---:|---|
+| Astra 6.3 | 19 | 257,612 | `release-graph/03-baseline.png` |
+| Gemini Carbon | 14 | 249,687 | `16-final-regression-3000t.png` |
+
+Chromium tests ran on desktop and in a 390 × 844 touch viewport. In Flux, undoing a parameter change restored the original pixels. The exported 768 × 480 PNG from the Hyperdrive preset matched the rendered frame pixel for pixel. In EvoLab, both tests covered single stepping, accelerated playback, charts, the species tree, organism tracking and temperature view. After a reset, loading a saved JSON file restored the tick, seed, preset, population counts and number of history samples. EvoLab rounds some values on export.
+
+Netlify published gallery `6b1e1e3fd308a90233667cb7` and apps `6b1e1e3a255ee22328d0eed9`.
+
+## Astra 6.3 prompt 15 · 2026-12-13
+
+The [LogicLab](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/15-digital-logic-lab/) download matches the original HTML and the supplied validation record. The file is 223,498 bytes with SHA-256 `39baf8d9259eec73c870d3fe320b0779f1205bec824d5d93702443369c506099`. The thumbnail uses `core-isolated-final-full-adder.png`. All 272 previous entries are unchanged.
+
+All 12 production URL checks passed. Chromium showed 273 builds in the matrix, 18 in the Astra 6.3 collection and nine in the prompt comparison. Desktop and emulated touch tests verified the sum and carry for every row of the full adder truth table, applied a row to the switches and stepped the 4-bit CPU through four clock cycles. Both tests also checked run, pause, waveform values and reset.
+
+Netlify published gallery `6b1e1a23fb59754e78a86596` and apps `6b1e1a1ea01bbd5fbfb8d597`.
+
+## Fable 5.2 prompt 14 · 2026-12-13
+
+The [Evolutionary Ecosystem Laboratory](https://trial-by-pyro.netlify.app/share/anthropic_fable52/14-evolution-ecosystem/) download matches the original HTML and the supplied validation record. The file is 202,622 bytes with SHA-256 `cc06168665d623fad6466c5af2aa8f453b15c41a2ea980f901d3a0db8b3b81d0`. The thumbnail uses `41-final-default-1280.png`. All 271 previous entries are unchanged.
+
+All 12 production URL checks passed. Chromium showed 272 builds in the matrix, 14 in the Fable collection and 12 in the prompt comparison. Desktop and emulated touch tests covered pause, single stepping, organism selection, charts and species highlighting. After saving the simulation, resetting twice and loading the exported JSON, both tests recovered the original tick, state hash, population and lineage count.
+
+Netlify published gallery `6b1e17c7ab3794455095a69a` and apps `6b1e17c1b5224c359cd0f4c4`.
+
+## Gemini Carbon prompt 13 · 2026-12-13
+
+The [VORTEX FPV](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/13-drone-racing/) download matches the original 252,726-byte HTML file, SHA-256 `0b39328b45923c5ef67de9df2d931d62edeec02b54fecdbf4f2232931a4d09c3`. The thumbnail uses `16-final-direct-file-regression.png`. All 270 previous entries are unchanged.
+
+All 12 production URL checks passed. Chromium showed 271 builds in the matrix, 14 in the Carbon collection and 13 in the prompt comparison. The five newest models share 13 prompts. Desktop and emulated touch tests covered takeoff, steering, pause, resume, reset, all four flight modes and all four cameras. Switching cameras while paused left the simulated position, orientation and velocities unchanged.
+
+Netlify published gallery `6b1e159320fc806ef689e69c` and apps `6b1e158d094ce47fc0deb7a5`.
+
+## Gemini Carbon prompt 12 · 2026-12-13
+
+The [SYNTH // ECLIPSE](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/12-rhythm-bullet-hell/) download matches the original 222,470-byte HTML file, SHA-256 `b90d1ea80e746b14cdc33cffac995ce3bd8c6f47dd69fb9fca861337e8f279e4`. The thumbnail uses `02-direct-file-active-gameplay.png`. All 269 previous entries are unchanged.
+
+All 12 production URL checks passed. Chromium showed 270 builds in the matrix, 13 in the Carbon collection and 13 in the prompt comparison. The five newest models share 12 prompts. Desktop and emulated touch tests covered movement, focus, pause and resume. The game clock and Web Audio clock both stopped during pause. In Pattern Lab, clearing the grid stopped the pattern and selecting quarter beats restarted it at 156 BPM. Audio checks used browser telemetry.
+
+Netlify published gallery `6b1e0b241bfe2369fb14d963` and apps `6b1e0b1f8c1f6d4de9257fc7`.
+
+## Fable 5.2 prompt 13 · 2026-12-13
+
+The [RIFTLINE FPV](https://trial-by-pyro.netlify.app/share/anthropic_fable52/13-drone-racing/) download matches the original 285,484-byte HTML file, SHA-256 `c4420534996cadcab9a5f80653b3137fc6f156cb2a10504ec146ba5968d2aa2e`. The thumbnail uses the supplied `b1-keyboard-flight-to-gate2.png`. All 268 previous entries are unchanged.
+
+All 12 production URL checks passed. Chromium showed 269 builds in the matrix, 13 in the Fable collection and 12 in the prompt comparison. The tests covered takeoff with a keyboard and an emulated touch stick, camera switching, pause, resume and restart. The desktop autopilot passed the first gate.
+
+Netlify published gallery `6b1e0684945aca14246faede` and apps `6b1e067f2c5fb4fd7803c1c5`.
+
+## Four new builds from Astra 6.3 and Gemini Carbon · 2026-12-13
+
+The four new downloads match their original HTML byte for byte. All 264 previous entries and their share paths are unchanged. The three Astra files match the hashes in their validation reports. Ironworks contains 277,203 characters, which occupy 277,368 bytes in UTF-8.
+
+| Model | Prompt | Application | HTML bytes | Supplied screenshot |
+|---|---:|---|---:|---|
+| Astra 6.3 | 09 | Sandlab | 254,764 | `standalone2-desktop.png` |
+| Astra 6.3 | 14 | EvoLab | 205,434 | `reproducible-home.png` |
+| Astra 6.3 | 18 | Strata | 217,276 | `release-core-manual-lightning.png` |
+| Gemini Carbon | 11 | Ironworks | 277,368 | `14-local-http-external-blocked.png` |
+
+All 32 production URL checks passed. In Chromium each simulation paused, advanced exactly one step and resumed on desktop and in a 390 × 844 touch viewport. Triggering lightning in Strata also incremented its manual strike counter. The gallery checks covered the thumbnails, clipboard links, downloads, prompt comparisons, model collections, coverage matrix and the 11 shared prompts across the five most recent models.
+
+Netlify published gallery `6b1e028c26d3155307b63b7d` and apps `6b1e0286334e1600c22e9a07`.
+
+## Gemini Carbon prompt 10 · 2026-12-13
+
+The [Nightfall Protocol](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/10-stealth-heist/) source download matches the original 215,007-byte HTML file, SHA-256 `2a131932655a672afdd2bdb860512d1dc4d6e061877357dde147b6da79ccf189`. Its thumbnail uses the supplied `02-direct-file-verified.png`. The previous 263 entries and their share paths remain unchanged.
+
+The updated gallery lists 264 builds. Chromium checks confirmed 11 Gemini Carbon entries, 13 submissions for prompt 10 and nine common prompts across the five recent additions. The briefing, pause and resume, options, minimap and compact preset worked on desktop and in a 390 × 844 touch viewport. All 12 production URL checks passed, including downloads, thumbnails and updated comparison pages.
+
+Netlify published gallery `6b1ddea9dc5c15fbc6678b3e` and apps `6b1ddea48551711f7fb49f1a`.
+
+## Astra 6.3 prompt 08 · 2026-12-13
+
+The previous production download of [Forma SDF Studio](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/08-sdf-csg-studio/) contained 237,578 bytes. The completed 250,749-byte submission and the updated production download both match the supplied SHA-256 `94d4ba9cccdefa1a84a744b7514360bc871a79d2bf4cd5fc2823e741bc81db57`. The screenshot comes from `launch/01-desktop.png`.
+
+The app, thumbnail, comparison preview and two inventory files changed. The other 262 entries and all share links stayed the same. Production checks covered source download, preview assets, duplicate, undo, redo, shadow visualization, the Cutaway preset, playback and the touch inspector at 390 × 844. Netlify published gallery `6b1ddc074c028e0dad92a972` and apps `6b1ddc014a519993fd74a8f8`.
+
+## Astra 6.3 prompts 06 and 07 · 2026-12-13
+
+The completed [WaveLab](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/06-wave-laboratory/) and [Apsis](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/07-orbital-mission-planner/) replaced the two earlier snapshots. Their downloads match the author-verified HTML byte for byte. All 263 share paths and the 261 other inventory entries are unchanged.
+
+| Prompt | HTML bytes | SHA-256 | Verified screenshot |
+|---|---:|---|---|
+| 06 | 214,500 | `ff4e8d567fa73c9c20e38879f01f855a013d2a869c9845193f163f3243c7ad94` | `01-desktop.png` |
+| 07 | 279,997 | `6eae765463a13a591c2157164936ca10392e18f1e1791e864c5664abef3f2c47` | `01-running.png` |
+
+Each export changed five files out of 937, covering the app, thumbnail, comparison preview and two inventory files. Production checks covered both app and source URLs, share pages, the preview images, the model collection and the JSON and CSV inventory. Chromium checks exercised pause, single step, resume, the double-slit preset in WaveLab and circular orbit in Apsis. Both apps responded to taps at 390 × 844 in mobile emulation.
+
+One system Chromium build produced a half-width frame when simulating double density on a single-density display. A plain cross-origin iframe reproduced it independently. Matching the display scale and testing with a second Chromium build both produced the expected width.
+
+Netlify published gallery `6b1dd9ca2140f12b889e2666` and apps `6b1dd9c5f82d20e4f6b0f6c7` for this update.
+
+## Gallery redesign and five additions · 2026-12-13
+
+The production snapshot taken at 00:04 CET contains **263 HTML builds across 14 models and 24 prompts**, plus three films. The five additions account for **84 builds**. They share prompts 01 through 08. See the [coverage table](results.md#included-results) and the [release sources](../README.md#customize-the-gallery).
+
+Each import used the original HTML and one selected screenshot from a numbered prompt folder. The 84 files total 15,605,249 HTML bytes. The paired screenshots total 39,063,129 bytes. The import excluded `_misc`, logs and other working files. The collection includes Astra 6.3 prompts 05 and 17 and a snapshot of work in progress on 06 through 08. No scores were assigned. All 179 previous build IDs, SHA-256 values and share paths match the previous production inventory.
+
+- **155 automated tests passed** with the Chromium and bridge suites enabled. The 13 deployment tests also passed with both POSIX shell and PowerShell on Linux, using a local CLI double.
+- All 84 new builds opened in GPU-enabled Chromium. The desktop and narrow viewport checks found no uncaught page errors on startup. Gemini Neon's prompt 22 workspace extends beyond a 390 px viewport. These checks cover initial rendering and resizing. They do not measure task completion.
+- Browser checks against draft and production covered release order, gallery navigation, keyboard access to the matrix, both custom comparison modes, live model switching, prompt copying, source downloads, mobile controls and shared links. The gallery had no page overflow at 27 widths from 320 to 1920 px. Automated axe checks reported no violations in 11 tested states.
+- The final draft passed 981 HTTP checks. Production passed **1,217 HTTP checks** covering 263 runnable apps, 263 source downloads, 263 thumbnails, 307 gallery and share pages, 38 preview images, 62 other assets, two API routes, four redirects and 15 excluded paths. All source downloads matched their originals byte for byte. Netlify adds a hosting comment to some rendered HTML responses. For those checks the comparison removed that comment and normalized whitespace between tags.
+
+Netlify confirmed the published gallery deploy `6b1dd30f67cf9ff328a555a0` (672 files, 18,739,797 bytes) and app deploy `6b1dd308009a39ca3985b25d` (265 files, 37,372,065 bytes) as ready. The [live gallery](https://trial-by-pyro.netlify.app/) links to apps and downloads on the separate `trial-by-pyro-builds.netlify.app` origin.
 
 ## Opus 5.5 completes all 24 prompts: 2026-09-30
 

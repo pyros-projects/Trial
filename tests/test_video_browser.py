@@ -101,6 +101,38 @@ class VideoBrowserTests(BrowserEnvironment):
         self.assert_video_link(copied, video_id)
         return copied
 
+    def assert_video_columns(self, width, columns):
+        self.page.set_viewport_size({'width': width, 'height': 1000})
+        self.page.wait_for_function('''columns => {
+            const cards = document.querySelectorAll('#video-experiments .video-card');
+            const xs = [...cards].map(card => Math.round(card.getBoundingClientRect().x));
+            return new Set(xs).size === columns;
+        }''', arg=columns)
+        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
+    def test_four_films_balance_rows_in_release_order(self):
+        from playwright.sync_api import expect
+        path = server.VIDEOS_ROOT / 'catalog.json'
+        catalog = json.loads(path.read_text(encoding='utf-8'))
+        catalog[0]['videos'].append({
+            'youtube_id': 'ddddddddddd', 'model_key': 'gpt-6.3_astra',
+            'title': 'Fourth video fixture', 'duration': '6:59',
+        })
+        path.write_text(json.dumps(catalog), encoding='utf-8')
+        self.page.goto(self.base + '/#videos')
+        posters = self.page.locator('.video-grid [data-watch-video]')
+        expect(posters).to_have_count(4)
+        expect(self.page.locator('#video-lab-count')).to_have_text('1 experiment · 4 films')
+        self.assertEqual(
+            posters.evaluate_all('els => els.map(el => el.dataset.watchVideo)'),
+            ['accelerate/' + key for key in ['ddddddddddd', *reversed(self.video_ids)]],
+        )
+        for width, columns in [(1440, 4), (1280, 4), (1150, 2), (900, 2), (390, 1)]:
+            with self.subTest(width=width):
+                self.assert_video_columns(width, columns)
+        self.assertEqual(self.embed_requests(), [])
+        self.assertEqual(self.errors, [])
+
     def test_video_collection_navigation_sharing_prompt_and_responsive_cards(self):
         from playwright.sync_api import expect
         self.navigate_direct()
@@ -122,13 +154,7 @@ class VideoBrowserTests(BrowserEnvironment):
 
         for width, columns in [(1440, 3), (900, 2), (390, 1)]:
             with self.subTest(width=width):
-                self.page.set_viewport_size({'width': width, 'height': 1000})
-                self.page.wait_for_function('''({cards, columns}) => {
-                    const xs = [...document.querySelectorAll(cards)].map(card =>
-                        Math.round(card.getBoundingClientRect().x));
-                    return new Set(xs).size === columns;
-                }''', arg={'cards': '#video-experiments .video-card', 'columns': columns})
-                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                self.assert_video_columns(width, columns)
                 self.screenshot(f'video-collection-{width}.png')
 
         self.page.set_viewport_size({'width': 1440, 'height': 1000})

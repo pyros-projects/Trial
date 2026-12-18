@@ -1,5 +1,83 @@
 # Changelog
 
+## Gemini Carbon • Chronoforge · 2026-12-13
+
+- Added [Chronoforge](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/17-echo-loop-puzzler/), Gemini Carbon’s time-loop puzzle and level editor. [Prompt 17](https://trial-by-pyro.netlify.app/compare/17-echo-loop-puzzler/) now has ten submissions.
+- [Compare Astra 6.3, Gemini Neon, Astra 6.2 and Gemini Carbon](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon) across all 17 prompts they share.
+
+## Astra 6.3 • Two Minutes · 2026-12-13
+
+- Added [Two Minutes](https://trial-by-pyro.netlify.app/videos/accelerate/NEmHNaUnmnM/) by Astra 6.3 to [Video lab](https://trial-by-pyro.netlify.app/videos/accelerate/). The four films share one documentary brief.
+- The four films appear in release order in one row on wide screens, in pairs on smaller screens and individually on phones.
+
+## Fable 5.2 • LogicLab · 2026-12-13
+
+- Added [Fable’s LogicLab](https://trial-by-pyro.netlify.app/share/anthropic_fable52/15-digital-logic-lab/) to the [eleven submissions for prompt 15](https://trial-by-pyro.netlify.app/compare/15-digital-logic-lab/). The [Fable and Carbon previews](https://trial-by-pyro.netlify.app/#compare-models/shared/google_gemini_carbon/anthropic_fable52) both show a binary counter with its recorded waveforms.
+- [Compare the five newest models](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52) across the first 15 prompts.
+
+## Astra 6.3 completes all 24 prompts · 2026-12-13
+
+- Added [Forma](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/22-vector-layout-studio/), [Project Planning Studio](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/23-project-planning-studio/) and [Flockwork](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/24-capstone/), a mechanical bird workshop. Each of the final three prompts now has nine submissions.
+- [Compare Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) on all 24 prompts, or [browse the complete Astra 6.3 collection](https://trial-by-pyro.netlify.app/models/gpt-6.3_astra/).
+
+## Gemini Carbon • Digital Logic & Tiny-CPU Laboratory · 2026-12-13
+
+- Added [Gemini Carbon’s logic lab](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/15-digital-logic-lab/) to the [ten submissions for prompt 15](https://trial-by-pyro.netlify.app/compare/15-digital-logic-lab/). You can now [compare Carbon, Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon) across the first 16 prompts.
+
+## Astra 6.3 • Spreadsheet & Chart Studio · 2026-12-13
+
+- Added [Astra 6.3’s spreadsheet](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/21-spreadsheet-chart-studio/) to [prompt 21](https://trial-by-pyro.netlify.app/compare/21-spreadsheet-chart-studio/). The comparison now includes nine models. [Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) cover the first 21 prompts.
+
+## Astra 6.3 • Cityflow · 2026-12-13
+
+- Added [Cityflow](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/20-city-traffic-transit/) to the [traffic and transit comparison](https://trial-by-pyro.netlify.app/compare/20-city-traffic-transit/). Nine models now cover prompt 20. You can [compare Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) across the first 20 prompts.
+
+## Astra 6.3 and Gemini Carbon • Flux and EvoLab · 2026-12-13
+
+- Added [Astra 6.3’s Flux](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/19-node-graphics-studio/) to [prompt 19](https://trial-by-pyro.netlify.app/compare/19-node-graphics-studio/) and [Gemini Carbon’s EvoLab](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/14-evolution-ecosystem/) to [prompt 14](https://trial-by-pyro.netlify.app/compare/14-evolution-ecosystem/).
+- The [five newest models](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52) now cover the first 14 prompts. [Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) cover the first 19.
+
+## Astra 6.3 • LogicLab · 2026-12-13
+
+- Added [LogicLab](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/15-digital-logic-lab/) to the [digital logic comparison](https://trial-by-pyro.netlify.app/compare/15-digital-logic-lab/). You can now [compare Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) across prompts 01 through 18.
+
+## Fable 5.2 • Evolutionary Ecosystem Laboratory · 2026-12-13
+
+- Added [Fable’s ecosystem simulation](https://trial-by-pyro.netlify.app/share/anthropic_fable52/14-evolution-ecosystem/) to [prompt 14](https://trial-by-pyro.netlify.app/compare/14-evolution-ecosystem/). Fable 5.2 now covers the first 14 prompts. Twelve models have submitted an ecosystem simulation.
+
+## Gemini Carbon • VORTEX FPV · 2026-12-13
+
+- Added [VORTEX FPV](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/13-drone-racing/) to the [drone racing comparison](https://trial-by-pyro.netlify.app/compare/13-drone-racing/). Gemini Carbon now covers 14 prompts. The [five newest models](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52) all cover prompts 01 through 13.
+
+## Gemini Carbon • SYNTH // ECLIPSE · 2026-12-13
+
+- Added [SYNTH // ECLIPSE](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/12-rhythm-bullet-hell/) to [prompt 12](https://trial-by-pyro.netlify.app/compare/12-rhythm-bullet-hell/). You can now [compare the five newest models](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52) across all of the first 12 prompts.
+
+## Fable 5.2 • RIFTLINE FPV · 2026-12-13
+
+- Added [RIFTLINE FPV](https://trial-by-pyro.netlify.app/share/anthropic_fable52/13-drone-racing/) to the [drone racing comparison](https://trial-by-pyro.netlify.app/compare/13-drone-racing/). Twelve models now cover prompt 13. Fable 5.2 covers prompts 01 through 13.
+
+## Four new builds from Astra 6.3 and Gemini Carbon · 2026-12-13
+
+- Added [Sandlab](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/09-falling-sand-alchemy/), [EvoLab](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/14-evolution-ecosystem/) and [Strata](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/18-weather-storm-lab/) from Astra 6.3, plus [Ironworks](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/11-factory-automation/) from Gemini Carbon.
+- The gallery now contains 268 builds. The [five newest models](https://trial-by-pyro.netlify.app/#compare-models/shared/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52) all cover prompts 01 through 11.
+
+## Gemini Carbon • Nightfall Protocol · 2026-12-13
+
+- Added [Gemini Carbon's submission](https://trial-by-pyro.netlify.app/share/google_gemini_carbon/10-stealth-heist/) to [prompt 10](https://trial-by-pyro.netlify.app/compare/10-stealth-heist/). Carbon now covers 11 prompts. The gallery contains 264 builds from 14 models.
+
+## Astra 6.3 • WaveLab, Apsis and Forma · 2026-12-13
+
+- Updated [06 WaveLab](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/06-wave-laboratory/) and [07 Apsis](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/07-orbital-mission-planner/) with the completed HTML and verified desktop screenshots. Both retain their original share links.
+- Replaced the earlier [08 Forma SDF Studio](https://trial-by-pyro.netlify.app/share/gpt-6.3_astra/08-sdf-csg-studio/) snapshot with the completed submission and its launch screenshot. The new version updates ground shadows and the compact layout.
+
+## December 2026 • Gallery redesign and five new models
+
+- Added 84 builds from Astra 6.3, Gemini Neon, Astra 6.2, Gemini Carbon and Fable 5.2. The showcase now covers 14 models and 263 builds.
+- Added a model and prompt index, release order, direct launches from screenshots, a random build button, and shareable comparisons with an option to limit them to common prompts.
+- Updated the mobile layout, keyboard navigation, light and dark themes, build details and social previews. The gallery loads screenshots near the viewport and hosts its own fonts and icons.
+- Updated the Netlify wrappers for the separate app project. Existing app, model and prompt links remain available.
+
 ## Opus 5.5 completes all 24 prompts: 2026-09-30
 
 - Added Opus 5.5's project planning studio and **Starfix** capstone, a celestial-navigation game with a working sextant. Its collection now covers all 24 prompts; the HTML showcase contains 179 builds across nine models.

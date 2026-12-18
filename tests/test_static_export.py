@@ -48,6 +48,10 @@ class StaticExportTests(unittest.TestCase):
             "styles.css": "body { color: white; }",
             "favicon.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
             "logo-mark.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+            "icons.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+            "geist.woff2": "Test sans font",
+            "geist-mono.woff2": "Test monospace font",
+            "licenses.txt": "Test license",
             "debug.json": '{"secret":"STATIC-PRIVATE"}',
         }.items():
             (static / name).write_text(body, encoding="utf-8")
@@ -537,6 +541,39 @@ class StaticExportTests(unittest.TestCase):
         self.assertEqual((self.root / "gallery/static/appsettings.json").read_bytes(), self.model_settings)
         self.assertFalse((self.output / "private-config.json").exists())
         self.assertFalse((self.output / "debug.json").exists())
+
+    def test_gallery_preview_reuses_the_first_available_comparison_and_has_text_fallback(self):
+        marker = '<title>Trial</title><!-- public-preview -->'
+        stage = self.root / "gallery/static"
+        index = stage / "index.html"
+        data = {"summary": {"runs": 11, "models": 6}, "catalog": [
+            {"id": "empty", "title": "No builds"},
+            {"id": "example", "title": 'Light & "shadow"'},
+        ]}
+        index.write_text(marker, encoding="utf-8")
+        build_site.gallery_preview(stage, "https://test.example", data)
+        metadata = ShareDocument(index.read_text(encoding="utf-8")).metadata
+        self.assertEqual(metadata["og:url"], "https://test.example/")
+        self.assertIn("11 builds · 6 models · 2 prompts", metadata["og:description"])
+        self.assertEqual(metadata["twitter:card"], "summary")
+        self.assertNotIn("og:image", metadata)
+        (stage / "comparisons").mkdir()
+        (stage / "comparisons/example.jpg").touch()
+        index.write_text(marker, encoding="utf-8")
+        build_site.gallery_preview(stage, "https://test.example", data)
+        metadata = ShareDocument(index.read_text(encoding="utf-8")).metadata
+        self.assertEqual(metadata["og:image"], "https://test.example/comparisons/example.jpg")
+        self.assertEqual(metadata["twitter:card"], "summary_large_image")
+        self.assertEqual(metadata["twitter:image:alt"], 'Model submissions for Light & "shadow"')
+
+    def test_social_previews_use_release_dates_and_stable_fallback_order(self):
+        models = [{"key": name, "label": name, "releaseDate": release} for name, release in [
+            ("A", None), ("B", "2026-01-03"), ("C", "2026-12-11"), ("D", "2026-01-03"),
+            ("E", "2026-02-30"), ("F", "2026-2-2"),
+        ]]
+        (self.root / "gallery/static/appsettings.json").write_text(json.dumps({"models": models}), encoding="utf-8")
+        _, _, labels = build_site.share_settings(self.root)
+        self.assertEqual(list(labels), ["C", "B", "D", "A", "E", "F"])
 
     def test_model_profiles_match_local_allowlist_without_reading_run_files(self):
         profile = self.run.parent / "model.toml"
@@ -1038,7 +1075,8 @@ print("Fixture build completed.")
         fake.write_text('''import json, os, sys, tomllib
 from pathlib import Path
 with Path(os.environ["FAKE_CLI_LOG"]).open("a", encoding="utf-8") as log:
-    log.write(json.dumps({"args": sys.argv[1:], "ci": os.environ.get("CI"), "cwd": str(Path.cwd())}) + "\\n")
+    log.write(json.dumps({"args": sys.argv[1:], "ci": os.environ.get("CI"), "cwd": str(Path.cwd()),
+                          "site": os.environ.get("NETLIFY_SITE_ID")}) + "\\n")
 if sys.argv[1] == "status":
     print(os.environ["FAKE_CLI_STATUS"])
     sys.exit(int(os.environ["FAKE_CLI_STATUS_EXIT"]))
@@ -1049,7 +1087,7 @@ if sys.argv[1] != "deploy":
     sys.exit("Unexpected fake CLI command")
 if "--config" in sys.argv:
     sys.exit("Unknown option --config")
-if "--alias" in sys.argv:
+if sys.argv[sys.argv.index("--dir") + 1] == "public":
     deploy_dir = Path(sys.argv[sys.argv.index("--dir") + 1])
     publish = tomllib.loads(Path("netlify.toml").read_text(encoding="utf-8"))["build"]["publish"]
     if Path(publish).resolve() != deploy_dir.resolve():
@@ -1136,6 +1174,49 @@ print('{"deploy_url":"https://example.invalid"}')
                 self.assertTrue(all("--prod" not in deploy for deploy in deploys))
                 build_args = json.loads(self.build_log.read_text(encoding="utf-8"))
                 self.assertEqual(build_args[build_args.index("--artifact-origin") + 1], "https://builds-preview--trial-by-pyro.netlify.app")
+
+    def test_companion_site_build_and_gallery_uploads_target_distinct_sites(self):
+        self.configure_artifact_origin("https://trial-by-pyro-builds.netlify.app")
+        self.env["FAKE_CLI_SITES"] = json.dumps([
+            {"id": "existing-site", "name": "trial-by-pyro"},
+            {"id": "artifact-site", "name": "trial-by-pyro-builds"},
+        ])
+        for name, command in self.shells:
+            for production in (False, True):
+                with self.subTest(shell=name, production=production):
+                    arguments = ["-SiteId" if name == "powershell" else "--site-id", "existing-site"]
+                    if production:
+                        arguments.append("-Production" if name == "powershell" else "--prod")
+                    result, calls = self.invoke(command, arguments)
+                    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                    self.assertEqual(calls[0]["site"], "existing-site")
+                    self.assertFalse(calls[-2]["site"])
+                    artifact, gallery = [call["args"] for call in calls if call["args"][0] == "deploy"]
+                    self.assertEqual(artifact[artifact.index("--site") + 1], "artifact-site")
+                    self.assertEqual(gallery[gallery.index("--site") + 1], "existing-site")
+                    self.assertEqual("--prod" in gallery, production)
+                    self.assertEqual("--prod" in artifact, production)
+                    self.assertNotIn("--alias", gallery)
+                    if production:
+                        self.assertNotIn("--alias", artifact)
+                    else:
+                        self.assertEqual(artifact[artifact.index("--alias") + 1], "builds-preview")
+                    self.assertFalse(Path(calls[-2]["cwd"]).exists())
+                    build_args = json.loads(self.build_log.read_text(encoding="utf-8"))
+                    prefix = "" if production else "builds-preview--"
+                    self.assertEqual(build_args[build_args.index("--artifact-origin") + 1],
+                                     f"https://{prefix}trial-by-pyro-builds.netlify.app")
+
+    def test_companion_site_must_exist_before_build_or_upload(self):
+        self.configure_artifact_origin("https://trial-by-pyro-builds.netlify.app")
+        for name, command in self.shells:
+            arguments = ["-SiteId", "existing-site", "-Production"] if name == "powershell" else ["--site-id", "existing-site", "--prod"]
+            with self.subTest(shell=name):
+                result, calls = self.invoke(command, arguments)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("artifactOrigin", result.stderr + result.stdout)
+                self.assertFalse(any(call["args"][0] == "deploy" for call in calls))
+                self.assertFalse(self.build_log.exists())
 
     def test_split_origin_must_match_existing_target_before_build_or_upload(self):
         self.configure_artifact_origin()

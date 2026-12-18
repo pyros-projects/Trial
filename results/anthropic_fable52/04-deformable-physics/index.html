@@ -1,0 +1,3082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tensile — soft-body, cloth &amp; constraint playground</title>
+<style>
+:root{
+  --desk:#d9d0bd; --paper:#f4efe3; --card:#fbf8f1; --card2:#f3ede0;
+  --ink:#27221c; --ink2:#574e42; --muted:#8b8172; --line:#d8cdb8; --line2:#c2b59c;
+  --accent:#cf4f2a; --accent-soft:#f6ddd0; --teal:#1f7a70; --blue:#34509c;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","JetBrains Mono","DejaVu Sans Mono","Liberation Mono",Menlo,Consolas,monospace;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L","P052",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI Variable Text","Segoe UI","Cantarell","Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font:13px/1.35 var(--sans);overflow:hidden;
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 356px;grid-template-rows:auto minmax(0,1fr);
+  height:100vh;height:100dvh}
+
+/* ---------- toolbar ---------- */
+#tools{grid-column:1;grid-row:1;display:flex;align-items:stretch;gap:0;background:var(--card);
+  border-bottom:1.5px solid var(--ink);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+  padding:0 6px;min-height:58px}
+.tgroup{display:flex;align-items:stretch;gap:1px;padding:5px 8px 5px 0;margin-right:8px;position:relative;
+  border-right:1px dashed var(--line2)}
+.tgroup:last-child{border-right:0;margin-right:0}
+.tgroup>em{font:italic 11px/1 var(--serif);color:var(--muted);writing-mode:vertical-rl;transform:rotate(180deg);
+  text-align:center;padding:0 3px 0 5px;letter-spacing:.04em;user-select:none}
+.tool{appearance:none;border:1px solid transparent;background:none;border-radius:7px;min-width:46px;
+  padding:4px 5px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  cursor:pointer;color:var(--ink2);transition:background .12s,color .12s,transform .08s;flex:none}
+.tool svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tool span{font:600 9.5px/1 var(--sans);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.tool:hover{background:var(--card2);color:var(--ink)}
+.tool:active{transform:translateY(1px)}
+.tool[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink);
+  box-shadow:2px 2px 0 var(--accent)}
+.tool:focus-visible,.btn:focus-visible,select:focus-visible,summary:focus-visible,.chip input:focus-visible+span{
+  outline:2px solid var(--accent);outline-offset:2px}
+.tool kbd{display:none}
+.spawnopt{display:flex;align-items:center;padding:0 4px 0 8px;font-size:11px;color:var(--ink2);gap:5px;white-space:nowrap;cursor:pointer}
+.spawnopt input{accent-color:var(--accent);margin:0}
+
+/* ---------- stage ---------- */
+#stage{grid-column:1;grid-row:2;position:relative;min-height:0;min-width:0;overflow:hidden;background:var(--desk)}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;outline:none}
+#hud{position:absolute;left:0;right:0;top:0;background:rgba(251,248,241,.95);border-bottom:1.2px solid var(--ink);
+  padding:5px 13px 5px;font:10.5px/1.5 var(--mono);pointer-events:none;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(172px,1fr));column-gap:18px;row-gap:0;box-shadow:0 3px 0 rgba(39,34,28,.1)}
+#hud .cell{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0;white-space:nowrap;
+  border-bottom:1px dotted rgba(139,129,114,.4)}
+#hud .cell span{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+#hud .cell .s{display:none}
+#hud .cell b{font-weight:600;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+#hud .cell b.warn{color:var(--accent)}
+#hud b.run,#hud b.paused{font-size:9.5px;letter-spacing:.07em;padding:0 5px;border-radius:2px;color:#fff;line-height:1.45}
+#hud b.run{background:var(--teal)}
+#hud b.paused{background:var(--accent)}
+#spark{display:block;width:100%;height:14px;align-self:center}
+#caption{position:absolute;right:20px;bottom:16px;font:italic 14px/1.2 var(--serif);color:rgba(39,34,28,.62);
+  pointer-events:none;text-align:right;max-width:60%}
+#caption b{font-style:normal;font-weight:600;letter-spacing:.04em;font-size:11px;font-family:var(--mono);margin-right:6px;color:rgba(39,34,28,.5)}
+#hint{position:absolute;left:18px;top:calc(var(--hudh,0px) + 18px);background:var(--ink);color:var(--paper);
+  font-size:11.5px;padding:5px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 36px);
+  overflow:hidden;text-overflow:ellipsis;opacity:.92;transition:opacity .3s}
+#hint b{color:#ffc9a8;font-weight:600}
+#hint.dim{opacity:0}
+#legend{position:absolute;left:18px;bottom:18px;background:rgba(251,248,241,.92);border:1.2px solid var(--ink);
+  padding:6px 9px;font:10.5px/1.5 var(--mono);pointer-events:none;border-radius:2px;display:none;max-width:250px}
+#legend.on{display:block}
+#legend .lg{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#legend i{display:inline-block;width:16px;height:3px;border-radius:2px;flex:none}
+#legend .bar{height:8px;border:1px solid var(--ink);margin:2px 0 1px;
+  background:linear-gradient(90deg,#3a66c4 0%,#7fa7a0 22%,#9aa37a 38%,#e7b93c 62%,#e2692f 82%,#c4161c 100%)}
+#legend .scale{display:flex;justify-content:space-between;gap:10px;color:var(--ink2);font-size:9.5px}
+#toast{position:absolute;left:50%;top:calc(var(--hudh,0px) + 16px);transform:translate(-50%,-160px);opacity:0;background:var(--accent);color:#fff;
+  padding:7px 14px;border-radius:3px;font-weight:600;font-size:12px;box-shadow:3px 3px 0 var(--ink);transition:transform .25s,opacity .2s;
+  pointer-events:none;max-width:calc(100% - 30px);text-align:center;z-index:5}
+#toast.on{transform:translate(-50%,0);opacity:1}
+#fatal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:30px;text-align:center;
+  font:italic 18px/1.4 var(--serif);background:var(--paper)}
+
+/* ---------- panel ---------- */
+#panel{grid-column:2;grid-row:1 / span 2;background:var(--card);border-left:1.5px solid var(--ink);display:flex;
+  flex-direction:column;min-height:0;min-width:0}
+#brand{padding:12px 16px 10px;border-bottom:1.5px solid var(--ink);background:
+  repeating-linear-gradient(135deg,transparent 0 7px,rgba(39,34,28,.035) 7px 8px),var(--card)}
+#brand h1{margin:0;font:600 25px/1 var(--serif);letter-spacing:-.01em;display:flex;align-items:baseline;gap:9px}
+#brand h1 i{font:italic 400 12px/1.2 var(--serif);color:var(--ink2);letter-spacing:0}
+#brand h1 svg{width:26px;height:20px;flex:none;align-self:center}
+.scn{display:grid;grid-template-columns:1fr;gap:6px;margin-top:10px}
+.scn label{font:600 9.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+select{appearance:none;width:100%;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2327221c' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border:1.2px solid var(--ink);border-radius:3px;padding:6px 26px 6px 9px;font:600 13.5px/1.2 var(--serif);cursor:pointer}
+#scn-desc{font:italic 12px/1.35 var(--serif);color:var(--ink2);min-height:2.7em;margin:0}
+.transport{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:6px;margin-top:8px}
+.btn{appearance:none;border:1.2px solid var(--ink);background:var(--paper);border-radius:3px;padding:6px 4px;cursor:pointer;
+  font:600 11px/1 var(--sans);letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:5px;
+  box-shadow:2px 2px 0 rgba(39,34,28,.2);transition:transform .06s,box-shadow .06s,background .12s;white-space:nowrap}
+.btn:hover{background:#fff}
+.btn:active{transform:translate(2px,2px);box-shadow:0 0 0 rgba(0,0,0,0)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.primary:hover{background:#3a332b}
+.btn.primary.paused{background:var(--accent);border-color:var(--accent)}
+.btn svg{width:11px;height:11px;fill:currentColor;flex:none}
+#scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;padding-bottom:18px}
+details.sec{border-bottom:1px solid var(--line)}
+details.sec>summary{list-style:none;cursor:pointer;padding:9px 16px 8px;display:flex;align-items:baseline;gap:8px;user-select:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary b{font:600 15px/1 var(--serif)}
+details.sec>summary i{font:italic 11.5px/1 var(--serif);color:var(--muted);flex:1}
+details.sec>summary::after{content:"+";font:400 15px/1 var(--mono);color:var(--muted)}
+details.sec[open]>summary::after{content:"–"}
+.rows{display:grid;grid-template-columns:1fr 1fr;gap:9px 16px;padding:2px 16px 13px}
+.row{display:grid;grid-template-columns:1fr auto;align-items:baseline;row-gap:1px;min-width:0}
+.row.wide{grid-column:1 / -1}
+.row label{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row output{font:11px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);padding-left:6px}
+.row input[type=range]{grid-column:1 / -1;appearance:none;-webkit-appearance:none;width:100%;height:16px;background:none;margin:0;cursor:ew-resize;--p:50%}
+.row input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+  background:linear-gradient(90deg,var(--ink) var(--p),var(--line2) var(--p))}
+.row input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--line2)}
+.row input[type=range]::-moz-range-progress{height:3px;border-radius:2px;background:var(--ink)}
+.row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:15px;margin-top:-6px;border-radius:2px;
+  background:var(--card);border:1.5px solid var(--ink);box-shadow:1.5px 1.5px 0 var(--accent)}
+.row input[type=range]::-moz-range-thumb{width:8px;height:12px;border-radius:2px;background:var(--card);border:1.5px solid var(--ink)}
+.row input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row.check{grid-template-columns:auto 1fr;column-gap:7px;align-items:center;align-self:end;padding-bottom:1px;cursor:pointer}
+.row.check input{accent-color:var(--accent);margin:0;width:14px;height:14px}
+.dial{display:inline-block;width:11px;height:11px;margin-left:5px;vertical-align:-1px;transition:transform .1s}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 16px 13px}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-flex;align-items:center;gap:5px;border:1.2px solid var(--line2);border-radius:99px;padding:4px 10px 4px 8px;
+  font-size:11.5px;color:var(--ink2);background:var(--paper);transition:all .12s;user-select:none}
+.chip span::before{content:"";width:7px;height:7px;border-radius:50%;border:1.2px solid var(--muted);background:transparent}
+.chip input:checked+span{border-color:var(--ink);color:var(--ink);background:#fff;box-shadow:1.5px 1.5px 0 var(--ink)}
+.chip input:checked+span::before{background:var(--c,var(--accent));border-color:var(--ink)}
+.chip kbd{font:10px/1 var(--mono);color:var(--muted)}
+.note{font:italic 11.5px/1.4 var(--serif);color:var(--muted);padding:0 16px 12px;margin:-4px 0 0}
+.keys{padding:0 16px 14px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:11.5px;color:var(--ink2)}
+.keys kbd{font:10.5px/1.3 var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:3px;padding:0 5px;background:var(--paper);
+  justify-self:start;white-space:nowrap}
+
+/* ---------- narrow ---------- */
+@media (max-width:860px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,43dvh)}
+  #panel{grid-column:1;grid-row:3;border-left:0;border-top:1.5px solid var(--ink)}
+  #tools{min-height:52px}
+  .tool{min-width:42px}
+  #brand{padding:8px 12px 8px}
+  #brand h1{font-size:19px}
+  #scn-desc{display:none}
+  .scn{grid-template-columns:auto 1fr;align-items:center;margin-top:7px}
+  #hud{font-size:9.5px;line-height:1.42;padding:3px 8px 4px;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px}
+  #hud .cell .l{display:none}
+  #hud .cell .s{display:inline}
+  #hud .cell:last-child{display:none}
+  #hint,#caption{display:none}
+  #caption{font-size:11.5px;right:10px;bottom:8px}
+  #legend{left:8px;bottom:8px;font-size:9.5px}
+  .rows{padding:2px 12px 12px}
+  details.sec>summary{padding:9px 12px 8px}
+  .chips,.note,.keys{padding-left:12px;padding-right:12px}
+}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<div id="app">
+  <nav id="tools" aria-label="Tools and spawners"></nav>
+
+  <section id="stage" aria-label="Simulation stage">
+    <canvas id="view" tabindex="0" aria-label="Physics simulation canvas. Use the selected tool with the pointer."></canvas>
+    <div id="hud" role="group" aria-label="Live simulation readout">
+      <div class="cell"><span>State</span><b id="h-state" class="run">RUNNING</b></div>
+      <div class="cell"><span>FPS</span><b id="h-fps">–</b></div>
+      <div class="cell"><span class="l">Particles</span><span class="s">Particles</span><b id="h-particles">–</b></div>
+      <div class="cell"><span class="l">Constraints</span><span class="s">Constr.</span><b id="h-constraints">–</b></div>
+      <div class="cell"><span class="l">Collision pairs</span><span class="s">Pairs</span><b id="h-pairs">–</b></div>
+      <div class="cell"><span class="l">Max constraint error</span><span class="s">Max err</span><b id="h-error">–</b></div>
+      <div class="cell"><span class="l">Solver iterations</span><span class="s">Iters</span><b id="h-iters">–</b></div>
+      <div class="cell"><span>Substeps</span><b id="h-substeps">–</b></div>
+      <div class="cell"><span class="l">Active tool</span><span class="s">Tool</span><b id="h-tool">–</b></div>
+      <div class="cell"><span>Scenario</span><b id="h-scenario">–</b></div>
+      <div class="cell"><span class="l">Step + draw cost</span><span class="s">Cost</span><b id="h-cost">–</b></div>
+      <div class="cell"><canvas id="spark" width="212" height="14" aria-hidden="true"></canvas></div>
+    </div>
+    <div id="legend" aria-label="Diagnostic legend"></div>
+    <div id="caption"></div>
+    <div id="hint"></div>
+    <div id="toast" role="alert"></div>
+    <div id="fatal"></div>
+  </section>
+
+  <aside id="panel" aria-label="Controls">
+    <div id="brand">
+      <h1>
+        <svg viewBox="0 0 26 20" aria-hidden="true"><path d="M1 3 Q7 9 13 3 T25 3 M1 10 Q7 16 13 10 T25 10 M1 17 Q7 12 13 17 T25 17" fill="none" stroke="#cf4f2a" stroke-width="1.6" stroke-linecap="round"/><circle cx="1.6" cy="3" r="1.6" fill="#27221c"/><circle cx="24.4" cy="3" r="1.6" fill="#27221c"/></svg>
+        Tensile <i>soft bodies, cloth &amp; constraints</i>
+      </h1>
+      <div class="scn">
+        <label for="scenario">Scenario</label>
+        <select id="scenario" aria-label="Scenario"></select>
+        <p id="scn-desc"></p>
+      </div>
+      <div class="transport">
+        <button class="btn primary" id="btn-pause" type="button" aria-pressed="false" title="Pause / resume (Space)"><svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg><span>Pause</span></button>
+        <button class="btn" id="btn-step" type="button" title="Advance one timestep (. or S)"><svg viewBox="0 0 12 12"><path d="M1 1l6 5-6 5zM8.5 1H11v10H8.5z"/></svg><span>Step</span></button>
+        <button class="btn" id="btn-reset" type="button" title="Rebuild this scenario (R)"><svg viewBox="0 0 12 12"><path d="M6 1.2a4.8 4.8 0 1 0 4.6 6.2l-1.5-.5A3.2 3.2 0 1 1 6 2.8c.8 0 1.5.3 2.1.8L6.4 5.3H11V.7L9.2 2.5A4.8 4.8 0 0 0 6 1.2z"/></svg><span>Reset</span></button>
+        <button class="btn" id="btn-defaults" type="button" title="Restore this scenario's default parameters"><span>Defaults</span></button>
+      </div>
+    </div>
+    <div id="scroll"></div>
+  </aside>
+</div>
+
+<script>
+(() => {
+'use strict';
+/*<<CORE*/
+/* =====================================================================
+   PHYSICS CORE  (DOM-free: XPBD with substeps, particles + constraints)
+   ===================================================================== */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const K_STRUCT = 0, K_SHEAR = 1, K_BEND = 2;
+const F_PIN = 1, F_BALL = 2, F_THREAD = 4, F_LINT = 8;   // thread: a thin string that only collides with static geometry; lint: see markLint
+const MASS_K = 0.007;        // mass = density * area * MASS_K
+const R_SMALL = 11;          // radius above which a particle is handled as "large"
+const GRID_H = 26;           // broad-phase cell size (world units)
+const MARGIN = 1.5;          // candidate margin
+const MAX_PARTICLES = 9000;
+const VMAX = 6000;
+
+const DEFAULTS = {
+  gravity: 1200, gravityDir: 90, wind: 0, windDir: 0, turbulence: 0.6,
+  iterations: 2, substeps: 8, dtms: 16.7, timeScale: 1,
+  kStruct: 0.95, kShear: 0.7, kBend: 0.3, pressure: 1,
+  damping: 0.3, friction: 0.5, restitution: 0.25, thickness: 5, selfCollide: 1,
+  tear: 1.8, density: 1, strength: 0.85, radius: 45,
+};
+const params = Object.assign({}, DEFAULTS);
+
+/* ---------- particle store (structure of arrays) ---------- */
+let CAP = 0, N = 0;
+let X, Y, PX, PY, VX, VY, W, M, R, DRG, GS, BNC, ANG, ANGV, CNX, CNY, WFX, WFY;
+let PB, TA, TB, FL, HIT, CELL;
+let cellItems = new Int32Array(1024);
+function reserve(n) {
+  if (n <= CAP) return;
+  let cap = Math.max(1024, CAP);
+  while (cap < n) cap *= 2;
+  const g = (T, o) => { const a = new T(cap); if (o) a.set(o.subarray(0, N)); return a; };
+  X = g(Float64Array, X); Y = g(Float64Array, Y); PX = g(Float64Array, PX); PY = g(Float64Array, PY);
+  VX = g(Float64Array, VX); VY = g(Float64Array, VY); W = g(Float64Array, W); M = g(Float64Array, M);
+  R = g(Float64Array, R); DRG = g(Float32Array, DRG); GS = g(Float32Array, GS); BNC = g(Float32Array, BNC);
+  ANG = g(Float32Array, ANG); ANGV = g(Float32Array, ANGV); CNX = g(Float32Array, CNX); CNY = g(Float32Array, CNY);
+  WFX = new Float32Array(cap); WFY = new Float32Array(cap);
+  PB = g(Int32Array, PB); TA = g(Int16Array, TA); TB = g(Int16Array, TB); FL = g(Uint8Array, FL);
+  HIT = g(Uint8Array, HIT); CELL = g(Int32Array, CELL);
+  CAP = cap;
+  cellItems = new Int32Array(cap);
+}
+reserve(2048);
+
+const world = {
+  W: 1200, H: 1000, bodies: [], statics: [], joints: [], time: 0, steps: 0, topo: 0, exploded: false,
+  stats: { contacts: 0, candidates: 0, broad: 0, pp: 0, pe: 0, pi: 0, ps: 0, constraints: 0, maxErr: 0, pins: 0, torn: 0, cut: 0 },
+};
+const hooks = { tear: null, impact: null, pop: null };
+let bodySeq = 0, staticSeq = 0;
+
+/* ---------- bodies ---------- */
+function newBody(kind, o) {
+  o = o || {};
+  const b = {
+    kind, id: ++bodySeq, index: world.bodies.length, start: N, count: 0,
+    nC: 0, nAlive: 0, ci: null, cj: null, rest: null, ck: null, ca: null, cl: null, cs: null, ce: null, _c: [],
+    ks: o.ks ? o.ks.slice() : [1, 1, 1], compress: 1, noDist: false, a0: 0, a1: 0, a2: 0, tearS: Infinity,
+    tearable: false, tearScale: 1, cuttable: true, rScale: 0,
+    selfCollide: false, selfSkip: 2, selfScale: 1, wrap: 0,
+    hasEdges: false, adjS: null, adjL: null,
+    ring: null, ringSign: 1, area0: 0, pressure: 0, popped: false, intact: true,
+    tris: null, tA0: null, tAlive: null,
+    rigid: false, qx: null, qy: null, cx: 0, cy: 0, th: 0, hw: 0, hh: 0,
+    grid: null, minx: 0, miny: 0, maxx: 0, maxy: 0,
+    style: o.style || {}, sp: 0,
+  };
+  world.bodies.push(b);
+  return b;
+}
+function addP(b, x, y, m, r, ta, tb, drag, gs, bnc) {
+  if (N + 1 > CAP) reserve(N + 1);
+  const i = N++;
+  X[i] = PX[i] = x; Y[i] = PY[i] = y; VX[i] = VY[i] = 0;
+  M[i] = m; W[i] = 1 / m; R[i] = r; PB[i] = b.index; TA[i] = ta; TB[i] = tb; FL[i] = 0;
+  DRG[i] = drag; GS[i] = gs; BNC[i] = bnc; ANG[i] = 0; ANGV[i] = 0; HIT[i] = 0;
+  b.count++;
+  return i - b.start;
+}
+function addC(b, i, j, kind, edge, rest) {
+  if (rest === undefined) { const s = b.start; rest = Math.hypot(X[s + j] - X[s + i], Y[s + j] - Y[s + i]); }
+  b._c.push(i, j, rest, kind, edge ? 1 : 0);
+  return b._c.length / 5 - 1;
+}
+function buildAdj(b) {
+  const n = b.count, deg = new Int32Array(n + 1);
+  let any = false;
+  for (let k = 0; k < b.nC; k++) if (b.ce[k]) { deg[b.ci[k] + 1]++; deg[b.cj[k] + 1]++; any = true; }
+  for (let i = 0; i < n; i++) deg[i + 1] += deg[i];
+  const list = new Int32Array(deg[n]), cur = deg.slice(0, n);
+  for (let k = 0; k < b.nC; k++) if (b.ce[k]) { list[cur[b.ci[k]]++] = k; list[cur[b.cj[k]]++] = k; }
+  b.adjS = deg; b.adjL = list; b.hasEdges = any;
+}
+function finalize(b) {
+  const c = b._c, n = c.length / 5;
+  b.nC = b.nAlive = n;
+  b.ci = new Int32Array(n); b.cj = new Int32Array(n); b.rest = new Float32Array(n);
+  b.ck = new Uint8Array(n); b.ca = new Uint8Array(n); b.cl = new Float64Array(n);
+  b.cs = new Float32Array(n); b.ce = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    b.ci[k] = c[k * 5]; b.cj[k] = c[k * 5 + 1]; b.rest[k] = c[k * 5 + 2]; b.ck[k] = c[k * 5 + 3]; b.ce[k] = c[k * 5 + 4]; b.ca[k] = 1;
+  }
+  b._c = null;
+  // constraints are appended grouped by kind (struct, shear, bend); remember the range ends
+  let e0 = 0, e1 = 0;
+  while (e0 < n && b.ck[e0] === K_STRUCT) e0++;
+  e1 = e0; while (e1 < n && b.ck[e1] === K_SHEAR) e1++;
+  b.e0 = e0; b.e1 = e1;
+  buildAdj(b);
+  bodyAABB(b);
+  world.topo++;
+  return b;
+}
+function bodyAABB(b) {
+  let x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30;
+  for (let i = b.start, e = b.start + b.count; i < e; i++) {
+    const x = X[i], y = Y[i], r = R[i];
+    if (x - r < x0) x0 = x - r; if (x + r > x1) x1 = x + r; if (y - r < y0) y0 = y - r; if (y + r > y1) y1 = y + r;
+  }
+  b.minx = x0; b.miny = y0; b.maxx = x1; b.maxy = y1;
+}
+function polyArea(b) {
+  const ring = b.ring, n = ring.length, s = b.start;
+  let a = 0, j = s + ring[n - 1];
+  for (let q = 0; q < n; q++) { const i = s + ring[q]; a += X[j] * Y[i] - X[i] * Y[j]; j = i; }
+  return a * 0.5;
+}
+function pin(i) { if (!(FL[i] & F_PIN)) { FL[i] |= F_PIN; W[i] = 0; VX[i] = VY[i] = 0; PX[i] = X[i]; PY[i] = Y[i]; } }
+function unpin(i) { if (FL[i] & F_PIN) { FL[i] &= ~F_PIN; W[i] = 1 / M[i]; VX[i] = VY[i] = 0; PX[i] = X[i]; PY[i] = Y[i]; } }
+
+/* cloth sheets, jelly lattices and nets share one grid builder */
+function makeLattice(x0, y0, cols, rows, sp, o) {
+  o = o || {};
+  const kind = o.kind || 'cloth';
+  if (cols < 2 || rows < 2 || N + cols * rows > MAX_PARTICLES) return null;
+  const b = newBody(kind, o);
+  const jelly = kind === 'jelly', net = kind === 'net';
+  const dens = o.density === undefined ? 1 : o.density;
+  const m = dens * sp * sp * MASS_K * (net ? 0.5 : 1);
+  let r;
+  if (o.r !== undefined) r = o.r; else { b.rScale = o.rScale || (net ? 0.8 : 1); r = params.thickness * b.rScale; }
+  const drag = o.drag !== undefined ? o.drag : (jelly ? 0.25 : net ? 1.0 : 2.6);
+  const bnc = jelly ? 0.5 : 0;
+  const ang = o.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+  for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
+    const lx = c * sp, ly = rr * sp;
+    addP(b, x0 + lx * ca - ly * sa, y0 + lx * sa + ly * ca, m, r, c, rr, drag, 1, bnc);
+  }
+  const nH = (cols - 1) * rows, nV = cols * (rows - 1), nCells = (cols - 1) * (rows - 1);
+  const shear = o.shear !== false && !net, bend = o.bend !== false;
+  for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols - 1; c++)
+    addC(b, rr * cols + c, rr * cols + c + 1, K_STRUCT, !jelly || rr === 0 || rr === rows - 1, sp);
+  for (let rr = 0; rr < rows - 1; rr++) for (let c = 0; c < cols; c++)
+    addC(b, rr * cols + c, (rr + 1) * cols + c, K_STRUCT, !jelly || c === 0 || c === cols - 1, sp);
+  if (shear) for (let rr = 0; rr < rows - 1; rr++) for (let c = 0; c < cols - 1; c++) {
+    const i = rr * cols + c;
+    addC(b, i, i + cols + 1, K_SHEAR, false, sp * Math.SQRT2); addC(b, i + 1, i + cols, K_SHEAR, false, sp * Math.SQRT2);
+  }
+  const nBH = bend && cols >= 3 ? (cols - 2) * rows : 0, nBV = bend && rows >= 3 ? cols * (rows - 2) : 0;
+  if (nBH) for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols - 2; c++) addC(b, rr * cols + c, rr * cols + c + 2, K_BEND, false, sp * 2);
+  if (nBV) for (let rr = 0; rr < rows - 2; rr++) for (let c = 0; c < cols; c++) addC(b, rr * cols + c, (rr + 2) * cols + c, K_BEND, false, sp * 2);
+  const sOff = nH + nV, bhOff = sOff + (shear ? 2 * nCells : 0);
+  b.grid = { cols, rows, sp, nH, nV, nCells, vOff: nH, sOff, bhOff, bvOff: bhOff + nBH, nBH, nBV, shear,
+    cell: new Uint8Array(nCells).fill(1), cellsAlive: nCells, edgeType: null, edgeDirty: true };
+  b.sp = sp;
+  if (jelly) {
+    b.tris = new Int32Array(nCells * 6); b.tA0 = new Float32Array(nCells * 2); b.tAlive = new Uint8Array(nCells * 2).fill(1);
+    for (let rr = 0; rr < rows - 1; rr++) for (let c = 0; c < cols - 1; c++) {
+      const q = rr * (cols - 1) + c, i = rr * cols + c;
+      b.tris.set([i, i + 1, i + cols, i + 1, i + cols + 1, i + cols], q * 6);
+      b.tA0[q * 2] = b.tA0[q * 2 + 1] = sp * sp * 0.5;
+    }
+    const ring = [];
+    for (let c = 0; c < cols; c++) ring.push(c);
+    for (let rr = 1; rr < rows; rr++) ring.push(rr * cols + cols - 1);
+    for (let c = cols - 2; c >= 0; c--) ring.push((rows - 1) * cols + c);
+    for (let rr = rows - 2; rr >= 1; rr--) ring.push(rr * cols);
+    b.ring = Int32Array.from(ring);
+  }
+  b.ks = o.ks ? o.ks.slice() : (jelly ? [0.3, 0.3, 0.6] : net ? [1, 1, 0.4] : [1, 0.6, 1]);
+  b.compress = o.compress !== undefined ? o.compress : (jelly ? 1 : 0.06);
+  b.tearable = o.tearable !== undefined ? o.tearable : true;
+  b.tearScale = o.tearScale || (jelly ? 2.2 : 1);
+  b.selfCollide = !jelly; b.selfSkip = 1; b.selfScale = net ? 1 : 0.75;
+  finalize(b);
+  if (jelly) { b.ringSign = polyArea(b) < 0 ? -1 : 1; }
+  if (o.pin) for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) if (o.pin(c, rr, cols, rows)) pin(b.start + rr * cols + c);
+  return b;
+}
+
+function makeRope(pts, o) {
+  o = o || {};
+  const n = pts.length;
+  if (n < 2 || N + n > MAX_PARTICLES) return null;
+  const b = newBody('rope', o);
+  let r;
+  if (o.r !== undefined) r = o.r; else { b.rScale = o.rScale || 0.8; r = params.thickness * b.rScale; }
+  const dens = o.density === undefined ? 1 : o.density;
+  let total = 0;
+  for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const seg = total / (n - 1), m = Math.max(0.05, dens * seg * 2 * Math.max(r, 3) * MASS_K * 1.6);
+  const drag = o.drag !== undefined ? o.drag : 1.3;
+  for (let i = 0; i < n; i++) addP(b, pts[i][0], pts[i][1], m, r, i, 0, drag, 1, 0.1);
+  const slack = 1 + (o.slack || 0);
+  for (let i = 0; i < n - 1; i++) addC(b, i, i + 1, K_STRUCT, true, Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) * slack);
+  for (let i = 0; i < n - 2; i++) addC(b, i, i + 2, K_BEND, false, 2 * seg * slack);
+  b.sp = seg;
+  b.ks = o.ks ? o.ks.slice() : [1, 1, 0.5];
+  b.tearable = o.tearable !== undefined ? o.tearable : true;
+  b.tearScale = o.tearScale || 1.25;
+  b.selfCollide = !o.thread; b.selfSkip = 3; b.selfScale = 1;
+  finalize(b);
+  if (o.thread) for (let i = 0; i < n; i++) FL[b.start + i] |= F_THREAD;
+  if (o.pinA) pin(b.start);
+  if (o.pinB) pin(b.start + n - 1);
+  return b;
+}
+function ropeLine(ax, ay, bx, by, o) {
+  o = o || {};
+  const r = o.r !== undefined ? o.r : params.thickness * (o.rScale || 0.8);
+  const sp = o.sp || Math.max(5, r * 1.9), len = Math.hypot(bx - ax, by - ay);
+  const n = Math.max(2, Math.round(len / sp) + 1), pts = [];
+  for (let i = 0; i < n; i++) { const t = i / (n - 1); pts.push([ax + (bx - ax) * t, ay + (by - ay) * t]); }
+  return makeRope(pts, o);
+}
+
+/* pressure bodies: balloons (buoyant) and blobs (heavy) */
+function makeRing(cx, cy, rad, o) {
+  o = o || {};
+  const r = o.r !== undefined ? o.r : 4.5, sp = o.sp || r * 2.3;
+  const n = clamp(Math.round(TAU * rad / sp), 10, 96);
+  if (N + n > MAX_PARTICLES) return null;
+  const b = newBody(o.kind || 'blob', o);
+  const dens = o.density === undefined ? 1 : o.density;
+  const m = Math.max(0.05, dens * Math.PI * rad * rad * MASS_K / n);
+  const gs = o.buoyancy ? -o.buoyancy : 1;
+  const drag = o.drag !== undefined ? o.drag : (o.buoyancy ? 1.6 : 0.3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI / 2 + TAU * i / n;
+    addP(b, cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, m, r, i, 0, drag, gs, o.bounce !== undefined ? o.bounce : 0.7);
+  }
+  for (let i = 0; i < n; i++) addC(b, i, (i + 1) % n, K_STRUCT, true);
+  for (let i = 0; i < n; i++) addC(b, i, (i + 2) % n, K_BEND, false);
+  b.ring = new Int32Array(n); for (let i = 0; i < n; i++) b.ring[i] = i;
+  b.pressure = o.pressure || 1;
+  b.ks = o.ks ? o.ks.slice() : [0.75, 1, 0.35];
+  b.tearable = o.tearable !== undefined ? o.tearable : true;
+  b.tearScale = o.tearScale || 1.6;
+  b.selfCollide = true; b.selfSkip = 2; b.selfScale = 1; b.wrap = n;
+  b.sp = TAU * rad / n; b.rad = rad;
+  finalize(b);
+  const a = polyArea(b);
+  b.ringSign = a < 0 ? -1 : 1; b.area0 = Math.abs(a);
+  return b;
+}
+
+function makeBall(x, y, rad, o) {
+  o = o || {};
+  if (N + 1 > MAX_PARTICLES) return null;
+  const b = newBody('ball', o);
+  const dens = o.density === undefined ? 1 : o.density;
+  addP(b, x, y, dens * Math.PI * rad * rad * MASS_K, rad, 0, 0, o.drag !== undefined ? o.drag : 0.12, 1, o.bounce !== undefined ? o.bounce : 1);
+  FL[b.start] |= F_BALL;
+  b.cuttable = false; b.dens = dens;
+  finalize(b);
+  if (o.vx) VX[b.start] = o.vx;
+  if (o.vy) VY[b.start] = o.vy;
+  return b;
+}
+
+/* rigid crate: perimeter particles held by a shape-matching constraint */
+function makeCrate(cx, cy, w, h, ang, o) {
+  o = o || {};
+  const r = o.r !== undefined ? o.r : 4;
+  const hw = Math.max(2, w / 2 - r), hh = Math.max(2, h / 2 - r);
+  const nx = Math.max(1, Math.round(2 * hw / (r * 2.6))), ny = Math.max(1, Math.round(2 * hh / (r * 2.6)));
+  const n = 2 * (nx + ny);
+  if (N + n > MAX_PARTICLES) return null;
+  const b = newBody('crate', o);
+  const dens = o.density === undefined ? 1 : o.density;
+  const m = dens * w * h * MASS_K / n, c = Math.cos(ang || 0), s = Math.sin(ang || 0);
+  const q = [];
+  for (let i = 0; i < nx; i++) q.push([-hw + 2 * hw * i / nx, -hh]);
+  for (let i = 0; i < ny; i++) q.push([hw, -hh + 2 * hh * i / ny]);
+  for (let i = 0; i < nx; i++) q.push([hw - 2 * hw * i / nx, hh]);
+  for (let i = 0; i < ny; i++) q.push([-hw, hh - 2 * hh * i / ny]);
+  b.qx = new Float32Array(n); b.qy = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    b.qx[i] = q[i][0]; b.qy[i] = q[i][1];
+    addP(b, cx + q[i][0] * c - q[i][1] * s, cy + q[i][0] * s + q[i][1] * c, m, r, i, 0, 0.1, 1, o.bounce !== undefined ? o.bounce : 0.45);
+  }
+  for (let i = 0; i < n; i++) addC(b, i, (i + 1) % n, K_STRUCT, true);
+  b.ring = new Int32Array(n); for (let i = 0; i < n; i++) b.ring[i] = i;
+  b.rigid = true; b.noDist = true; b.cuttable = false; b.hw = hw; b.hh = hh; b.cx = cx; b.cy = cy; b.th = ang || 0; b.wrap = n;
+  finalize(b);
+  b.ringSign = polyArea(b) < 0 ? -1 : 1;
+  return b;
+}
+
+/* cross-body attachment constraints */
+function addJoint(a, ia, b, ib, o) {
+  o = o || {};
+  const i = a.start + ia, j = b.start + ib;
+  let rest = o.rest !== undefined ? o.rest : Math.hypot(X[j] - X[i], Y[j] - Y[i]);
+  if (o.touch) rest = Math.max(rest, R[i] + R[j]);
+  const jt = { a, ia, b, ib, rest, alive: true, strain: 0, lam: 0, tearable: o.tearable !== false, tearScale: o.tearScale || 1.2, draw: o.draw || 'line', ks: o.ks || 1,
+    uni: !!o.uni, via: o.via || null, viaJoint: o.viaJoint || null };
+  world.joints.push(jt);
+  world.topo++;
+  return jt;
+}
+
+/* ---------- static / kinematic collision geometry ---------- */
+function staticAABB(s) {
+  let ex, ey;
+  if (s.type === 'circle') { ex = ey = s.r; }
+  else {
+    s.c = Math.cos(s.ang); s.s = Math.sin(s.ang);
+    const ac = Math.abs(s.c), as = Math.abs(s.s);
+    if (s.type === 'cap') { ex = ac * s.len + s.r; ey = as * s.len + s.r; }
+    else { ex = ac * s.hw + as * s.hh + s.rad; ey = as * s.hw + ac * s.hh + s.rad; }
+  }
+  s.minx = s.x - ex; s.maxx = s.x + ex; s.miny = s.y - ey; s.maxy = s.y + ey;
+}
+function addStatic(s) {
+  s.id = ++staticSeq; s.ang = s.ang || 0; s.spin = s.spin || 0; s.vx = 0; s.vy = 0;
+  if (s.type === 'box' && s.rad === undefined) s.rad = 0;
+  if (s.osc) { s.x0 = s.x; s.y0 = s.y; }
+  staticAABB(s);
+  world.statics.push(s);
+  return s;
+}
+const stCircle = (x, y, r, o) => addStatic(Object.assign({ type: 'circle', x, y, r }, o));
+const stBox = (x, y, w, h, o) => { const rad = Math.min(6, w / 2, h / 2); return addStatic(Object.assign({ type: 'box', x, y, hw: w / 2 - rad, hh: h / 2 - rad, rad }, o)); };
+const stCap = (x1, y1, x2, y2, r, o) => addStatic(Object.assign({ type: 'cap', x: (x1 + x2) / 2, y: (y1 + y2) / 2, len: Math.hypot(x2 - x1, y2 - y1) / 2, ang: Math.atan2(y2 - y1, x2 - x1), r }, o));
+let _sd = 0, _nx = 0, _ny = 0;
+function sdf(s, x, y) {
+  if (s.type === 'circle') {
+    const dx = x - s.x, dy = y - s.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d > 1e-9) { _nx = dx / d; _ny = dy / d; } else { _nx = 0; _ny = -1; }
+    _sd = d - s.r; return;
+  }
+  const c = s.c, sn = s.s, rx = x - s.x, ry = y - s.y;
+  const lx = rx * c + ry * sn, ly = -rx * sn + ry * c;
+  let nlx, nly;
+  if (s.type === 'cap') {
+    const t = lx < -s.len ? -s.len : lx > s.len ? s.len : lx;
+    const dx = lx - t, d = Math.sqrt(dx * dx + ly * ly);
+    if (d > 1e-9) { nlx = dx / d; nly = ly / d; } else { nlx = 0; nly = -1; }
+    _sd = d - s.r;
+  } else {
+    const qx = Math.abs(lx) - s.hw, qy = Math.abs(ly) - s.hh;
+    if (qx > 0 || qy > 0) {
+      const ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0, d = Math.sqrt(ox * ox + oy * oy);
+      nlx = (ox / d) * (lx < 0 ? -1 : 1); nly = (oy / d) * (ly < 0 ? -1 : 1); _sd = d - s.rad;
+    } else if (qx > qy) { nlx = lx < 0 ? -1 : 1; nly = 0; _sd = qx - s.rad; }
+    else { nlx = 0; nly = ly < 0 ? -1 : 1; _sd = qy - s.rad; }
+  }
+  _nx = nlx * c - nly * sn; _ny = nlx * sn + nly * c;
+}
+function moveStatics(sdt) {
+  const st = world.statics;
+  for (let k = 0; k < st.length; k++) {
+    const s = st[k];
+    if (s.spin) { s.ang += s.spin * sdt; staticAABB(s); }
+    if (s.osc) {
+      const o = s.osc, ph = TAU * o.hz * world.time + (o.ph || 0), nx = s.x0 + o.ax * Math.sin(ph), ny = s.y0 + o.ay * Math.sin(ph);
+      s.vx = (nx - s.x) / sdt; s.vy = (ny - s.y) / sdt; s.x = nx; s.y = ny; staticAABB(s);
+    }
+  }
+}
+
+/* ---------- topology changes: cutting, tearing, popping ---------- */
+function killC(b, k) { if (b.ca[k]) { b.ca[k] = 0; b.nAlive--; } }
+/* A lattice particle with no live cell left around it is lint. Lint still collides with obstacles, bounds and other
+   bodies, but not with other lint: a fully shredded sheet would otherwise turn into thousands of loose grains whose
+   mutual contacts cost far more than they are worth. */
+function markLint(b, c, r) {
+  const g = b.grid, cw = g.cols - 1, cell = g.cell;
+  if ((r > 0 && c > 0 && cell[(r - 1) * cw + c - 1]) || (r > 0 && c < cw && cell[(r - 1) * cw + c]) ||
+      (r < g.rows - 1 && c > 0 && cell[r * cw + c - 1]) || (r < g.rows - 1 && c < cw && cell[r * cw + c])) return;
+  FL[b.start + r * g.cols + c] |= F_LINT;
+}
+function killCell(b, c, r) {
+  const g = b.grid;
+  if (c < 0 || r < 0 || c >= g.cols - 1 || r >= g.rows - 1) return;
+  const q = r * (g.cols - 1) + c;
+  if (!g.cell[q]) return;
+  g.cell[q] = 0; g.cellsAlive--;
+  if (b.kind !== 'net') { markLint(b, c, r); markLint(b, c + 1, r); markLint(b, c, r + 1); markLint(b, c + 1, r + 1); }
+  if (g.shear) { killC(b, g.sOff + q * 2); killC(b, g.sOff + q * 2 + 1); }
+  if (b.tAlive) { b.tAlive[q * 2] = 0; b.tAlive[q * 2 + 1] = 0; }
+  if (b.intact) {
+    b.intact = false;
+    if (b.kind === 'jelly') { for (let k = 0; k < g.sOff; k++) b.ce[k] = 1; buildAdj(b); }
+  }
+}
+function breakC(b, k, why) {
+  if (!b.ca[k]) return false;
+  const i = b.start + b.ci[k], j = b.start + b.cj[k];
+  killC(b, k);
+  if (b.ck[k] === K_STRUCT) b.broken = true;   // tethers shadowing this body let go
+  world.topo++;
+  const g = b.grid;
+  if (g) {
+    g.edgeDirty = true;
+    if (k < g.vOff) {
+      const r = (k / (g.cols - 1)) | 0, c = k % (g.cols - 1);
+      killCell(b, c, r - 1); killCell(b, c, r);
+      if (g.nBH) { if (c > 0) killC(b, g.bhOff + r * (g.cols - 2) + c - 1); if (c < g.cols - 2) killC(b, g.bhOff + r * (g.cols - 2) + c); }
+    } else if (k < g.sOff) {
+      const kk = k - g.vOff, r = (kk / g.cols) | 0, c = kk % g.cols;
+      killCell(b, c - 1, r); killCell(b, c, r);
+      if (g.nBV) { if (r > 0) killC(b, g.bvOff + (r - 1) * g.cols + c); if (r < g.rows - 2) killC(b, g.bvOff + r * g.cols + c); }
+    } else if (k < g.bhOff) {
+      const q = ((k - g.sOff) / 2) | 0;
+      killCell(b, q % (g.cols - 1), (q / (g.cols - 1)) | 0);
+    }
+  } else if (b.kind === 'rope') {
+    const n = b.count;
+    if (k < n - 1) { if (k > 0) killC(b, n - 1 + k - 1); if (k < n - 2) killC(b, n - 1 + k); }
+  } else if (b.pressure) {
+    const n = b.count;
+    if (k < n) {
+      killC(b, n + k); killC(b, n + ((k - 1 + n) % n));
+      if (!b.popped) {
+        b.popped = true; b.intact = false;
+        for (let q = b.start; q < b.start + n; q++) { GS[q] = 1; DRG[q] = 1.2; }
+        if (hooks.pop) hooks.pop(b);
+      }
+    }
+  }
+  if (why === 'cut') world.stats.cut++; else world.stats.torn++;
+  if (hooks.tear) hooks.tear((X[i] + X[j]) * 0.5, (Y[i] + Y[j]) * 0.5, why, b);
+  return true;
+}
+function segHit(ax, ay, bx, by, cx, cy, dx, dy) {
+  const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  if ((d1 > 0) === (d2 > 0)) return false;
+  const d3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx), d4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  return (d3 > 0) !== (d4 > 0);
+}
+function cutSegment(x1, y1, x2, y2) {
+  let n = 0;
+  const lx = Math.min(x1, x2), hx = Math.max(x1, x2), ly = Math.min(y1, y2), hy = Math.max(y1, y2);
+  for (const b of world.bodies) {
+    if (!b.cuttable || !b.nC) continue;
+    bodyAABB(b);
+    if (hx < b.minx || lx > b.maxx || hy < b.miny || ly > b.maxy) continue;
+    const s = b.start, ci = b.ci, cj = b.cj, ca = b.ca, ck = b.ck;
+    for (let k = 0; k < b.nC; k++) {
+      if (!ca[k] || ck[k] === K_BEND) continue;
+      const i = s + ci[k], j = s + cj[k];
+      if (segHit(x1, y1, x2, y2, X[i], Y[i], X[j], Y[j]) && breakC(b, k, 'cut')) n++;
+    }
+  }
+  for (const jt of world.joints) {
+    if (!jt.alive) continue;
+    const i = jt.a.start + jt.ia, j = jt.b.start + jt.ib;
+    if (segHit(x1, y1, x2, y2, X[i], Y[i], X[j], Y[j])) {
+      jt.alive = false; n++; world.topo++; world.stats.cut++;
+      if (hooks.tear) hooks.tear((X[i] + X[j]) * 0.5, (Y[i] + Y[j]) * 0.5, 'cut', null);
+    }
+  }
+  return n;
+}
+function removeBody(b) {
+  const bodies = world.bodies, bi = bodies.indexOf(b);
+  if (bi < 0) return;
+  const s = b.start, n = b.count;
+  world.joints = world.joints.filter(j => j.a !== b && j.b !== b);
+  ptr.grabs.length = 0;
+  for (const A of [X, Y, PX, PY, VX, VY, W, M, R, DRG, GS, BNC, ANG, ANGV, CNX, CNY, PB, TA, TB, FL, HIT, CELL]) A.copyWithin(s, s + n, N);
+  N -= n;
+  bodies.splice(bi, 1);
+  for (let k = bi; k < bodies.length; k++) { bodies[k].start -= n; bodies[k].index = k; }
+  for (let i = s; i < N; i++) PB[i]--;
+  world.topo++;
+}
+function clearWorld() {
+  N = 0; world.bodies.length = 0; world.statics.length = 0; world.joints.length = 0;
+  world.time = 0; world.steps = 0; world.topo++; world.exploded = false; world.pEff = -1;
+  world.stats.torn = 0; world.stats.cut = 0; world.stats.contacts = 0; world.stats.candidates = 0;
+  ptr.grabs.length = 0; ptr.stat = null; ptr.force = 0; ptr.gust = false; wind.gust = 0;
+  nPP = nPE = nPI = nPS = nContacts = 0;
+}
+function applyThickness() {
+  for (const b of world.bodies) if (b.rScale) { const r = params.thickness * b.rScale; for (let i = b.start, e = b.start + b.count; i < e; i++) R[i] = r; }
+}
+
+/* ---------- wind field ---------- */
+const wind = { dx: 1, dy: 0, s: 0, turb: 0, gust: 0, on: false };
+let _wx = 0, _wy = 0;
+function prepWind() {
+  const a = params.windDir * Math.PI / 180;
+  wind.dx = Math.cos(a); wind.dy = Math.sin(a); wind.s = params.wind; wind.turb = params.turbulence;
+  wind.on = wind.s + wind.gust > 0.5;
+}
+function windAt(x, y, t) {
+  const dx = wind.dx, dy = wind.dy, s = x * dx + y * dy, c = -x * dy + y * dx, S = wind.s + wind.gust, tb = wind.turb;
+  const ph = s * 0.021 - t * (2.2 + S * 0.012);
+  const g1 = Math.sin(ph + c * 0.009), g2 = Math.sin(ph * 2.17 + 1.3 - c * 0.015), g3 = Math.sin(t * 0.83 + s * 0.0031 + c * 0.002);
+  const al = S * (1 + tb * (0.30 * g3 + 0.22 * g1)), cr = S * tb * (0.5 * g1 + 0.32 * g2);
+  _wx = dx * al - dy * cr; _wy = dy * al + dx * cr;
+}
+
+/* ---------- pointer coupling ---------- */
+const ptr = { x: 0, y: 0, lx: 0, ly: 0, grabs: [], force: 0, gust: false, gvx: 0, gvy: 0, stat: null, sox: 0, soy: 0 };
+let dragF = 1;
+function solveDrag(f) {
+  const g = ptr.grabs;
+  if (!g.length) return;
+  const tx = ptr.lx + (ptr.x - ptr.lx) * f, ty = ptr.ly + (ptr.y - ptr.ly) * f;
+  for (let q = 0; q < g.length; q++) {
+    const o = g[q], i = o.i, gx = tx + o.ox, gy = ty + o.oy;
+    if (W[i] === 0) { X[i] = gx; Y[i] = gy; }
+    else { const k = dragF * o.w; X[i] += (gx - X[i]) * k; Y[i] += (gy - Y[i]) * k; }
+  }
+}
+
+/* ---------- integration ---------- */
+let maxDisp = 0, maxDispS = 0;
+function integrate(sdt, freshWind) {
+  const ga = params.gravityDir * Math.PI / 180, gx = Math.cos(ga) * params.gravity * sdt, gy = Math.sin(ga) * params.gravity * sdt;
+  const won = wind.on, t = world.time;
+  const frc = ptr.force, fR = params.radius * 3, fR2 = fR * fR, fS = params.strength * 11000 * sdt * frc, fx = ptr.x, fy = ptr.y;
+  const gst = ptr.gust, gR = params.radius * 1.8, gR2 = gR * gR, gK = 14 * sdt * params.strength;
+  let maxv2 = 0, maxs2 = 0;
+  for (let i = 0; i < N; i++) {
+    HIT[i] = 0;
+    if (W[i] === 0) { PX[i] = X[i]; PY[i] = Y[i]; continue; }
+    let vx = VX[i] + gx * GS[i], vy = VY[i] + gy * GS[i];
+    if (won) {
+      if (freshWind) { windAt(X[i], Y[i], t); WFX[i] = _wx; WFY[i] = _wy; }
+      let k = DRG[i] * sdt; if (k > 1) k = 1; vx += (WFX[i] - vx) * k; vy += (WFY[i] - vy) * k;
+    }
+    if (frc) {
+      const dx = fx - X[i], dy = fy - Y[i], d2 = dx * dx + dy * dy;
+      if (d2 < fR2 && d2 > 4) { const d = Math.sqrt(d2), f = fS * (1 - d / fR) / d; vx += dx * f; vy += dy * f; }
+    }
+    if (gst) {
+      const dx = X[i] - fx, dy = Y[i] - fy, d2 = dx * dx + dy * dy;
+      if (d2 < gR2) { let k = (DRG[i] + 0.5) * gK * (1 - d2 / gR2); if (k > 1) k = 1; vx += (ptr.gvx - vx) * k; vy += (ptr.gvy - vy) * k; }
+    }
+    let v2 = vx * vx + vy * vy;
+    if (v2 > VMAX * VMAX) { const f = VMAX / Math.sqrt(v2); vx *= f; vy *= f; v2 = VMAX * VMAX; }
+    if (v2 > maxv2) maxv2 = v2;
+    if (v2 > maxs2 && R[i] <= R_SMALL) maxs2 = v2;
+    PX[i] = X[i]; PY[i] = Y[i]; X[i] += vx * sdt; Y[i] += vy * sdt; VX[i] = vx; VY[i] = vy;
+    if (FL[i] & F_BALL) ANG[i] += ANGV[i] * sdt;
+  }
+  maxDisp = Math.sqrt(maxv2) * sdt; maxDispS = Math.sqrt(maxs2) * sdt;
+}
+
+/* ---------- broad phase: uniform grid + candidate lists ---------- */
+let gCols = 1, gRows = 1, gN = 1, cellStart = new Int32Array(2), cellCur = new Int32Array(2), cellMid = new Int32Array(2);
+let large = new Int32Array(64), nLarge = 0;
+function setupGrid() {
+  gCols = Math.ceil(world.W / GRID_H) + 1; gRows = Math.ceil(world.H / GRID_H) + 1; gN = gCols * gRows;
+  cellStart = new Int32Array(gN + 1); cellCur = new Int32Array(gN + 1); cellMid = new Int32Array(gN + 1);
+}
+const regrow = (a) => { const b = new a.constructor(a.length * 2); b.set(a); return b; };
+let ppA = new Int32Array(4096), ppB = new Int32Array(4096), ppR = new Float32Array(4096), ppS = new Uint8Array(4096),
+  ppHit = new Uint8Array(4096), ppNx = new Float32Array(4096), ppNy = new Float32Array(4096), ppVn = new Float32Array(4096), nPP = 0;
+let peP = new Int32Array(2048), peA = new Int32Array(2048), peB = new Int32Array(2048), peHit = new Uint8Array(2048), nPE = 0;
+let piP = new Int32Array(1024), piB = new Int32Array(1024), piHit = new Uint8Array(1024), nPI = 0;
+let psP = new Int32Array(2048), psS = new Int32Array(2048), nPS = 0;
+let selfOn = true, bpN = 1;
+function addPP(i, j, rr, self) {
+  if (nPP === ppA.length) { ppA = regrow(ppA); ppB = regrow(ppB); ppR = regrow(ppR); ppS = regrow(ppS); ppHit = regrow(ppHit); ppNx = regrow(ppNx); ppNy = regrow(ppNy); ppVn = regrow(ppVn); }
+  ppA[nPP] = i; ppB[nPP] = j; ppR[nPP] = rr; ppS[nPP] = self; ppHit[nPP] = 0; nPP++;
+}
+function addPE(p, a, b) {
+  if (nPE === peP.length) { peP = regrow(peP); peA = regrow(peA); peB = regrow(peB); peHit = regrow(peHit); }
+  peP[nPE] = p; peA[nPE] = a; peB[nPE] = b; peHit[nPE] = 0; nPE++;
+}
+function addPI(p, bi) {
+  if (nPI === piP.length) { piP = regrow(piP); piB = regrow(piB); piHit = regrow(piHit); }
+  piP[nPI] = p; piB[nPI] = bi; piHit[nPI] = 0; nPI++;
+}
+function addPS(p, si) {
+  if (nPS === psP.length) { psP = regrow(psP); psS = regrow(psS); }
+  psP[nPS] = p; psS[nPS] = si; nPS++;
+}
+function edgeCands(p, q, B) {
+  const s = B.start, lq = q - s, as = B.adjS, al = B.adjL, ca = B.ca, ce = B.ce, ci = B.ci, cj = B.cj;
+  const qx = X[q], qy = Y[q], px = X[p] - qx, py = Y[p] - qy, rr = R[p] + R[q] + bpSlack, rr2 = rr * rr;
+  for (let a = as[lq], e = as[lq + 1]; a < e; a++) {
+    const k = al[a];
+    if (!ca[k] || !ce[k]) continue;
+    const o = s + (ci[k] === lq ? cj[k] : ci[k]);
+    const ex = X[o] - qx, ey = Y[o] - qy, el2 = ex * ex + ey * ey;
+    if (el2 < 1e-9) continue;
+    const t = (px * ex + py * ey) / el2;
+    if (t <= 0.02 || t > 0.5 || (t === 0.5 && q > o)) continue;
+    const cx = px - ex * t, cy = py - ey * t;
+    if (cx * cx + cy * cy < rr2) addPE(p, q, o);
+  }
+}
+const RANGE2 = GRID_H * GRID_H;
+let bpT = 0;                 // seconds the candidate lists must stay valid (scaled for safety)
+let bpSelf = null, bpSelfBody = -1, bpSelfR2 = 0, bpReachS = 0;
+function pairTest(i, j) {
+  const dx = X[j] - X[i], dy = Y[j] - Y[i], d2 = dx * dx + dy * dy;
+  if (d2 > RANGE2) return;
+  const bi = PB[i], bj = PB[j];
+  if (FL[i] & FL[j] & F_LINT) return;                        // lint never collides with lint
+  if (bi === bj) {
+    if (bi !== bpSelfBody) {
+      bpSelfBody = bi; const b = world.bodies[bi]; bpSelf = selfOn && b.selfCollide ? b : null;
+      const q = 2 * R[b.start] * b.selfScale + MARGIN + bpReachS; bpSelfR2 = q * q;
+    }
+    const b = bpSelf;
+    if (b === null || d2 > bpSelfR2) return;
+    const rr = (R[i] + R[j]) * b.selfScale;
+    const vx = VX[j] - VX[i], vy = VY[j] - VY[i], rm = rr + MARGIN + (vx > 0 ? vx : -vx) * bpT + (vy > 0 ? vy : -vy) * bpT;
+    if (d2 >= rm * rm) return;
+    let da = TA[i] - TA[j]; if (da < 0) da = -da;
+    if (b.wrap) { const o = b.wrap - da; if (o < da) da = o; }
+    let db = TB[i] - TB[j]; if (db < 0) db = -db;
+    if (da <= b.selfSkip && db <= b.selfSkip) return;
+    addPP(i, j, rr, 1);
+  } else {
+    if ((W[i] === 0 && W[j] === 0) || ((FL[i] | FL[j]) & F_THREAD)) return;
+    const vx = VX[j] - VX[i], vy = VY[j] - VY[i];
+    bpSlack = MARGIN + (vx > 0 ? vx : -vx) * bpT + (vy > 0 ? vy : -vy) * bpT;
+    const rr = R[i] + R[j], rm = rr + bpSlack;
+    if (d2 < rm * rm) addPP(i, j, rr, 0);
+    const B = world.bodies[bj]; if (B.hasEdges) edgeCands(i, j, B);
+    const A = world.bodies[bi]; if (A.hasEdges) edgeCands(j, i, A);
+  }
+}
+let bpSlack = MARGIN;
+function broadphase(span) {
+  bpT = span * 1.3; bpSelfBody = -1;
+  bpReachS = 2.6 * maxDispS * bpN;                        // bound on relative travel of two small particles
+  const reach = Math.min(maxDisp * bpN * 1.5, 120);       // extra search range for fast large particles / statics
+  const inv = 1 / GRID_H, cm = gCols - 1, rm = gRows - 1;
+  cellStart.fill(0); nLarge = 0;
+  for (let i = 0; i < N; i++) {
+    if (R[i] > R_SMALL) { CELL[i] = -1; if (nLarge === large.length) large = regrow(large); large[nLarge++] = i; continue; }
+    let cx = (X[i] * inv) | 0, cy = (Y[i] * inv) | 0;
+    cx = cx < 0 ? 0 : cx > cm ? cm : cx; cy = cy < 0 ? 0 : cy > rm ? rm : cy;
+    const c = cy * gCols + cx; CELL[i] = c; cellStart[c + 1]++;
+  }
+  for (let c = 0; c < gN; c++) cellStart[c + 1] += cellStart[c];
+  // each cell's list is ordered [ordinary particles | lint]; cellMid marks the boundary, so lint-lint pairs
+  // (which never collide) are not even enumerated
+  cellCur.set(cellStart);
+  for (let c = 0; c < gN; c++) cellMid[c] = cellStart[c + 1];
+  for (let i = 0; i < N; i++) { const c = CELL[i]; if (c < 0) continue; if (FL[i] & F_LINT) cellItems[--cellMid[c]] = i; else cellItems[cellCur[c]++] = i; }
+  nPP = nPE = nPI = nPS = 0;
+  // small-small pairs (half neighbourhood)
+  for (let cy = 0; cy < gRows; cy++) for (let cx = 0; cx < gCols; cx++) {
+    const c = cy * gCols + cx, s0 = cellStart[c], e0 = cellStart[c + 1], m0 = cellMid[c];
+    if (s0 === e0) continue;
+    for (let a = s0; a < e0; a++) {
+      const i = cellItems[a], lint = a >= m0;
+      if (!lint) for (let b = a + 1; b < e0; b++) pairTest(i, cellItems[b]);
+      if (cx < cm) { const n = c + 1; for (let b = cellStart[n], e = lint ? cellMid[n] : cellStart[n + 1]; b < e; b++) pairTest(i, cellItems[b]); }
+      if (cy < rm) {
+        if (cx > 0) { const n = c + gCols - 1; for (let b = cellStart[n], e = lint ? cellMid[n] : cellStart[n + 1]; b < e; b++) pairTest(i, cellItems[b]); }
+        { const n = c + gCols; for (let b = cellStart[n], e = lint ? cellMid[n] : cellStart[n + 1]; b < e; b++) pairTest(i, cellItems[b]); }
+        if (cx < cm) { const n = c + gCols + 1; for (let b = cellStart[n], e = lint ? cellMid[n] : cellStart[n + 1]; b < e; b++) pairTest(i, cellItems[b]); }
+      }
+    }
+  }
+  // large particles vs grid and vs each other
+  for (let a = 0; a < nLarge; a++) {
+    const i = large[a], ri = R[i], ext = ri + R_SMALL + MARGIN + reach, xi = X[i], yi = Y[i], bi = PB[i];
+    const x0 = clamp(((xi - ext) * inv) | 0, 0, cm), x1 = clamp(((xi + ext) * inv) | 0, 0, cm);
+    const y0 = clamp(((yi - ext) * inv) | 0, 0, rm), y1 = clamp(((yi + ext) * inv) | 0, 0, rm);
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const c = cy * gCols + cx;
+      for (let b = cellStart[c], e = cellStart[c + 1]; b < e; b++) {
+        const j = cellItems[b];
+        if (PB[j] === bi || (W[i] === 0 && W[j] === 0)) continue;
+        const dx = X[j] - xi, dy = Y[j] - yi, rr = ri + R[j], rmm = rr + MARGIN + reach;
+        if (dx * dx + dy * dy < rmm * rmm) addPP(i, j, rr, 0);
+      }
+    }
+    for (let b = a + 1; b < nLarge; b++) {
+      const j = large[b], dx = X[j] - xi, dy = Y[j] - yi, rr = ri + R[j], rmm = rr + MARGIN + reach;
+      if (dx * dx + dy * dy < rmm * rmm && !(W[i] === 0 && W[j] === 0)) addPP(i, j, rr, 0);
+    }
+  }
+  // static geometry candidates
+  const st = world.statics, ext = R_SMALL + MARGIN + Math.min(maxDisp, 60) + reach;
+  for (let k = 0; k < st.length; k++) {
+    const s = st[k]; if (s.ghost) continue;
+    const ax0 = s.minx - ext, ax1 = s.maxx + ext, ay0 = s.miny - ext, ay1 = s.maxy + ext;
+    if (ax1 < 0 || ay1 < 0 || ax0 > world.W || ay0 > world.H) continue;
+    const x0 = clamp((ax0 * inv) | 0, 0, cm), x1 = clamp((ax1 * inv) | 0, 0, cm), y0 = clamp((ay0 * inv) | 0, 0, rm), y1 = clamp((ay1 * inv) | 0, 0, rm);
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const c = cy * gCols + cx;
+      for (let b = cellStart[c], e = cellStart[c + 1]; b < e; b++) { const j = cellItems[b]; if (W[j] !== 0) addPS(j, k); }
+    }
+    for (let a = 0; a < nLarge; a++) {
+      const i = large[a], e2 = R[i] + MARGIN + Math.min(maxDisp, 60) + reach;
+      if (W[i] !== 0 && X[i] > s.minx - e2 && X[i] < s.maxx + e2 && Y[i] > s.miny - e2 && Y[i] < s.maxy + e2) addPS(i, k);
+    }
+  }
+  // closed bodies: interior (point-in-polygon) candidates
+  const bodies = world.bodies;
+  for (let k = 0; k < bodies.length; k++) {
+    const B = bodies[k];
+    if (!B.ring || !B.intact) continue;
+    bodyAABB(B);
+    const x0 = clamp(((B.minx - reach) * inv) | 0, 0, cm), x1 = clamp(((B.maxx + reach) * inv) | 0, 0, cm), y0 = clamp(((B.miny - reach) * inv) | 0, 0, rm), y1 = clamp(((B.maxy + reach) * inv) | 0, 0, rm);
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const c = cy * gCols + cx;
+      for (let b = cellStart[c], e = cellStart[c + 1]; b < e; b++) { const j = cellItems[b]; if (PB[j] !== k) addPI(j, k); }
+    }
+    for (let a = 0; a < nLarge; a++) {
+      const i = large[a];
+      if (PB[i] !== k && X[i] > B.minx - reach && X[i] < B.maxx + reach && Y[i] > B.miny - reach && Y[i] < B.maxy + reach) addPI(i, k);
+    }
+  }
+}
+
+/* ---------- constraint projection ---------- */
+function comp(k) { if (k <= 0.001) return Infinity; if (k >= 0.999) return 0; const q = 1 / k - 1; return 2e-5 * q * q; }
+/* Structural links get a gentler, linear map: the slider adds compliance on top of each body's own softness, so the
+   whole range stays usable (min stiffness stretches a hanging sheet a lot, but does not instantly shred it). */
+function compS(k, ks) { return (k >= 0.999 ? 0 : 2.5e-6 * (1 / (k < 0.01 ? 0.01 : k) - 1)) + comp(ks); }
+let tearB = [], tearK = [];
+function solveRange(b, k0, k1, al, kind, last) {
+  if (k0 >= k1 || al === Infinity) return;
+  const s = b.start, ci = b.ci, cj = b.cj, rest = b.rest, ca = b.ca, cl = b.cl, inv = 1 / (1 + al);
+  const uni = kind !== K_BEND && b.compress < 1, comp_ = b.compress * inv, tearS = last && kind === K_STRUCT ? b.tearS : Infinity;
+  for (let k = k0; k < k1; k++) {
+    if (ca[k] === 0) continue;
+    const i = s + ci[k], j = s + cj[k], wi = W[i], wj = W[j], ws = wi + wj;
+    if (ws === 0) continue;
+    const dx = X[j] - X[i], dy = Y[j] - Y[i], len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1e-9) continue;
+    const r0 = rest[k], C = len - r0;
+    let dl;
+    if (C < 0 && uni) dl = -C * comp_;
+    else {
+      if (C > tearS * r0) { tearB.push(b); tearK.push(k); }
+      dl = (-C - al * cl[k]) * inv; cl[k] += dl;
+    }
+    const f = dl / (len * ws);
+    X[i] -= dx * f * wi; Y[i] -= dy * f * wi; X[j] += dx * f * wj; Y[j] += dy * f * wj;
+  }
+}
+function solveDist(b, last) {
+  solveRange(b, 0, b.e0, b.a0, K_STRUCT, last);
+  solveRange(b, b.e0, b.e1, b.a1, K_SHEAR, last);
+  solveRange(b, b.e1, b.nC, b.a2, K_BEND, last);
+}
+function solveTris(b) {
+  const s = b.start, tr = b.tris, A0 = b.tA0, al = b.tAlive, n = A0.length, kA = b.areaK === undefined ? 0.7 : b.areaK;
+  for (let t = 0; t < n; t++) {
+    if (!al[t]) continue;
+    const a = s + tr[t * 3], bb = s + tr[t * 3 + 1], c = s + tr[t * 3 + 2];
+    const ax = X[a], ay = Y[a], bx = X[bb], by = Y[bb], cx = X[c], cy = Y[c];
+    const C = 0.5 * ((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) - A0[t];
+    const gax = 0.5 * (by - cy), gay = 0.5 * (cx - bx), gbx = 0.5 * (cy - ay), gby = 0.5 * (ax - cx), gcx = 0.5 * (ay - by), gcy = 0.5 * (bx - ax);
+    const wa = W[a], wb = W[bb], wc = W[c];
+    const den = wa * (gax * gax + gay * gay) + wb * (gbx * gbx + gby * gby) + wc * (gcx * gcx + gcy * gcy);
+    if (den < 1e-12) continue;
+    const lam = -C * kA / den;
+    X[a] += wa * gax * lam; Y[a] += wa * gay * lam; X[bb] += wb * gbx * lam; Y[bb] += wb * gby * lam; X[c] += wc * gcx * lam; Y[c] += wc * gcy * lam;
+  }
+}
+function solvePressure(b) {
+  const s = b.start, n = b.count, sg = b.ringSign;
+  let A = 0, j = s + n - 1;
+  for (let i = s; i < s + n; i++) { A += X[j] * Y[i] - X[i] * Y[j]; j = i; }
+  A *= 0.5 * sg;
+  const C = A - b.area0 * b.pressure * world.pEff;
+  let den = 0;
+  for (let q = 0; q < n; q++) {
+    const i = s + q, ip = s + (q + n - 1) % n, inx = s + (q + 1) % n;
+    const gx = 0.5 * (Y[inx] - Y[ip]), gy = 0.5 * (X[ip] - X[inx]);
+    den += W[i] * (gx * gx + gy * gy);
+  }
+  if (den < 1e-12) return;
+  const lam = -C * (b.pressK || 0.6) / den * sg;
+  // gradients are evaluated from positions before any particle of this ring moves
+  const x0 = X[s], y0 = Y[s];
+  let prevX = X[s + n - 1], prevY = Y[s + n - 1];
+  for (let q = 0; q < n; q++) {
+    const i = s + q, inx = q === n - 1 ? -1 : s + q + 1;
+    const nxX = inx < 0 ? x0 : X[inx], nxY = inx < 0 ? y0 : Y[inx];
+    const gx = 0.5 * (nxY - prevY), gy = 0.5 * (prevX - nxX);
+    prevX = X[i]; prevY = Y[i];
+    X[i] += W[i] * gx * lam; Y[i] += W[i] * gy * lam;
+  }
+}
+function solveRigid(b) {
+  const s = b.start, n = b.count, qx = b.qx, qy = b.qy;
+  let cx = 0, cy = 0, mt = 0;
+  for (let q = 0; q < n; q++) { const i = s + q, m = W[i] === 0 ? M[i] * 1e4 : M[i]; cx += X[i] * m; cy += Y[i] * m; mt += m; }
+  cx /= mt; cy /= mt;
+  let qcx = 0, qcy = 0;
+  for (let q = 0; q < n; q++) { const i = s + q, m = W[i] === 0 ? M[i] * 1e4 : M[i]; qcx += qx[q] * m; qcy += qy[q] * m; }
+  qcx /= mt; qcy /= mt;
+  let a = 0, bb = 0;
+  for (let q = 0; q < n; q++) {
+    const i = s + q, m = W[i] === 0 ? M[i] * 1e4 : M[i], dx = X[i] - cx, dy = Y[i] - cy, ux = qx[q] - qcx, uy = qy[q] - qcy;
+    a += m * (ux * dx + uy * dy); bb += m * (ux * dy - uy * dx);
+  }
+  const th = Math.atan2(bb, a), c = Math.cos(th), sn = Math.sin(th);
+  for (let q = 0; q < n; q++) {
+    const i = s + q;
+    if (W[i] === 0) continue;
+    const ux = qx[q] - qcx, uy = qy[q] - qcy;
+    X[i] = cx + c * ux - sn * uy; Y[i] = cy + sn * ux + c * uy;
+  }
+  b.th = th; b.cx = cx - (c * qcx - sn * qcy); b.cy = cy - (sn * qcx + c * qcy);
+}
+function solveJoints(inv2, last) {
+  const J = world.joints, tb = params.tear, kS = params.kStruct;
+  for (let q = 0; q < J.length; q++) {
+    const jt = J[q];
+    if (!jt.alive) continue;
+    const i = jt.a.start + jt.ia, j = jt.b.start + jt.ib, wi = W[i], wj = W[j], ws = wi + wj;
+    if (ws === 0) continue;
+    const dx = X[j] - X[i], dy = Y[j] - Y[i], len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1e-9) continue;
+    const C = len - jt.rest;
+    if (jt.uni) {                             // tether: only ever pulls, and dies with the rope it shadows
+      if (jt.via.broken || (jt.viaJoint && !jt.viaJoint.alive)) { jt.alive = false; world.topo++; continue; }
+      if (C <= 0) { jt.lam = 0; continue; }
+    }
+    if (last && jt.tearable && jt.rest > 1 && C > (tb * jt.tearScale - 1) * jt.rest) {
+      jt.alive = false; world.topo++; world.stats.torn++;
+      if (hooks.tear) hooks.tear((X[i] + X[j]) * 0.5, (Y[i] + Y[j]) * 0.5, 'tear', null);
+      continue;
+    }
+    const al = compS(kS, jt.ks) * inv2, dl = (-C - al * jt.lam) / (1 + al);
+    jt.lam += dl;
+    const f = dl / (len * ws);
+    X[i] -= dx * f * wi; Y[i] -= dy * f * wi; X[j] += dx * f * wj; Y[j] += dy * f * wj;
+  }
+}
+
+/* ---------- contacts ---------- */
+function solvePP() {
+  const mu = params.friction;
+  for (let k = 0; k < nPP; k++) {
+    const i = ppA[k], j = ppB[k], dx = X[j] - X[i], dy = Y[j] - Y[i], rr = ppR[k], d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) continue;
+    const wi = W[i], wj = W[j], ws = wi + wj;
+    if (ws === 0) continue;
+    let d = Math.sqrt(d2), nx, ny;
+    if (d > 1e-7) { nx = dx / d; ny = dy / d; } else { nx = 0; ny = -1; d = 0; }
+    const self = ppS[k], pen = rr - d, f = pen * (self ? 0.6 : 1) / ws;
+    X[i] -= nx * f * wi; Y[i] -= ny * f * wi; X[j] += nx * f * wj; Y[j] += ny * f * wj;
+    if (mu > 0 && !self) {
+      let rx = (X[i] - PX[i]) - (X[j] - PX[j]), ry = (Y[i] - PY[i]) - (Y[j] - PY[j]);
+      const rn = rx * nx + ry * ny; rx -= rn * nx; ry -= rn * ny;
+      const rl = Math.sqrt(rx * rx + ry * ry);
+      if (rl > 1e-9) {
+        const lim = mu * pen, sc = (rl <= lim ? 1 : lim / rl) / ws;
+        X[i] -= rx * sc * wi; Y[i] -= ry * sc * wi; X[j] += rx * sc * wj; Y[j] += ry * sc * wj;
+      }
+    }
+    ppHit[k] = 1; ppNx[k] = nx; ppNy[k] = ny;
+  }
+}
+function solvePE() {
+  const mu = params.friction;
+  for (let k = 0; k < nPE; k++) {
+    const p = peP[k], a = peA[k], b = peB[k];
+    const ax = X[a], ay = Y[a], ex = X[b] - ax, ey = Y[b] - ay, el2 = ex * ex + ey * ey;
+    if (el2 < 1e-9) continue;
+    const t = ((X[p] - ax) * ex + (Y[p] - ay) * ey) / el2;
+    if (t <= 0 || t >= 1) continue;
+    const dx = X[p] - (ax + ex * t), dy = Y[p] - (ay + ey * t), d2 = dx * dx + dy * dy, rr = R[p] + R[a];
+    if (d2 >= rr * rr) continue;
+    const u = 1 - t, wp = W[p], wa = W[a] * u, wb = W[b] * t, ws = wp + wa * u + wb * t;
+    if (ws === 0) continue;
+    let d = Math.sqrt(d2), nx, ny;
+    if (d > 1e-7) { nx = dx / d; ny = dy / d; } else { const el = Math.sqrt(el2); nx = ey / el; ny = -ex / el; d = 0; }
+    const pen = rr - d, lam = pen / ws;
+    X[p] += nx * lam * wp; Y[p] += ny * lam * wp; X[a] -= nx * lam * wa; Y[a] -= ny * lam * wa; X[b] -= nx * lam * wb; Y[b] -= ny * lam * wb;
+    if (mu > 0) {
+      let rx = (X[p] - PX[p]) - ((X[a] - PX[a]) * u + (X[b] - PX[b]) * t), ry = (Y[p] - PY[p]) - ((Y[a] - PY[a]) * u + (Y[b] - PY[b]) * t);
+      const rn = rx * nx + ry * ny; rx -= rn * nx; ry -= rn * ny;
+      const rl = Math.sqrt(rx * rx + ry * ry);
+      if (rl > 1e-9) {
+        const lim = mu * pen, sc = (rl <= lim ? 1 : lim / rl) / ws;
+        X[p] -= rx * sc * wp; Y[p] -= ry * sc * wp; X[a] += rx * sc * wa; Y[a] += ry * sc * wa; X[b] += rx * sc * wb; Y[b] += ry * sc * wb;
+      }
+    }
+    peHit[k] = 1;
+  }
+}
+function solvePI() {
+  const bodies = world.bodies;
+  for (let k = 0; k < nPI; k++) {
+    const p = piP[k], B = bodies[piB[k]], x = X[p], y = Y[p];
+    if (x < B.minx || x > B.maxx || y < B.miny || y > B.maxy) continue;
+    const ring = B.ring, n = ring.length, s = B.start;
+    let inside = false, best = 1e30, ba = 0, bb = 0, bt = 0, bex = 0, bey = 0;
+    let ia = s + ring[n - 1], ax = X[ia], ay = Y[ia];
+    for (let q = 0; q < n; q++) {
+      const ib = s + ring[q], bx = X[ib], by = Y[ib];
+      if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+      const ex = bx - ax, ey = by - ay, el2 = ex * ex + ey * ey;
+      let t = el2 > 1e-12 ? ((x - ax) * ex + (y - ay) * ey) / el2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const cx = ax + ex * t - x, cy = ay + ey * t - y, d2 = cx * cx + cy * cy;
+      if (d2 < best) { best = d2; ba = ia; bb = ib; bt = t; bex = ex; bey = ey; }
+      ia = ib; ax = bx; ay = by;
+    }
+    if (!inside) continue;
+    const d = Math.sqrt(best);
+    let nx, ny;
+    if (d > 1e-6) { nx = (X[ba] + bex * bt - x) / d; ny = (Y[ba] + bey * bt - y) / d; }
+    else { const el = Math.sqrt(bex * bex + bey * bey) || 1; nx = B.ringSign * bey / el; ny = -B.ringSign * bex / el; }
+    const rs = R[p] + R[ba], pen = Math.min(d + rs, rs + 4);
+    const u = 1 - bt, wp = W[p], wa = W[ba] * u, wb = W[bb] * bt, ws = wp + wa * u + wb * bt;
+    if (ws === 0) continue;
+    const lam = pen / ws;
+    X[p] += nx * lam * wp; Y[p] += ny * lam * wp; X[ba] -= nx * lam * wa; Y[ba] -= ny * lam * wa; X[bb] -= nx * lam * wb; Y[bb] -= ny * lam * wb;
+    piHit[k] = 1;
+  }
+}
+function staticPush(i, s, sdt, mu) {
+  const d = _sd - R[i];
+  if (d >= 0) return false;
+  const nx = _nx, ny = _ny;
+  X[i] -= nx * d; Y[i] -= ny * d;
+  if (mu > 0) {
+    let svx = s.vx, svy = s.vy;
+    if (s.spin) { svx -= s.spin * (Y[i] - s.y); svy += s.spin * (X[i] - s.x); }
+    let rx = X[i] - PX[i] - svx * sdt, ry = Y[i] - PY[i] - svy * sdt;
+    const rn = rx * nx + ry * ny; rx -= rn * nx; ry -= rn * ny;
+    const rl = Math.sqrt(rx * rx + ry * ry);
+    if (rl > 1e-9) { const lim = -mu * d, sc = rl <= lim ? 1 : lim / rl; X[i] -= rx * sc; Y[i] -= ry * sc; }
+  }
+  HIT[i] = 2; CNX[i] = nx; CNY[i] = ny;
+  return true;
+}
+function solveStatics(sdt) {
+  const st = world.statics, mu = params.friction;
+  for (let k = 0; k < nPS; k++) {
+    const i = psP[k], s = st[psS[k]];
+    sdf(s, X[i], Y[i]);
+    if (staticPush(i, s, sdt, mu)) continue;
+    // swept test for fast particles: sample the motion segment so thin obstacles are not skipped
+    const mx = X[i] - PX[i], my = Y[i] - PY[i], m2 = mx * mx + my * my, r = R[i];
+    if (m2 > r * r) {
+      const steps = Math.min(6, Math.ceil(Math.sqrt(m2) / r));
+      for (let q = 1; q < steps; q++) {
+        const f = q / steps, sx = PX[i] + mx * f, sy = PY[i] + my * f;
+        sdf(s, sx, sy);
+        if (_sd - r < 0) { X[i] = sx; Y[i] = sy; staticPush(i, s, sdt, mu); break; }
+      }
+    }
+  }
+}
+function solveBounds() {
+  const Wd = world.W, Hd = world.H, mu = params.friction;
+  for (let i = 0; i < N; i++) {
+    if (W[i] === 0) continue;
+    const r = R[i];
+    let x = X[i], y = Y[i];
+    if (y > Hd - r) {
+      const pen = y - (Hd - r), lim = mu * pen, dx = x - PX[i];
+      y = Hd - r; x -= dx > lim ? lim : dx < -lim ? -lim : dx; HIT[i] = 1; CNX[i] = 0; CNY[i] = -1;
+    } else if (y < r) {
+      const pen = r - y, lim = mu * pen, dx = x - PX[i];
+      y = r; x -= dx > lim ? lim : dx < -lim ? -lim : dx; HIT[i] = 1; CNX[i] = 0; CNY[i] = 1;
+    }
+    if (x < r) {
+      const pen = r - x, lim = mu * pen, dy = y - PY[i];
+      x = r; y -= dy > lim ? lim : dy < -lim ? -lim : dy; HIT[i] = 1; CNX[i] = 1; CNY[i] = 0;
+    } else if (x > Wd - r) {
+      const pen = x - (Wd - r), lim = mu * pen, dy = y - PY[i];
+      x = Wd - r; y -= dy > lim ? lim : dy < -lim ? -lim : dy; HIT[i] = 1; CNX[i] = -1; CNY[i] = 0;
+    }
+    X[i] = x; Y[i] = y;
+  }
+}
+
+/* ---------- velocity update, restitution, damping ---------- */
+function finishSubstep(sdt) {
+  const inv = 1 / sdt, e = params.restitution, thr = Math.max(40, params.gravity * sdt * 4);
+  const damp = Math.max(0, 1 - params.damping * sdt);
+  for (let k = 0; k < nPP; k++) if (ppHit[k]) { const i = ppA[k], j = ppB[k]; ppVn[k] = (VX[j] - VX[i]) * ppNx[k] + (VY[j] - VY[i]) * ppNy[k]; }
+  for (let i = 0; i < N; i++) {
+    if (W[i] === 0) { VX[i] = 0; VY[i] = 0; continue; }
+    const ovx = VX[i], ovy = VY[i];
+    let vx = (X[i] - PX[i]) * inv, vy = (Y[i] - PY[i]) * inv;
+    if (HIT[i]) {
+      const nx = CNX[i], ny = CNY[i], vpre = ovx * nx + ovy * ny, vn = vx * nx + vy * ny;
+      const tgt = vpre < -thr ? -e * BNC[i] * vpre : 0;
+      if (vn < tgt) { vx += nx * (tgt - vn); vy += ny * (tgt - vn); }
+      if (FL[i] & F_BALL) ANGV[i] += ((-vx * ny + vy * nx) / R[i] - ANGV[i]) * 0.3;
+      if (vpre < -260 && hooks.impact) hooks.impact(X[i] - nx * R[i], Y[i] - ny * R[i], -vpre, M[i], nx, ny);
+    }
+    VX[i] = vx * damp; VY[i] = vy * damp;
+  }
+  for (let k = 0; k < nPP; k++) {
+    if (!ppHit[k] || ppS[k]) continue;
+    const vpre = ppVn[k], i = ppA[k], j = ppB[k];
+    if (vpre < -420 && hooks.impact && (R[i] > R_SMALL || R[j] > R_SMALL)) hooks.impact(X[i] + ppNx[k] * R[i], Y[i] + ppNy[k] * R[i], -vpre, Math.min(M[i], M[j]), ppNx[k], ppNy[k]);
+    if (e <= 0 || vpre >= -thr) continue;
+    const bn = Math.sqrt(BNC[i] * BNC[j]);
+    if (bn <= 0) continue;
+    const nx = ppNx[k], ny = ppNy[k], vn = (VX[j] - VX[i]) * nx + (VY[j] - VY[i]) * ny, tgt = -e * bn * vpre;
+    if (vn < tgt) {
+      const wi = W[i], wj = W[j], dv = (tgt - vn) / (wi + wj);
+      VX[i] -= nx * dv * wi; VY[i] -= ny * dv * wi; VX[j] += nx * dv * wj; VY[j] += ny * dv * wj;
+    }
+  }
+}
+function processTears() {
+  for (let q = 0; q < tearB.length; q++) breakC(tearB[q], tearK[q], 'tear');
+  tearB.length = 0; tearK.length = 0;
+}
+
+/* contact buffer for the diagnostics view: x, y, nx, ny, type */
+let contactBuf = new Float32Array(5 * 2048), nContacts = 0;
+function pushContact(x, y, nx, ny, type) {
+  if ((nContacts + 1) * 5 > contactBuf.length) { if (nContacts >= 20000) return; contactBuf = regrow(contactBuf); }
+  const o = nContacts * 5; contactBuf[o] = x; contactBuf[o + 1] = y; contactBuf[o + 2] = nx; contactBuf[o + 3] = ny; contactBuf[o + 4] = type; nContacts++;
+}
+function collectContacts() {
+  nContacts = 0;
+  let pp = 0, pe = 0, pi = 0, ps = 0, self = 0;
+  for (let k = 0; k < nPP; k++) if (ppHit[k]) { pp++; if (ppS[k]) self++; const i = ppA[k]; pushContact(X[i] + ppNx[k] * R[i] * (ppS[k] ? 0.75 : 1), Y[i] + ppNy[k] * R[i] * (ppS[k] ? 0.75 : 1), ppNx[k], ppNy[k], ppS[k] ? 1 : 0); }
+  for (let k = 0; k < nPE; k++) if (peHit[k]) { pe++; const p = peP[k]; pushContact(X[p], Y[p], 0, 0, 2); }
+  for (let k = 0; k < nPI; k++) if (piHit[k]) { pi++; const p = piP[k]; pushContact(X[p], Y[p], 0, 0, 3); }
+  for (let i = 0; i < N; i++) if (HIT[i]) { ps++; pushContact(X[i] - CNX[i] * R[i], Y[i] - CNY[i] * R[i], CNX[i], CNY[i], 4); }
+  const st = world.stats;
+  st.pp = pp; st.pe = pe; st.pi = pi; st.ps = ps; st.self = self; st.contacts = pp + pe + pi + ps; st.candidates = nPP + nPE + nPI + nPS;
+}
+
+/* measure constraint strain (stress view, max error) once per frame */
+function measure() {
+  let maxE = 0, cons = 0, pins = 0, bad = false;
+  for (const b of world.bodies) {
+    bodyAABB(b);
+    if (b.rigid) { cons += 1; continue; }
+    const s = b.start, n = b.nC, ci = b.ci, cj = b.cj, rest = b.rest, ck = b.ck, ca = b.ca, cs = b.cs, uni = b.compress < 1;
+    for (let k = 0; k < n; k++) {
+      if (!ca[k]) continue;
+      cons++;
+      const i = s + ci[k], j = s + cj[k], dx = X[j] - X[i], dy = Y[j] - Y[i];
+      const e = (Math.sqrt(dx * dx + dy * dy) - rest[k]) / rest[k];
+      cs[k] = e;
+      if (ck[k] === K_STRUCT) { const a = e < 0 ? (uni ? 0 : -e) : e; if (a > maxE) maxE = a; }
+    }
+    if (b.tAlive) for (let t = 0; t < b.tAlive.length; t++) cons += b.tAlive[t];
+    if (b.pressure && !b.popped) cons++;
+  }
+  for (const jt of world.joints) {
+    if (!jt.alive) continue;
+    cons++;
+    const i = jt.a.start + jt.ia, j = jt.b.start + jt.ib;
+    jt.strain = (Math.hypot(X[j] - X[i], Y[j] - Y[i]) - jt.rest) / Math.max(jt.rest, 6);
+    if (jt.uni && jt.strain < 0) jt.strain = 0;
+    if (jt.strain > maxE) maxE = jt.strain;
+  }
+  for (let i = 0; i < N; i++) { if (FL[i] & F_PIN) pins++; if (X[i] !== X[i] || Y[i] !== Y[i]) bad = true; }
+  cons += pins + ptr.grabs.length;
+  const st = world.stats;
+  st.constraints = cons; st.maxErr = maxE; st.pins = pins;
+  if (bad) world.exploded = true;
+}
+
+/* ---------- one full timestep ---------- */
+const PRESS_RATE = 1.1;                 // pressure-strength units per simulated second
+function step(dt) {
+  const ns = Math.max(1, params.substeps | 0), ni = Math.max(1, params.iterations | 0), sdt = dt / ns, inv2 = 1 / (sdt * sdt);
+  const bodies = world.bodies;
+  prepWind();
+  world.stats.broad = 0;
+  /* The pressure slider is a target: the gas is let in or out at a finite rate. Applying a jump in one step would
+     inflate every skin explosively (and tear it) instead of letting pressure and skin tension find a balance. */
+  if (!(world.pEff >= 0)) world.pEff = params.pressure;
+  else world.pEff += clamp(params.pressure - world.pEff, -PRESS_RATE * dt, PRESS_RATE * dt);
+  selfOn = !!params.selfCollide;
+  { const q = 1 / clamp(params.strength, 0.02, 1) - 1; dragF = 1 / (1 + 3e-5 * q * q * inv2); }
+  for (let k = 0; k < bodies.length; k++) {
+    const b = bodies[k];
+    b.a0 = compS(params.kStruct, b.ks[0]) * inv2; b.a1 = comp(params.kShear * b.ks[1]) * inv2; b.a2 = comp(params.kBend * b.ks[2]) * inv2;
+    b.tearS = b.tearable ? Math.max(0.02, params.tear * b.tearScale - 1) : Infinity;
+  }
+  let bpLeft = 0;
+  for (let s = 0; s < ns; s++) {
+    world.time += sdt;
+    moveStatics(sdt);
+    integrate(sdt, s === 0);
+    if (bpLeft <= 0) {
+      // candidate lists stay valid for several substeps when nothing moves far
+      bpN = clamp(Math.floor(3.5 / Math.max(maxDispS, 1e-6)), 1, ns - s);
+      broadphase(bpN * sdt);
+      bpLeft = bpN; world.stats.broad++;
+    } else {
+      ppHit.fill(0, 0, nPP); peHit.fill(0, 0, nPE); piHit.fill(0, 0, nPI);
+      for (let k = 0; k < bodies.length; k++) if (bodies[k].ring && bodies[k].intact) bodyAABB(bodies[k]);
+    }
+    bpLeft--;
+    for (let k = 0; k < bodies.length; k++) if (bodies[k].cl) bodies[k].cl.fill(0);
+    for (let k = 0; k < world.joints.length; k++) world.joints[k].lam = 0;
+    for (let it = 0; it < ni; it++) {
+      const last = it === ni - 1;
+      for (let k = 0; k < bodies.length; k++) {
+        const b = bodies[k];
+        if (b.nC && !b.noDist) solveDist(b, last);
+        if (b.tris) solveTris(b);
+        if (b.pressure && !b.popped) solvePressure(b);
+        if (b.rigid) solveRigid(b);
+      }
+      solveJoints(inv2, last);
+      solveDrag((s + 1) / ns);
+      solvePP(); solvePE(); solvePI(); solveStatics(sdt); solveBounds();
+    }
+    finishSubstep(sdt);
+    if (tearB.length) processTears();
+  }
+  ptr.lx = ptr.x; ptr.ly = ptr.y;
+  if (wind.gust) { wind.gust *= Math.exp(-dt * 1.4); if (wind.gust < 2) wind.gust = 0; }
+  world.steps++;
+  collectContacts();
+  measure();
+}
+
+/* ---------- queries & direct interaction used by the tools ---------- */
+function nearest(x, y, maxd) {
+  let best = -1, bd = maxd;
+  for (let i = 0; i < N; i++) {
+    const dx = X[i] - x, dy = Y[i] - y, d = Math.sqrt(dx * dx + dy * dy) - (R[i] > R_SMALL ? R[i] : 0);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function bodyAt(x, y) {
+  for (let k = world.bodies.length - 1; k >= 0; k--) {
+    const B = world.bodies[k];
+    if (!B.ring || !B.intact || x < B.minx || x > B.maxx || y < B.miny || y > B.maxy) continue;
+    const ring = B.ring, n = ring.length, s = B.start;
+    let inside = false, ia = s + ring[n - 1];
+    for (let q = 0; q < n; q++) {
+      const ib = s + ring[q];
+      if ((Y[ia] > y) !== (Y[ib] > y) && x < (X[ib] - X[ia]) * (y - Y[ia]) / (Y[ib] - Y[ia]) + X[ia]) inside = !inside;
+      ia = ib;
+    }
+    if (inside) return B;
+  }
+  return null;
+}
+function staticAt(x, y, tol) {
+  for (let k = world.statics.length - 1; k >= 0; k--) { sdf(world.statics[k], x, y); if (_sd < (tol || 0)) return world.statics[k]; }
+  return null;
+}
+/* A new obstacle should shove compact bodies aside rather than end up inside them: per-particle push-out would
+   leave a jelly or blob wrapped around the obstacle. Each overlapping free body is moved as a whole, by the
+   shortest of a few candidate directions (surface normal at its centroid, against gravity, sideways, with gravity)
+   that clears the obstacle without leaving the world. */
+function evictFrom(s) {
+  const ga = params.gravityDir * Math.PI / 180, ux = -Math.cos(ga), uy = -Math.sin(ga);
+  for (const b of world.bodies) {
+    if (!(b.ring || b.rigid || b.kind === 'ball')) continue;
+    bodyAABB(b);
+    if (b.maxx < s.minx || b.minx > s.maxx || b.maxy < s.miny || b.miny > s.maxy) continue;
+    const a = b.start, e = a + b.count;
+    let cx = 0, cy = 0, fixed = false, inside = false;
+    for (let i = a; i < e; i++) { cx += X[i]; cy += Y[i]; if (W[i] === 0) fixed = true; sdf(s, X[i], Y[i]); if (_sd < R[i]) inside = true; }
+    if (fixed || !inside) continue;
+    sdf(s, cx / b.count, cy / b.count);
+    const dirs = [_nx, _ny, ux, uy, -uy, ux, uy, -ux, -ux, -uy];
+    let bt = Infinity, bx = 0, by = 0;
+    for (let q = 0; q < dirs.length; q += 2) {
+      const nx = dirs[q], ny = dirs[q + 1];
+      let t = 0;
+      for (let pass = 0; pass < 14; pass++) {
+        let pen = 0;
+        for (let i = a; i < e; i++) { sdf(s, X[i] + nx * t, Y[i] + ny * t); if (R[i] - _sd > pen) pen = R[i] - _sd; }
+        if (pen <= 0) break;
+        t += pen + 1;
+      }
+      if (b.minx + nx * t < 0 || b.maxx + nx * t > world.W || b.miny + ny * t < 0 || b.maxy + ny * t > world.H) continue;
+      if (t < bt) { bt = t; bx = nx; by = ny; }
+    }
+    if (bt < Infinity && bt > 0) for (let i = a; i < e; i++) { X[i] += bx * bt; Y[i] += by * bt; PX[i] += bx * bt; PY[i] += by * bt; }
+  }
+}
+function grabAt(x, y, rad, pick) {
+  const g = ptr.grabs;
+  g.length = 0;
+  ptr.x = ptr.lx = x; ptr.y = ptr.ly = y;
+  let best = nearest(x, y, Math.max(rad, pick));
+  if (best < 0) {
+    const B = bodyAt(x, y);
+    if (B) { let bd = 1e30; for (let i = B.start; i < B.start + B.count; i++) { const d = (X[i] - x) ** 2 + (Y[i] - y) ** 2; if (d < bd) { bd = d; best = i; } } }
+  }
+  if (best < 0) return 0;
+  const r2 = rad * rad;
+  for (let i = 0; i < N; i++) {
+    if (i === best) continue;
+    const dx = X[i] - x, dy = Y[i] - y, d2 = dx * dx + dy * dy;
+    if (d2 < r2) g.push({ i, ox: dx, oy: dy, w: clamp(1.25 * (1 - Math.sqrt(d2) / rad), 0.12, 1) });
+  }
+  g.push({ i: best, ox: X[best] - x, oy: Y[best] - y, w: 1 });
+  return g.length;
+}
+function applyImpulse(x, y, ix, iy, rad, mag) {
+  const r2 = rad * rad;
+  let n = 0;
+  for (let i = 0; i < N; i++) {
+    if (W[i] === 0) continue;
+    const dx = X[i] - x, dy = Y[i] - y, d2 = dx * dx + dy * dy, rr = rad + (R[i] > R_SMALL ? R[i] : 0);
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2);
+    let f = 1 - Math.max(0, d - (R[i] > R_SMALL ? R[i] : 0)) / rad; f = f * f * (3 - 2 * f);
+    if (ix === 0 && iy === 0) { const q = d > 1e-3 ? mag * f / d : 0; VX[i] += dx * q; VY[i] += dy * q; }
+    else { VX[i] += ix * f; VY[i] += iy * f; }
+    n++;
+  }
+  return n;
+}
+
+/* =====================================================================
+   SPAWNERS & SCENARIOS (still DOM-free)
+   ===================================================================== */
+const C = {
+  terracotta: '#d9623b', mustard: '#e3a83a', teal: '#2a8c7f', indigo: '#4259ad', plum: '#8d4c80', sage: '#8fb06a',
+  sky: '#62aadb', rose: '#e37c8c', cream: '#f3e6c8', slate: '#3b4150', sand: '#cdb489', brick: '#b5432b', navy: '#2d3b69',
+  wood: '#c89a5e', rope: '#b58a52', iron: '#474c57', steel: '#8f98a6', rubber: '#3a3a40',
+};
+const SPAWN_COLORS = [C.teal, C.terracotta, C.indigo, C.mustard, C.plum, C.sage, C.sky, C.rose];
+let colorTick = 0;
+const nextColor = () => SPAWN_COLORS[colorTick++ % SPAWN_COLORS.length];
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+function cloth(x, y, w, h, o) {
+  o = o || {};
+  const sp = o.sp || 12, cols = Math.max(2, Math.round(w / sp) + 1), rows = Math.max(2, Math.round(h / sp) + 1);
+  return makeLattice(x, y, cols, rows, sp, Object.assign({ density: 0.7, style: { colors: [C.terracotta, C.cream], pattern: 'plain', band: 3 } }, o));
+}
+function jelly(x, y, w, h, o) {
+  o = o || {};
+  const sp = o.sp || 20, cols = Math.max(2, Math.round(w / sp) + 1), rows = Math.max(2, Math.round(h / sp) + 1);
+  const sx = w / (cols - 1), sy = h / (rows - 1), s = Math.min(sx, sy);
+  return makeLattice(x, y, cols, rows, s, Object.assign({ kind: 'jelly', r: 5, style: { color: C.teal } }, o));
+}
+/* The string has to weigh less than the balloon can lift, or the balloon ends up sitting on a coil of its own string. */
+function balloon(x, y, rad, o) {
+  o = o || {};
+  const b = makeRing(x, y, rad, Object.assign({ kind: 'balloon', density: 0.12, buoyancy: 0.9, r: 4, pressure: 1.04, style: { color: C.rose, type: 'balloon' }, bounce: 0.8 }, o));
+  if (!b) return null;
+  let str = null;
+  if (o.string) {
+    const y0 = y + rad + 4 + 2.6;
+    str = ropeLine(x, y0, x + (o.sx || 0), y0 + o.string, { r: 2.2, density: 0.12, style: { type: 'string', color: '#6b5e4c' }, pinB: !!o.anchor, tearScale: 1.5, drag: 0.8 });
+    if (str) tether(str, addJoint(str, 0, b, 0, { touch: true, rest: 0, draw: 'none', tearScale: 2 }), b, 0, str.count - 1);
+  }
+  return { b, str };
+}
+function blob(x, y, rad, o) {
+  return makeRing(x, y, rad, Object.assign({ kind: 'blob', density: 1.1, r: 5, pressure: 1, ks: [0.8, 1, 0.3], style: { color: C.plum, type: 'blob' }, bounce: 0.5, tearScale: 2 }, o || {}));
+}
+/* Long-range attachment: a slack-able tether between the two ends of a loaded rope. Light rope links carrying a
+   heavy body converge slowly under Gauss-Seidel; capping the end-to-end distance at the rope's own length removes
+   that stretch without touching how the rope bends, swings or breaks. It is dropped the moment the rope is cut. */
+function tether(rp, endJoint, body, li, from) {      // from: index of the rope's far end (default: its first particle)
+  let L = endJoint ? endJoint.rest : 0;
+  for (let k = 0; k < rp.count - 1; k++) L += rp.rest[k];
+  return addJoint(rp, from || 0, body, li, { rest: L, draw: 'none', tearable: false, uni: true, via: rp, viaJoint: endJoint || null });
+}
+function hang(body, li, x, y, o) {   // rope from a fixed point (x,y) down to a particle of body
+  o = o || {};
+  const i = body.start + li, r = o.r !== undefined ? o.r : 2.6;
+  const dx = X[i] - x, dy = Y[i] - y, d = Math.hypot(dx, dy) || 1, gap = R[i] + r;
+  const rp = ropeLine(x, y, X[i] - dx / d * gap, Y[i] - dy / d * gap, Object.assign({ r, pinA: true, density: 1, style: { type: 'string', color: '#5d5142' } }, o));
+  if (rp) tether(rp, addJoint(rp, rp.count - 1, body, li, { touch: true, rest: 0, draw: 'none', tearable: o.tearable !== false, tearScale: o.tearScale || 1.6 }), body, li);
+  return rp;
+}
+
+const SCENARIOS = [
+  { id: 'showcase', name: 'Showcase — a bit of everything', fig: 'Curtain, wrecking ball, a banner that will not survive, and friends.',
+    desc: 'A curtain in a light breeze meets a wrecking ball; a heavy shot tears a weak banner off its pins and drops it on jelly; a pinned scarf folds over a peg.',
+    params: { wind: 110, windDir: 0, turbulence: 0.7 },
+    build(W, H) {
+      const wide = W >= 1000, sp = 13;
+      // curtain on a rail
+      const cc = clamp(Math.round(W * (wide ? 0.25 : 0.3) / sp), 10, 26), cr = 25, cx0 = Math.max(44, W * 0.045), cy0 = 104;
+      const cx1 = cx0 + (cc - 1) * sp;
+      stCap(cx0 - 16, cy0 - 13, cx1 + 16, cy0 - 13, 5, { deco: 'rail' });
+      makeLattice(cx0, cy0, cc, cr, sp, { density: 0.7, style: { colors: [C.terracotta, C.cream], pattern: 'stripeV', band: 3 }, pin: (c, r, n) => r === 0 && (c % 4 === 0 || c === n - 1) });
+      // wrecking ball on a chain
+      const bx0 = W * (wide ? 0.6 : 0.62), bw = W * (wide ? 0.19 : 0.33), by0 = 420, rs = wide ? 30 : 26;
+      const L = wide ? 300 : 250, px = cx1 + (wide ? 150 : 96), py = 34, rb = wide ? 34 : 28;
+      // the release angle keeps the swing clear of the falling shot's path (which drops through x = bx0 + bw / 2)
+      const a = Math.asin(clamp((bx0 + bw / 2 - 52 - rs - px - rb) / (L + rb + 4.5), 0.25, 0.81));
+      stCircle(px, py - 6, 12, { deco: 'bolt', ghost: true });
+      const ch = ropeLine(px, py, px + Math.sin(a) * L, py + Math.cos(a) * L, { r: 4.5, density: 3, style: { type: 'chain', color: C.iron }, pinA: true, tearable: false });
+      const wb = makeBall(px + Math.sin(a) * (L + rb + 4.5), py + Math.cos(a) * (L + rb + 4.5), rb, { density: 3.2, style: { type: 'iron' }, bounce: 0.4 });
+      tether(ch, addJoint(ch, ch.count - 1, wb, 0, { tearable: false, draw: 'none' }), wb, 0);
+      // weak banner + heavy shot + jelly below
+      const bn = cloth(bx0, by0, bw, 96, { density: 0.7, tearScale: 0.62, style: { colors: [C.mustard, C.navy], pattern: 'stripeH', band: 2 }, pin: (c, r, n) => r === 0 && (c < 2 || c > n - 3) });
+      const bcx = bx0 + (bn.grid.cols - 1) * 6;
+      stCircle(bx0 - 4, by0 - 4, 9, { deco: 'bolt', ghost: true }); stCircle(bx0 + (bn.grid.cols - 1) * 12 + 4, by0 - 4, 9, { deco: 'bolt', ghost: true });
+      makeBall(bcx + 6, 150, rs, { density: 8, style: { type: 'iron' }, bounce: 0.3 });
+      jelly(bcx - 80, H - 100 - 6, 160, 100, { style: { color: C.teal } });
+      jelly(bcx - 50, H - 180 - 14, 100, 80, { style: { color: C.sage } });
+      // tethered balloons under the pendulum
+      const tx = wide ? W * 0.445 : W * 0.5;
+      balloon(tx, H - 250, 40, { string: 190, anchor: true, style: { color: C.rose, type: 'balloon' } });
+      if (wide) balloon(tx + 78, H - 210, 33, { string: 160, anchor: true, style: { color: C.sky, type: 'balloon' } });
+      // a scarf folding over a peg (only where it fits beside the shot's drop path)
+      if (wide) makeCrate(W - 170, H - 40, 68, 68, 0, { style: { color: C.wood } });
+      if (W >= 1280) {
+        const gx = W - 250;                     // top-right corner, clear of the banner and of the ball's swing
+        stCircle(gx, 250, 40, {});              // pinned at its left end; the long free end folds down over the peg
+        cloth(gx - 90, 168, 300, 36, { density: 0.7, ks: [1, 0.3, 0.2], style: { colors: [C.indigo, C.cream], pattern: 'check', band: 2 }, pin: (c, r) => c === 0 && (r === 0 || r === 3) });
+      }
+    } },
+
+  { id: 'flag', name: 'Hanging flag', fig: 'A flag pinned along its hoist in a turbulent wind.',
+    desc: 'A striped flag pinned to a pole. Wind speed, direction and turbulence drive the ripples; drop the wind and it hangs limp.',
+    params: { wind: 620, windDir: 0, turbulence: 0.85, gravity: 900, damping: 0.2 },
+    build(W, H) {
+      const px = Math.max(70, W * 0.13), sp = 13;
+      stCap(px, 120, px, H + 20, 9, { deco: 'pole' });
+      stCircle(px, 104, 17, { deco: 'finial' });
+      const cols = clamp(Math.round(W * 0.56 / sp), 16, 48), rows = 22;
+      makeLattice(px + 16, 150, cols, rows, sp, { density: 0.55, drag: 3.2, style: { colors: [C.brick, C.cream], pattern: 'stripeH', band: 3, canton: C.navy }, pin: (c) => c === 0 });
+      const lx = W * 0.82;
+      const lamp = makeBall(lx, 330, 26, { density: 1.2, style: { type: 'rubber', color: C.mustard } });
+      hang(lamp, 0, lx, 0, { r: 3, style: { type: 'rope', color: C.rope } });
+      balloon(W * 0.6, H - 230, 38, { string: 170, anchor: true, style: { color: C.sky, type: 'balloon' } });
+      balloon(W * 0.74, H - 270, 44, { string: 210, anchor: true, style: { color: C.rose, type: 'balloon' } });
+      if (W > 1000) balloon(W * 0.9, H - 200, 34, { string: 150, anchor: true, style: { color: C.mustard, type: 'balloon' } });
+    } },
+
+  { id: 'drape', name: 'Cloth draped over obstacles', fig: 'Loose cloth settles and folds over pegs and a beam.',
+    desc: 'Unpinned sheets fall onto pegs and a tilted beam, then fold, bunch and hang. Self-collision keeps the folds from collapsing flat.',
+    params: { wind: 0, kBend: 0.25, friction: 0.7 },
+    build(W, H) {
+      stCircle(W * 0.24, 520, 58, {}); stCircle(W * 0.52, 600, 78, {}); stCircle(W * 0.8, 470, 46, {});
+      stCap(W * 0.35, 800, W * 0.68, 850, 10, {});
+      stCircle(W * 0.39, 330, 20, {});
+      const sp = 12, cols = clamp(Math.round(W * 0.58 / sp), 24, 120);
+      makeLattice(W * 0.1, 110, cols, 13, sp, { density: 0.7, tearScale: 1.7, style: { colors: [C.indigo, C.cream], pattern: 'check', band: 2 } });
+      const sl = Math.min(432, Math.floor((W * 0.2 - 12) / 6) * 12);          // a scarf laid across the right peg
+      cloth(W * 0.8 - sl / 2, 330, sl, 36, { density: 0.7, tearScale: 1.7, style: { colors: [C.terracotta, C.mustard], pattern: 'stripeV', band: 2 } });
+      makeBall(W * 0.27, 30, 22, { density: 1, style: { type: 'rubber', color: C.sage } });
+    } },
+
+  { id: 'bridge', name: 'Bridge under load', fig: 'A suspension bridge: cable, hangers and a deck that can snap.',
+    desc: 'A deck hangs from a main cable by tearable hangers. Crates and a shot load it now — spawn more and watch the stress view before it fails.',
+    params: { tear: 1.7, friction: 0.7, wind: 0 },
+    build(W, H) {
+      const xl = W * 0.17, xr = W * 0.83, top = 610;
+      stBox(xl / 2 - 10, (top + H) / 2 + 20, xl + 20, H - top + 40, { deco: 'cliff' });
+      stBox((xr + W) / 2 + 10, (top + H) / 2 + 20, W - xr + 20, H - top + 40, { deco: 'cliff' });
+      stCap(xl - 26, top, xl - 26, 300, 8, { deco: 'pole' }); stCap(xr + 26, top, xr + 26, 300, 8, { deco: 'pole' });
+      const deck = ropeLine(xl - 12, top - 9, xr + 12, top - 9, { r: 9, sp: 17, density: 1.6, style: { type: 'deck', color: C.wood }, pinA: true, pinB: true, tearScale: 1.25, ks: [1, 1, 0.6] });
+      const n = Math.max(24, Math.round((xr - xl + 52) / 9)), pts = [], sag = 205;
+      for (let i = 0; i < n; i++) { const t = i / (n - 1); pts.push([xl - 26 + (xr - xl + 52) * t, 292 + sag * 4 * t * (1 - t)]); }
+      const cable = makeRope(pts, { r: 4, density: 2, style: { type: 'cable', color: C.slate }, pinA: true, pinB: true, tearScale: 1.7, ks: [1, 1, 0.3] });
+      for (let i = 3; i < deck.count - 3; i += 3) {
+        const x = X[deck.start + i];
+        let best = 0, bd = 1e9;
+        for (let q = 0; q < cable.count; q++) { const d = Math.abs(X[cable.start + q] - x); if (d < bd) { bd = d; best = q; } }
+        if (Y[deck.start + i] - Y[cable.start + best] > 26) addJoint(cable, best, deck, i, { tearScale: 1.1, draw: 'line' });
+      }
+      const mid = (xl + xr) / 2, span = xr - xl;
+      makeCrate(mid - span * 0.27, top - 60, 66, 66, 0, { style: { color: C.wood } });
+      makeCrate(mid + span * 0.05, top - 62, 72, 72, 0, { style: { color: C.sand } });
+      makeCrate(mid + span * 0.3, top - 56, 58, 58, 0, { style: { color: C.wood } });
+      makeBall(mid - span * 0.1, 210, 27, { density: 2.4, style: { type: 'iron' }, bounce: 0.3 });
+      if (xl > 180) jelly(xl * 0.2, top - 86, 80, 80, { style: { color: C.teal } });
+    } },
+
+  { id: 'stack', name: 'Stack of soft bodies', fig: 'Jelly, pressure blobs and rigid crates at rest — until the shot arrives.',
+    desc: 'A tower of jelly blocks, a crate pyramid and blobs in a cup settle under their own weight. A ball rolls off the ramp to test the stack.',
+    params: { friction: 0.8, restitution: 0.15, wind: 0 },
+    build(W, H) {
+      const x1 = W * 0.36, cols = [C.teal, C.mustard, C.terracotta, C.sage, C.indigo];
+      const dims = [[170, 80], [130, 80], [150, 60], [100, 80], [70, 60]];
+      let y = H - 6;
+      dims.forEach((d, i) => { y -= d[1] + 11; jelly(x1 - d[0] / 2, y, d[0], d[1], { style: { color: cols[i] }, ks: i % 2 ? [0.42, 0.42, 0.6] : [0.3, 0.3, 0.6] }); });
+      stCap(8, 240, W * 0.2, 318, 8, {});
+      makeBall(40, 205, 27, { density: 2, style: { type: 'steel' } });
+      const cx = W * 0.64, s = 62;
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3 - r; c++) makeCrate(cx + (c - (2 - r) / 2) * (s + 3), H - s / 2 - 2 - r * (s + 1), s, s, 0, { style: { color: r === 1 ? C.sand : C.wood } });
+      const ux = W * 0.89, uw = Math.min(150, W * 0.16);
+      stCap(ux - uw / 2, H - 250, ux - uw / 2, H + 10, 7, {}); stCap(ux + uw / 2, H - 250, ux + uw / 2, H + 10, 7, {});
+      blob(ux, H - 70, uw * 0.32, { style: { color: C.plum, type: 'blob' } });
+      blob(ux - 6, H - 190, uw * 0.29, { style: { color: C.rose, type: 'blob' } });
+      blob(ux + 8, H - 300, uw * 0.25, { style: { color: C.sky, type: 'blob' } });
+    } },
+
+  { id: 'ropes', name: 'Suspended rope structure', fig: 'A cradle of pendulums, a loaded hammock and a trapeze.',
+    desc: 'Everything here hangs: a row of pendulums, a net hammock holding loose balls, and a rigid trapeze carrying jelly. Cut any rope.',
+    params: { wind: 0, damping: 0.12, restitution: 0.85, friction: 0.5 },
+    build(W, H) {
+      const wide = W >= 1000;
+      // pendulum cradle
+      const n = 4, rb = 23, Lr = 240, top = 70, x0 = wide ? 196 : W * 0.07 + rb + 40;
+      const reach = Math.min(160, x0 - rb - 14), swing = -Math.asin(reach / Lr);
+      stCap(x0 - 40, top - 8, x0 + (n - 1) * rb * 2 + 40, top - 8, 7, { deco: 'rail' });
+      for (let i = 0; i < n; i++) {
+        const ax = x0 + i * rb * 2, sw = i === 0 ? swing : 0;
+        const b = makeBall(ax + Math.sin(sw) * Lr, top + Math.cos(sw) * Lr, rb, { density: 2.2, style: { type: 'steel' }, bounce: 1 });
+        hang(b, 0, ax, top, { r: 2.4, tearable: true, tearScale: 2.5, density: 0.6, thread: true });
+      }
+      // hammock: a net strip slung between two anchors
+      const hx0 = W * (wide ? 0.44 : 0.46), hx1 = Math.min(W * (wide ? 0.74 : 0.95), W - 64), hy = 470, sp = 22;
+      const cols = Math.round((hx1 - hx0) * 1.12 / sp), net = makeLattice(hx0, hy, cols, 3, sp, { kind: 'net', density: 1.2, style: { color: C.rope }, tearScale: 1.5 });
+      for (let c = 0; c < cols; c++) for (let r = 0; r < 3; r++) {
+        const i = net.start + r * cols + c, t = c / (cols - 1);
+        X[i] = PX[i] = hx0 + (hx1 - hx0) * t; Y[i] = PY[i] = hy + r * sp * 0.9 + Math.sin(t * Math.PI) * 120;
+      }
+      hang(net, 0, hx0 - 40, 150, { r: 3.2, style: { type: 'rope', color: C.rope }, tearScale: 2 });
+      hang(net, cols - 1, hx1 + 40, 150, { r: 3.2, style: { type: 'rope', color: C.rope }, tearScale: 2 });
+      hang(net, 2 * cols, hx0 - 40, 150, { r: 3.2, style: { type: 'rope', color: C.rope }, tearScale: 2 });
+      hang(net, 3 * cols - 1, hx1 + 40, 150, { r: 3.2, style: { type: 'rope', color: C.rope }, tearScale: 2 });
+      const mx = (hx0 + hx1) / 2;
+      makeBall(mx - 70, 300, 24, { density: 1, style: { type: 'rubber', color: C.terracotta } });
+      makeBall(mx + 10, 240, 30, { density: 1, style: { type: 'rubber', color: C.teal } });
+      makeBall(mx + 80, 320, 20, { density: 1, style: { type: 'rubber', color: C.mustard } });
+      blob(mx - 10, 400, 30, { style: { color: C.plum, type: 'blob' } });
+      // trapeze
+      if (wide) {
+        const tx = W * 0.87, ty = 640;
+        const bar = makeCrate(tx, ty, 190, 20, 0, { style: { color: C.wood, type: 'plank' }, r: 4 });
+        hang(bar, 0, tx - 60, 40, { r: 3, style: { type: 'rope', color: C.rope }, tearScale: 2 });
+        let right = 0; for (let q = 0; q < bar.count; q++) if (bar.qx[q] > bar.qx[right] || (bar.qx[q] === bar.qx[right] && bar.qy[q] < bar.qy[right])) right = q;
+        hang(bar, right, tx + 60, 40, { r: 3, style: { type: 'rope', color: C.rope }, tearScale: 2 });
+        jelly(tx - 35, ty - 90, 70, 70, { style: { color: C.sage } });
+      }
+    } },
+
+  { id: 'balloons', name: 'Balloon chamber', fig: 'Pressure bodies squeezed by a slow piston.',
+    desc: 'Buoyant balloons and heavy blobs share a sealed chamber while a piston squeezes them. Pressure strength re-inflates or deflates all of them live.',
+    params: { wind: 0, pressure: 1, gravity: 1000, friction: 0.35, restitution: 0.3, tear: 2.2 },
+    build(W, H) {
+      const x0 = W * 0.2, x1 = W * 0.8, yt = 130, wall = 22;
+      stBox(x0 - wall / 2, (yt + H) / 2, wall, H - yt + 30, { deco: 'wall' });
+      stBox(x1 + wall / 2, (yt + H) / 2, wall, H - yt + 30, { deco: 'wall' });
+      stBox((x0 + x1) / 2, yt - wall / 2, x1 - x0 + wall * 2, wall, { deco: 'wall' });
+      stBox((x0 + x1) / 2, H - 70, x1 - x0 - 8, 44, { deco: 'piston', osc: { ax: 0, ay: -150, hz: 0.085, ph: -Math.PI / 2 }, kin: true });
+      stBox((x0 + x1) / 2, H - 20, 30, 80, { deco: 'rod', osc: { ax: 0, ay: -150, hz: 0.085, ph: -Math.PI / 2 }, kin: true });
+      const rnd = rng(7), cw = x1 - x0, cols = [C.rose, C.sky, C.mustard, C.sage, C.terracotta, C.indigo];
+      const placed = [];
+      const count = clamp(Math.round(cw / 62), 6, 13);
+      for (let i = 0, tries = 0; i < count && tries < 400; tries++) {
+        const r = 34 + rnd() * 24, x = x0 + r + 10 + rnd() * (cw - 2 * r - 20), y = yt + r + 14 + rnd() * 380;
+        if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + r + 12)) continue;
+        placed.push([x, y, r]);
+        balloon(x, y, r, { style: { color: cols[i % cols.length], type: 'balloon' }, buoyancy: 0.45 });
+        i++;
+      }
+      blob(x0 + cw * 0.3, H - 160, 44, { style: { color: C.plum, type: 'blob' } });
+      blob(x0 + cw * 0.68, H - 150, 38, { style: { color: C.teal, type: 'blob' } });
+      balloon(x0 * 0.5, H - 260, 38, { string: 200, anchor: true, style: { color: C.rose, type: 'balloon' } });
+      balloon(x1 + (W - x1) * 0.55, H - 300, 42, { string: 240, anchor: true, style: { color: C.sky, type: 'balloon' } });
+    } },
+
+  { id: 'stress', name: 'Destructive stress test', fig: 'A large sheet, two rotors and a steady supply of cannonballs.',
+    desc: 'A big sheet hangs into two spinning rotors while heavy shot is fired through it. Switch on the stress view: red threads are about to go.',
+    params: { tear: 1.2, wind: 60, windDir: 0, turbulence: 0.5, friction: 0.4 },
+    build(W, H) {
+      const sp = 13, cols = clamp(Math.round(W * 0.8 / sp), 26, 84), rows = 31, x0 = (W - (cols - 1) * sp) / 2;
+      makeLattice(x0, 62, cols, rows, sp, { density: 0.7, style: { colors: [C.teal, C.cream], pattern: 'stripeV', band: 4 }, pin: (c, r, n) => r === 0 && (c % 3 === 0 || c === n - 1) });
+      stCap(x0 - 14, 50, x0 + (cols - 1) * sp + 14, 50, 5, { deco: 'rail' });
+      const ry = 62 + (rows - 1) * sp + 62, rl = Math.min(100, W * 0.13);
+      stCap(W * 0.3 - rl, ry, W * 0.3 + rl, ry, 9, { spin: 6, deco: 'rotor', kin: true });
+      stCap(W * 0.7 - rl, ry + 20, W * 0.7 + rl, ry + 20, 9, { spin: -4.8, deco: 'rotor', kin: true });
+      stCircle(W * 0.3, ry, 15, { deco: 'bolt', ghost: true }); stCircle(W * 0.7, ry + 20, 15, { deco: 'bolt', ghost: true });
+      makeBall(30, 300, 22, { density: 6, style: { type: 'iron' }, vx: 3000, vy: -260, bounce: 0.5 });
+      this.shots = 0; this.next = 2.0;
+    },
+    tick(W, H) {
+      if (world.time < this.next || this.shots >= 7) return;
+      this.next = world.time + 2.2; this.shots++;
+      const left = this.shots % 2 === 0;
+      makeBall(left ? 30 : W - 30, 140 + (this.shots * 97) % 260, 19 + (this.shots % 3) * 3, { density: 6, style: { type: 'iron' }, vx: left ? 3000 : -3000, vy: -200, bounce: 0.5 });
+    } },
+];
+let scenario = SCENARIOS[0];
+function buildScenario(id, Wd) {
+  const sc = SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
+  scenario = sc;
+  clearWorld();
+  world.W = Math.round(clamp(Wd, 620, 2400)); world.H = 1000;
+  setupGrid();
+  colorTick = 0;
+  sc.build(world.W, world.H);
+  measure();
+  return sc;
+}
+/*CORE>>*/
+
+/* =====================================================================
+   RENDERER (Canvas 2D)
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), canvas = $('view'), ctx = canvas.getContext('2d');
+const INK = '#27221c', PAPER = '#f4efe3', DESK = '#d9d0bd';
+const cam = { s: 1, ox: 0, oy: 0, dpr: 1, cw: 1, ch: 1 };
+const view = { final: true, particles: false, constraints: false, velocity: false, stress: false, contacts: false, pins: false, grid: false };
+const LEVELS = 14;
+let px = 1;                               // one CSS pixel in world units
+const bgC = document.createElement('canvas'), bctx = bgC.getContext('2d');
+let bgDirty = true;
+const SH_X = 9, SH_Y = 13;
+
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const css = (r, g, b) => `rgb(${r | 0},${g | 0},${b | 0})`;
+function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return css(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
+function mixHex(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return '#' + [0, 1, 2].map(i => Math.round(A[i] + (B[i] - A[i]) * t).toString(16).padStart(2, '0')).join(''); }
+function ramp(hex, n) {
+  const dark = mixHex(hex, '#231c33', 0.52), light = mixHex(hex, '#fff7e6', 0.36), out = [];
+  for (let i = 0; i < n; i++) { const t = i / (n - 1); out.push(t < 0.55 ? mix(dark, hex, t / 0.55) : mix(hex, light, (t - 0.55) / 0.45)); }
+  return out;
+}
+function gfxOf(b) {
+  if (b.gfx) return b.gfx;
+  const st = b.style, g = {};
+  if (b.grid && b.kind !== 'net') {
+    const cols = b.kind === 'jelly' ? [st.color || C.teal] : (st.colors || [C.terracotta, C.cream]).slice();
+    if (st.canton) cols.push(st.canton);
+    g.ramps = cols.map(c => ramp(c, LEVELS)); g.base = cols[0]; g.mid = g.ramps[0][7]; g.dark = mixHex(cols[0], '#231c33', 0.45);
+    g.key = new Uint8Array(b.grid.nCells); g.order = new Int32Array(b.grid.nCells);
+  } else {
+    const col = st.color || (b.kind === 'ball' ? C.teal : b.kind === 'crate' ? C.wood : C.rope);
+    g.base = col; g.dark = mixHex(col, '#231c33', 0.45); g.light = mixHex(col, '#fff7e6', 0.5); g.mid = col;
+  }
+  return (b.gfx = g);
+}
+
+function resize() {
+  const r = stage.getBoundingClientRect();
+  cam.cw = Math.max(50, r.width); cam.ch = Math.max(50, r.height);
+  cam.dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+  const w = Math.round(cam.cw * cam.dpr), h = Math.round(cam.ch * cam.dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  bgC.width = w; bgC.height = h;
+  fitCamera();
+}
+const camMargin = () => (cam.cw < 600 ? 7 : 13);
+const hudInset = () => { const h = $('hud'); return h && h.style.display !== 'none' ? h.offsetHeight : 0; };
+function fitCamera() {
+  const m = camMargin(), top = hudInset(), ah = Math.max(40, cam.ch - top - 2 * m);
+  $('stage').style.setProperty('--hudh', top + 'px');
+  cam.s = Math.min((cam.cw - 2 * m) / world.W, ah / world.H);
+  cam.ox = (cam.cw - world.W * cam.s) / 2; cam.oy = top + m + (ah - world.H * cam.s) / 2;
+  px = 1 / cam.s; bgDirty = true;
+}
+const idealWorldW = () => { const m = camMargin(); return 1000 * (cam.cw - 2 * m) / Math.max(40, cam.ch - hudInset() - 2 * m); };
+const toWorldX = (cx) => (cx - cam.ox) / cam.s, toWorldY = (cy) => (cy - cam.oy) / cam.s;
+function setWorldTransform(c, k) { k = k || 1; c.setTransform(cam.s * cam.dpr * k, 0, 0, cam.s * cam.dpr * k, cam.ox * cam.dpr * k, cam.oy * cam.dpr * k); }
+
+/* paper, grid and frame are cached and only redrawn on resize / world change */
+let noiseTile = null, hatchTile = null;
+function makeTiles() {
+  noiseTile = document.createElement('canvas'); noiseTile.width = noiseTile.height = 128;
+  const n = noiseTile.getContext('2d'), id = n.createImageData(128, 128), rnd = rng(11);
+  for (let i = 0; i < id.data.length; i += 4) { const v = rnd(); id.data[i] = id.data[i + 1] = id.data[i + 2] = v > 0.5 ? 255 : 30; id.data[i + 3] = Math.abs(v - 0.5) * 26; }
+  n.putImageData(id, 0, 0);
+  hatchTile = document.createElement('canvas'); hatchTile.width = hatchTile.height = 16;
+  const h = hatchTile.getContext('2d');
+  h.strokeStyle = 'rgba(244,239,227,0.34)'; h.lineWidth = 2.2; h.lineCap = 'square';
+  h.beginPath(); h.moveTo(-4, 12); h.lineTo(12, -4); h.moveTo(4, 20); h.lineTo(20, 4); h.stroke();
+}
+function drawBackground() {
+  const c = bctx, w = bgC.width, h = bgC.height, Wd = world.W, Hd = world.H;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = DESK; c.fillRect(0, 0, w, h);
+  setWorldTransform(c);
+  c.fillStyle = 'rgba(39,34,28,0.2)'; c.fillRect(5 * px, 6 * px, Wd, Hd);
+  c.fillStyle = PAPER; c.fillRect(0, 0, Wd, Hd);
+  c.save(); c.beginPath(); c.rect(0, 0, Wd, Hd); c.clip();
+  c.fillStyle = 'rgba(70,58,38,0.42)'; c.font = `${10 * px}px ui-monospace,Menlo,Consolas,monospace`; c.textBaseline = 'bottom';
+  for (let x = 250; x < Wd - 40; x += 250) c.fillText(String(x), x + 3 * px, Hd - 3 * px);
+  for (let y = 250; y < Hd; y += 250) c.fillText(String(y), 4 * px, y - 2 * px);
+  const g = c.createRadialGradient(Wd / 2, Hd * 0.45, Hd * 0.2, Wd / 2, Hd * 0.5, Math.max(Wd, Hd) * 0.75);
+  g.addColorStop(0, 'rgba(255,250,235,0.0)'); g.addColorStop(1, 'rgba(120,96,60,0.13)');
+  c.fillStyle = g; c.fillRect(0, 0, Wd, Hd);
+  c.restore();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 0.5; c.fillStyle = c.createPattern(noiseTile, 'repeat'); c.fillRect(0, 0, w, h); c.globalAlpha = 1;
+  setWorldTransform(c);
+  c.strokeStyle = INK; c.lineWidth = 2.2 * px; c.strokeRect(0, 0, Wd, Hd);
+  c.lineWidth = 1.1 * px; c.beginPath();                       // ground hatching outside the frame
+  const m = 9 * px;
+  for (let x = -m; x < Wd + m; x += 9 * px) { c.moveTo(x, Hd + 1.5 * px); c.lineTo(x - m, Hd + m); c.moveTo(x, -1.5 * px); c.lineTo(x + m, -m); }
+  for (let y = -m; y < Hd + m; y += 9 * px) { c.moveTo(-1.5 * px, y); c.lineTo(-m, y + m); c.moveTo(Wd + 1.5 * px, y); c.lineTo(Wd + m, y - m); }
+  c.globalAlpha = 0.45; c.stroke(); c.globalAlpha = 1;
+  bgDirty = false;
+}
+
+/* ---------- path builders shared by fills, outlines and shadows ---------- */
+function classifyEdges(b) {
+  const g = b.grid, cols = g.cols, rows = g.rows, cw = cols - 1, cell = g.cell;
+  if (!g.edgeType) g.edgeType = new Uint8Array(g.sOff);
+  const et = g.edgeType;
+  for (let k = 0; k < g.nH; k++) {
+    const r = (k / cw) | 0, c = k % cw, n = (r > 0 && cell[(r - 1) * cw + c] ? 1 : 0) + (r < rows - 1 && cell[r * cw + c] ? 1 : 0);
+    et[k] = n === 2 ? 0 : n === 1 ? 1 : 2;
+  }
+  for (let kk = 0; kk < g.nV; kk++) {
+    const r = (kk / cols) | 0, c = kk % cols, n = (c > 0 && cell[r * cw + c - 1] ? 1 : 0) + (c < cols - 1 && cell[r * cw + c] ? 1 : 0);
+    et[g.vOff + kk] = n === 2 ? 0 : n === 1 ? 1 : 2;
+  }
+  traceLoops(g);
+  g.edgeDirty = false;
+}
+/* Outline of the surviving cells as closed vertex loops (each live cell walks its sides clockwise and keeps the
+   ones facing a dead cell or the outside). A few hundred vertices replace thousands of quads, so the silhouette of
+   a torn sheet costs about the same to fill and stroke as an intact one. Runs only when the topology changed. */
+let loopA = new Int32Array(0), loopB = new Int32Array(0), loopBuf = new Int32Array(0);
+function traceLoops(g) {
+  const cols = g.cols, rows = g.rows, cw = cols - 1, ch = rows - 1, cell = g.cell, nv = cols * rows;
+  if (loopA.length < nv) { loopA = new Int32Array(nv); loopB = new Int32Array(nv); }
+  if (loopBuf.length < 4 * g.nCells + 4) loopBuf = new Int32Array(4 * g.nCells + 4);
+  loopA.fill(-1, 0, nv); loopB.fill(-1, 0, nv);
+  let edges = 0;
+  const add = (a, b) => { if (loopA[a] < 0) loopA[a] = b; else loopB[a] = b; edges++; };
+  for (let r = 0; r < ch; r++) for (let c = 0; c < cw; c++) {
+    if (!cell[r * cw + c]) continue;
+    const tl = r * cols + c, tr = tl + 1, bl = tl + cols, br = bl + 1;
+    if (r === 0 || !cell[(r - 1) * cw + c]) add(tl, tr);
+    if (c === cw - 1 || !cell[r * cw + c + 1]) add(tr, br);
+    if (r === ch - 1 || !cell[(r + 1) * cw + c]) add(br, bl);
+    if (c === 0 || !cell[r * cw + c - 1]) add(bl, tl);
+  }
+  const loops = [];
+  for (let v0 = 0; v0 < nv && edges > 0; v0++) {
+    while (loopA[v0] >= 0 || loopB[v0] >= 0) {
+      let n = 0, v = v0;
+      do {
+        loopBuf[n++] = v;
+        let nx;
+        if (loopA[v] >= 0) { nx = loopA[v]; loopA[v] = -1; } else { nx = loopB[v]; loopB[v] = -1; }
+        edges--; v = nx;
+      } while (v !== v0 && v >= 0 && n < loopBuf.length);
+      loops.push(loopBuf.slice(0, n));
+    }
+  }
+  g.loops = loops;
+}
+function pathLoops(c, b) {
+  const loops = b.grid.loops, s = b.start;
+  c.beginPath();
+  for (let l = 0; l < loops.length; l++) {
+    const lp = loops[l], n = lp.length;
+    c.moveTo(X[s + lp[0]], Y[s + lp[0]]);
+    for (let q = 1; q < n; q++) c.lineTo(X[s + lp[q]], Y[s + lp[q]]);
+    c.closePath();
+  }
+}
+function pathEdges(c, b, type) {          // lattice edges of a given class (1 boundary, 2 loose thread, -1 all)
+  const g = b.grid, s = b.start, ci = b.ci, cj = b.cj, ca = b.ca, et = g.edgeType;
+  c.beginPath();
+  for (let k = 0; k < g.sOff; k++) {
+    if (!ca[k] || (type >= 0 && et[k] !== type)) continue;
+    const i = s + ci[k], j = s + cj[k];
+    c.moveTo(X[i], Y[i]); c.lineTo(X[j], Y[j]);
+  }
+}
+function pathRuns(c, b, n, closed) {      // smooth polyline through consecutive particles joined by live links
+  const s = b.start, ca = b.ca;
+  c.beginPath();
+  let i = 0;
+  const last = closed ? n : n - 1;
+  if (closed) {
+    let all = true;
+    for (let k = 0; k < n; k++) if (!ca[k]) { all = false; i = (k + 1) % n; break; }
+    if (all) {
+      c.moveTo((X[s + n - 1] + X[s]) / 2, (Y[s + n - 1] + Y[s]) / 2);
+      for (let k = 0; k < n; k++) { const a = s + k, d = s + (k + 1) % n; c.quadraticCurveTo(X[a], Y[a], (X[a] + X[d]) / 2, (Y[a] + Y[d]) / 2); }
+      c.closePath(); return true;
+    }
+  }
+  for (let done = 0; done < last;) {
+    const k = closed ? (i + done) % n : done;
+    if (!ca[k]) { done++; continue; }
+    let len = 1;
+    while (done + len < last && ca[closed ? (k + len) % n : k + len]) len++;
+    const a0 = s + k;
+    c.moveTo(X[a0], Y[a0]);
+    for (let q = 1; q < len; q++) {
+      const a = s + (k + q) % n, d = s + (k + q + 1) % n;
+      c.quadraticCurveTo(X[a], Y[a], (X[a] + X[d]) / 2, (Y[a] + Y[d]) / 2);
+    }
+    const e = s + (k + len) % n; c.lineTo(X[e], Y[e]);
+    done += len;
+  }
+  return false;
+}
+function pathStatic(c, s, grow) {
+  grow = grow || 0;
+  c.beginPath();
+  if (s.type === 'circle') { c.arc(s.x, s.y, s.r + grow, 0, TAU); return; }
+  const co = s.c, sn = s.s;
+  if (s.type === 'cap') {
+    const r = s.r + grow, a = s.ang;
+    c.arc(s.x + co * s.len, s.y + sn * s.len, r, a - Math.PI / 2, a + Math.PI / 2);
+    c.arc(s.x - co * s.len, s.y - sn * s.len, r, a + Math.PI / 2, a + Math.PI * 1.5);
+    c.closePath(); return;
+  }
+  const hw = s.hw, hh = s.hh, r = s.rad + grow, a = s.ang;
+  const P = (lx, ly) => [s.x + lx * co - ly * sn, s.y + lx * sn + ly * co];
+  let p = P(hw, -hh); c.arc(p[0], p[1], r, a - Math.PI / 2, a);
+  p = P(hw, hh); c.arc(p[0], p[1], r, a, a + Math.PI / 2);
+  p = P(-hw, hh); c.arc(p[0], p[1], r, a + Math.PI / 2, a + Math.PI);
+  p = P(-hw, -hh); c.arc(p[0], p[1], r, a + Math.PI, a + Math.PI * 1.5);
+  c.closePath();
+}
+function pathCrate(c, b, grow) {
+  const r = R[b.start] + (grow || 0), hw = b.hw, hh = b.hh, co = Math.cos(b.th), sn = Math.sin(b.th), a = b.th;
+  const P = (lx, ly) => [b.cx + lx * co - ly * sn, b.cy + lx * sn + ly * co];
+  c.beginPath();
+  let p = P(hw, -hh); c.arc(p[0], p[1], r, a - Math.PI / 2, a);
+  p = P(hw, hh); c.arc(p[0], p[1], r, a, a + Math.PI / 2);
+  p = P(-hw, hh); c.arc(p[0], p[1], r, a + Math.PI / 2, a + Math.PI);
+  p = P(-hw, -hh); c.arc(p[0], p[1], r, a + Math.PI, a + Math.PI * 1.5);
+  c.closePath();
+}
+
+/* ---------- cast shadows: offset silhouettes in an opaque "shaded paper" tone ----------
+   Opaque fills mean overlapping shadows never double-darken, and no blur layer has to be composited. */
+const SHADOW_COL = '#cdc3ae', SHADOW_EDGE = '#e0d8c7';
+function shadowPass(c, grow) {
+  for (const s of world.statics) { pathStatic(c, s, grow); c.fill(); }
+  for (const b of world.bodies) {
+    const st = b.start, r = R[st];
+    if (b.grid) {
+      if (b.grid.edgeDirty) classifyEdges(b);
+      if (b.kind === 'net') { pathEdges(c, b, -1); c.lineWidth = 2 * r + 2 * grow; c.stroke(); }
+      else { pathLoops(c, b); c.fill(); c.lineWidth = 2 * r + 2 * grow; c.stroke(); }
+    } else if (b.kind === 'rope') { pathRuns(c, b, b.count, false); c.lineWidth = Math.max(2 * r, 2.5 * px) + 2 * grow; c.stroke(); }
+    else if (b.kind === 'ball') { c.beginPath(); c.arc(X[st], Y[st], r + grow, 0, TAU); c.fill(); }
+    else if (b.rigid) { pathCrate(c, b, grow); c.fill(); }
+    else if (b.ring) { const whole = pathRuns(c, b, b.count, true); c.lineWidth = 2 * r + 2 * grow; c.stroke(); if (whole) c.fill(); }
+  }
+}
+function drawShadows() {
+  const c = ctx;
+  c.save(); c.translate(SH_X, SH_Y);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.fillStyle = c.strokeStyle = SHADOW_EDGE; shadowPass(c, 3.2);
+  c.fillStyle = c.strokeStyle = SHADOW_COL; shadowPass(c, 0);
+  c.restore();
+  drawGridLines(c);
+}
+function drawGridLines(c) {
+  const Wd = world.W, Hd = world.H;
+  c.lineWidth = px; c.strokeStyle = 'rgba(70,58,38,0.07)'; c.beginPath();
+  for (let x = 50; x < Wd; x += 50) { c.moveTo(x, 0); c.lineTo(x, Hd); }
+  for (let y = 50; y < Hd; y += 50) { c.moveTo(0, y); c.lineTo(Wd, y); }
+  c.stroke();
+  c.strokeStyle = 'rgba(70,58,38,0.14)'; c.beginPath();
+  for (let x = 250; x < Wd; x += 250) { c.moveTo(x, 0); c.lineTo(x, Hd); }
+  for (let y = 250; y < Hd; y += 250) { c.moveTo(0, y); c.lineTo(Wd, y); }
+  c.stroke();
+}
+
+/* ---------- final render of each object type ---------- */
+const kCount = new Int32Array(64);
+function drawLattice(b) {
+  const g = b.grid, gf = gfxOf(b), s = b.start, cols = g.cols, cw = cols - 1, cell = g.cell, r = R[s], jel = b.kind === 'jelly';
+  if (g.edgeDirty) classifyEdges(b);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (b.kind === 'net') {
+    pathEdges(ctx, b, -1);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2 * r + 2.4 * px; ctx.stroke();
+    ctx.strokeStyle = gf.base; ctx.lineWidth = 2 * r; ctx.stroke();
+    ctx.strokeStyle = gf.light; ctx.lineWidth = r * 0.6; ctx.setLineDash([r * 1.1, r * 1.7]); ctx.globalAlpha = 0.55; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    return;
+  }
+  // rim: the boundary inflated by the collision radius, ink first then cloth colour
+  pathLoops(ctx, b);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2 * r + 2.6 * px; ctx.stroke();
+  ctx.strokeStyle = jel ? gf.ramps[0][6] : gf.mid; ctx.lineWidth = 2 * r; ctx.stroke();
+  // per-cell shading from real deformation: compression darkens (folds), edge tilt gives a lit side
+  const key = gf.key, order = gf.order, nR = gf.ramps.length, st = b.style, band = st.band || 3, pat = st.pattern, inv = 1 / (g.sp * g.sp);
+  const cantC = st.canton ? Math.round(cols * 0.42) : -1, cantR = Math.round(g.rows * 0.52);
+  kCount.fill(0);
+  for (let q = 0; q < g.nCells; q++) {
+    if (!cell[q]) { key[q] = 255; continue; }
+    const rr = (q / cw) | 0, c = q % cw, i = s + rr * cols + c;
+    const ax = X[i], ay = Y[i], bx = X[i + 1], by = Y[i + 1], dx = X[i + cols], dy = Y[i + cols], ex = X[i + cols + 1], ey = Y[i + cols + 1];
+    const area = 0.5 * Math.abs((ex - ax) * (dy - by) - (ey - ay) * (dx - bx)) * inv;
+    const ux = bx - ax, uy = by - ay, vx = dx - ax, vy = dy - ay;
+    const lean = uy / (Math.sqrt(ux * ux + uy * uy) + 1e-6), lean2 = vx / (Math.sqrt(vx * vx + vy * vy) + 1e-6);
+    let sh = jel ? 0.5 + (area - 1) * 0.9 + (lean - lean2) * 0.25 : 0.56 + (lean - lean2) * 0.62 + (area > 1 ? (area - 1) * 0.25 : (area - 1) * 0.72);
+    sh = sh < 0 ? 0 : sh > 1 ? 1 : sh;
+    let ci = 0;
+    if (nR > 1) {
+      if (cantC >= 0 && c < cantC && rr < cantR) ci = 2;
+      else if (pat === 'stripeH') ci = ((rr / band) | 0) & 1; else if (pat === 'stripeV') ci = ((c / band) | 0) & 1;
+      else if (pat === 'check') ci = (((c / band) | 0) + ((rr / band) | 0)) & 1;
+    }
+    const kk = ci * LEVELS + ((sh * (LEVELS - 1) + 0.5) | 0);
+    key[q] = kk; kCount[kk]++;
+  }
+  let acc = 0;
+  const og = Math.min(0.2, 0.8 * px / g.sp);
+  for (let k = 0; k < nR * LEVELS; k++) { const n = kCount[k]; kCount[k] = acc; acc += n; }
+  for (let q = 0; q < g.nCells; q++) if (key[q] !== 255) order[kCount[key[q]]++] = q;
+  let from = 0;
+  for (let k = 0; k < nR * LEVELS; k++) {
+    const to = kCount[k];
+    if (to === from) continue;
+    ctx.beginPath();
+    for (let a = from; a < to; a++) {         // each quad is grown a hair about its centre so neighbours overlap (no seams)
+      const q = order[a], i = s + ((q / cw) | 0) * cols + q % cw, j = i + cols;
+      const ax = X[i], ay = Y[i], bx = X[i + 1], by = Y[i + 1], ex = X[j + 1], ey = Y[j + 1], dx = X[j], dy = Y[j];
+      const mx = (ax + bx + ex + dx) * 0.25, my = (ay + by + ey + dy) * 0.25;
+      ctx.moveTo(ax + (ax - mx) * og, ay + (ay - my) * og); ctx.lineTo(bx + (bx - mx) * og, by + (by - my) * og);
+      ctx.lineTo(ex + (ex - mx) * og, ey + (ey - my) * og); ctx.lineTo(dx + (dx - mx) * og, dy + (dy - my) * og); ctx.closePath();
+    }
+    ctx.fillStyle = gf.ramps[(k / LEVELS) | 0][k % LEVELS]; ctx.fill();
+    from = to;
+  }
+  // loose threads left behind by tears
+  if (g.cellsAlive < g.nCells) {
+    pathEdges(ctx, b, 2);
+    ctx.strokeStyle = gf.dark; ctx.lineWidth = Math.max(1.3 * px, r * 0.45); ctx.stroke();
+  }
+  if (jel && b.intact && cols > 2 && g.rows > 2) {      // a glint that deforms with the body
+    const a = s + cols + 1, e = s + cols + Math.min(cols - 2, 3);
+    ctx.beginPath(); ctx.moveTo(X[a], Y[a]); ctx.lineTo(X[e], Y[e]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = g.sp * 0.3; ctx.stroke();
+  }
+}
+function drawRope(b) {
+  const s = b.start, n = b.count, r = R[s], gf = gfxOf(b), type = b.style.type || 'rope';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (type === 'deck') {
+    const ca = b.ca;
+    for (let k = 0; k < n - 1; k++) {
+      if (!ca[k]) continue;
+      const i = s + k, j = i + 1, dx = X[j] - X[i], dy = Y[j] - Y[i], len = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx);
+      ctx.save(); ctx.translate((X[i] + X[j]) / 2, (Y[i] + Y[j]) / 2); ctx.rotate(a);
+      ctx.fillStyle = k % 2 ? gf.base : mixHex(gf.base, '#5b3a17', 0.16); ctx.strokeStyle = INK; ctx.lineWidth = 1.3 * px;
+      ctx.beginPath(); ctx.rect(-len / 2 - 0.5, -r, len + 1, 2 * r); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(39,34,28,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
+  pathRuns(ctx, b, n, false);
+  if (type === 'string') { ctx.strokeStyle = gf.base; ctx.lineWidth = Math.max(2 * r * 0.75, 1.5 * px); ctx.stroke(); return; }
+  if (type === 'chain') {
+    const L = b.sp;
+    ctx.strokeStyle = INK; ctx.lineWidth = 2 * r + 1.6 * px; ctx.setLineDash([L * 1.25, L * 0.75]); ctx.stroke();
+    ctx.strokeStyle = C.steel; ctx.lineWidth = 2 * r - 2.2; ctx.stroke();
+    ctx.lineDashOffset = -L; ctx.strokeStyle = INK; ctx.lineWidth = r * 0.95; ctx.stroke();
+    ctx.strokeStyle = '#6d7480'; ctx.lineWidth = r * 0.45; ctx.stroke();
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    return;
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 2 * r + 2.4 * px; ctx.stroke();
+  ctx.strokeStyle = gf.base; ctx.lineWidth = 2 * r; ctx.stroke();
+  if (type === 'cable') { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = r * 0.5; ctx.stroke(); return; }
+  ctx.strokeStyle = gf.light; ctx.lineWidth = r * 0.7; ctx.setLineDash([r * 1.1, r * 1.7]); ctx.globalAlpha = 0.6; ctx.stroke();
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+}
+function drawRing(b) {
+  const s = b.start, n = b.count, r = R[s], gf = gfxOf(b), balloonLike = b.kind === 'balloon';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const whole = pathRuns(ctx, b, n, true);
+  if (!whole) {                                              // popped: a limp strip of rubber
+    ctx.strokeStyle = INK; ctx.lineWidth = 2 * r * 0.8 + 2.4 * px; ctx.stroke();
+    ctx.strokeStyle = gf.base; ctx.lineWidth = 2 * r * 0.8; ctx.stroke();
+    return;
+  }
+  let cx = 0, cy = 0;
+  for (let i = s; i < s + n; i++) { cx += X[i]; cy += Y[i]; }
+  cx /= n; cy /= n;
+  let rm = 0;
+  for (let i = s; i < s + n; i++) rm += Math.hypot(X[i] - cx, Y[i] - cy);
+  rm = rm / n + r;
+  const g = ctx.createRadialGradient(cx - rm * 0.38, cy - rm * 0.42, rm * 0.06, cx, cy, rm * 1.12);
+  if (balloonLike) { g.addColorStop(0, mixHex(gf.base, '#ffffff', 0.62)); g.addColorStop(0.45, gf.base); g.addColorStop(1, mixHex(gf.base, '#2a1630', 0.42)); }
+  else { g.addColorStop(0, mixHex(gf.base, '#ffffff', 0.38)); g.addColorStop(0.5, gf.base); g.addColorStop(1, mixHex(gf.base, '#150c20', 0.55)); }
+  ctx.strokeStyle = INK; ctx.lineWidth = 2 * r + 2.6 * px; ctx.stroke();
+  ctx.strokeStyle = g; ctx.lineWidth = 2 * r; ctx.stroke();
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.translate(cx - rm * 0.4, cy - rm * 0.44); ctx.rotate(-0.6);
+  ctx.fillStyle = balloonLike ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)';
+  ctx.beginPath(); ctx.ellipse(0, 0, rm * 0.2, rm * 0.1, 0, 0, TAU); ctx.fill(); ctx.restore();
+  if (balloonLike) {                                         // knot at the tie point
+    const kx = X[s] - cx, ky = Y[s] - cy, kl = Math.hypot(kx, ky) || 1, ux = kx / kl, uy = ky / kl;
+    const bx = X[s] + ux * r * 0.6, by = Y[s] + uy * r * 0.6;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + ux * 7 - uy * 5, by + uy * 7 + ux * 5); ctx.lineTo(bx + ux * 7 + uy * 5, by + uy * 7 - ux * 5); ctx.closePath();
+    ctx.fillStyle = mixHex(gf.base, '#2a1630', 0.3); ctx.strokeStyle = INK; ctx.lineWidth = 1.3 * px; ctx.fill(); ctx.stroke();
+  }
+}
+function drawBall(b) {
+  const i = b.start, x = X[i], y = Y[i], r = R[i], gf = gfxOf(b), type = b.style.type || 'rubber', a = ANG[i];
+  const base = type === 'iron' ? '#4a4f5b' : type === 'steel' ? '#aab3c0' : gf.base;
+  const g = ctx.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.05, x, y, r * 1.05);
+  g.addColorStop(0, mixHex(base, '#ffffff', type === 'iron' ? 0.4 : 0.6)); g.addColorStop(0.5, base); g.addColorStop(1, mixHex(base, '#120c1c', 0.5));
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+  ctx.translate(x, y); ctx.rotate(a);
+  if (type === 'iron') {
+    ctx.fillStyle = 'rgba(20,18,24,0.55)';
+    for (let k = 0; k < 3; k++) { const q = k * TAU / 3; ctx.beginPath(); ctx.arc(Math.cos(q) * r * 0.58, Math.sin(q) * r * 0.58, Math.max(1.6, r * 0.09), 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(20,18,24,0.35)'; ctx.lineWidth = Math.max(1, r * 0.05); ctx.beginPath(); ctx.arc(0, 0, r * 0.58, 0, TAU); ctx.stroke();
+  } else {
+    ctx.strokeStyle = type === 'steel' ? 'rgba(40,46,60,0.35)' : 'rgba(255,255,255,0.5)'; ctx.lineWidth = r * 0.22;
+    ctx.beginPath(); ctx.moveTo(-r * 1.1, 0); ctx.quadraticCurveTo(0, r * 0.5, r * 1.1, 0); ctx.stroke();
+    ctx.lineWidth = r * 0.08; ctx.beginPath(); ctx.moveTo(-r * 1.1, -r * 0.45); ctx.quadraticCurveTo(0, -r * 0.1, r * 1.1, -r * 0.45); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(x, y, r - 0.8 * px, 0, TAU); ctx.strokeStyle = INK; ctx.lineWidth = 1.7 * px; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(x - r * 0.4, y - r * 0.45, r * 0.2, r * 0.1, -0.6, 0, TAU); ctx.fill();
+}
+function drawCrate(b) {
+  const gf = gfxOf(b), r = R[b.start], hw = b.hw + r, hh = b.hh + r;
+  pathCrate(ctx, b);
+  ctx.fillStyle = gf.base; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.translate(b.cx, b.cy); ctx.rotate(b.th);
+  ctx.strokeStyle = 'rgba(70,40,10,0.32)'; ctx.lineWidth = 1.2 * px; ctx.beginPath();
+  if (b.style.type === 'plank') { ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0); for (let x = -hw + 26; x < hw; x += 26) { ctx.moveTo(x, -hh); ctx.lineTo(x, hh); } ctx.stroke(); }
+  else {
+    const n = Math.max(2, Math.round(2 * hh / 16));
+    for (let k = 1; k < n; k++) { const y = -hh + 2 * hh * k / n; ctx.moveTo(-hw, y); ctx.lineTo(hw, y); }
+    ctx.stroke();
+    const in_ = Math.min(hw, hh) * 0.22;
+    ctx.strokeStyle = mixHex(gf.base, '#4a2b0c', 0.5); ctx.lineWidth = in_ * 0.8; ctx.lineJoin = 'miter';
+    ctx.strokeRect(-hw + in_ * 0.4, -hh + in_ * 0.4, 2 * hw - in_ * 0.8, 2 * hh - in_ * 0.8);
+    ctx.beginPath(); ctx.moveTo(-hw + in_, hh - in_); ctx.lineTo(hw - in_, -hh + in_); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(-hw, -hh, 2 * hw, hh * 0.5);
+  }
+  ctx.restore();
+  pathCrate(ctx, b); ctx.strokeStyle = INK; ctx.lineWidth = 1.7 * px; ctx.lineJoin = 'round'; ctx.stroke();
+}
+const DECO = {
+  rail: ['#56493a', 0], pole: ['#6a5a48', 0], bolt: ['#3a3f4a', 0], finial: ['#d9a13a', 0], cliff: ['#7b6a55', 1], wall: ['#4b4f5c', 1],
+  piston: ['#cf4f2a', 1], rod: ['#3b4150', 0], rotor: ['#cf4f2a', 0], user: ['#3b4150', 1],
+};
+let hatchPat = null;
+function drawStatic(s) {
+  const d = DECO[s.deco] || ['#3b4150', 1];
+  pathStatic(ctx, s);
+  ctx.fillStyle = d[0]; ctx.fill();
+  if (d[1]) { ctx.save(); ctx.clip(); ctx.fillStyle = hatchPat; ctx.fillRect(s.minx - 4, s.miny - 4, s.maxx - s.minx + 8, s.maxy - s.miny + 8); ctx.restore(); pathStatic(ctx, s); }
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.8 * px; ctx.lineJoin = 'round'; ctx.stroke();
+  if (s.type === 'circle' || s.type === 'cap') {             // a soft top-left highlight
+    ctx.save(); pathStatic(ctx, s); ctx.clip(); pathStatic(ctx, s, -2.2);
+    ctx.translate(-1.8, -2.4); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
+  }
+  if (s.deco === 'rotor') { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, TAU); ctx.fill(); }
+  if (s === ptr.stat) { pathStatic(ctx, s, 4 * px); ctx.strokeStyle = '#cf4f2a'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 4 * px]); ctx.stroke(); ctx.setLineDash([]); }
+}
+function drawJoints() {
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const jt of world.joints) {
+    if (!jt.alive || jt.draw !== 'line') continue;
+    const i = jt.a.start + jt.ia, j = jt.b.start + jt.ib;
+    ctx.moveTo(X[i], Y[i]); ctx.lineTo(X[j], Y[j]);
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.4; ctx.stroke();
+  ctx.strokeStyle = '#8c8f97'; ctx.lineWidth = 1.6; ctx.stroke();
+}
+function drawPinsFinal() {
+  const rr = Math.max(3.4, 3.6 * px);
+  for (let i = 0; i < N; i++) {
+    if (!(FL[i] & F_PIN)) continue;
+    ctx.beginPath(); ctx.arc(X[i], Y[i], rr, 0, TAU); ctx.fillStyle = '#cf4f2a'; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.2 * px; ctx.stroke();
+    ctx.beginPath(); ctx.arc(X[i] - rr * 0.3, Y[i] - rr * 0.3, rr * 0.3, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+  }
+}
+function drawOrphans() {                                       // lint: particles with nothing attached any more
+  ctx.fillStyle = 'rgba(39,34,28,0.5)';
+  for (const b of world.bodies) {
+    if (!b.grid || b.grid.cellsAlive === b.grid.nCells || b.kind === 'net') continue;
+    const g = b.grid, s = b.start, cols = g.cols, rows = g.rows, cw = cols - 1, cell = g.cell, et = g.edgeType;
+    const gfb = gfxOf(b);
+    ctx.fillStyle = gfb.dark;
+    for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
+      let live = 0;
+      if (rr > 0 && c > 0 && cell[(rr - 1) * cw + c - 1]) live = 1;
+      else if (rr > 0 && c < cw && cell[(rr - 1) * cw + c]) live = 1;
+      else if (rr < rows - 1 && c > 0 && cell[rr * cw + c - 1]) live = 1;
+      else if (rr < rows - 1 && c < cw && cell[rr * cw + c]) live = 1;
+      if (live) continue;
+      const i = s + rr * cols + c;
+      ctx.beginPath(); ctx.arc(X[i], Y[i], Math.max(1.4 * px, R[i] * 0.42), 0, TAU); ctx.fill();
+    }
+  }
+}
+
+/* ---------- transient effects ---------- */
+const fx = [];
+function addFx(o) { if (fx.length > 260) fx.shift(); o.t = 0; fx.push(o); }
+hooks.tear = (x, y, why, b) => { addFx({ k: why === 'cut' ? 'snip' : 'snap', x, y, life: why === 'cut' ? 0.32 : 0.4, a: Math.random() * TAU, col: b ? gfxOf(b).base : '#8c8f97' }); };
+hooks.pop = (b) => {
+  let cx = 0, cy = 0; for (let i = b.start; i < b.start + b.count; i++) { cx += X[i]; cy += Y[i]; } cx /= b.count; cy /= b.count;
+  addFx({ k: 'pop', x: cx, y: cy, r: b.rad || 40, life: 0.45, col: gfxOf(b).base });
+};
+let lastImpactT = -1, impactsThisStep = 0;
+hooks.impact = (x, y, v, m, nx, ny) => {
+  if (world.time !== lastImpactT) { lastImpactT = world.time; impactsThisStep = 0; }
+  if (impactsThisStep++ > 5 || m < 0.5) return;
+  if (v * Math.sqrt(m) < 520) return;
+  addFx({ k: 'hit', x, y, nx, ny, p: clamp(v * Math.sqrt(m) / 4000, 0.25, 1.4), life: 0.3 });
+};
+function drawFx(dt) {
+  ctx.lineCap = 'round';
+  for (let q = fx.length - 1; q >= 0; q--) {
+    const f = fx[q]; f.t += dt;
+    const u = f.t / f.life;
+    if (u >= 1) { fx.splice(q, 1); continue; }
+    const e = 1 - (1 - u) * (1 - u);
+    if (f.k === 'snip' || f.k === 'snap') {
+      const L = (f.k === 'snip' ? 7 : 10) * (0.5 + e), a = f.a;
+      ctx.globalAlpha = 1 - u; ctx.strokeStyle = f.k === 'snip' ? '#cf4f2a' : INK; ctx.lineWidth = (f.k === 'snip' ? 2 : 1.6) * px;
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) { const b = a + k * TAU / 3; ctx.moveTo(f.x + Math.cos(b) * L * 0.45, f.y + Math.sin(b) * L * 0.45); ctx.lineTo(f.x + Math.cos(b) * L, f.y + Math.sin(b) * L); }
+      ctx.stroke();
+      ctx.fillStyle = f.col; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * L * 1.2, f.y + Math.sin(a) * L * 1.2 + e * 14, 1.8 * (1 - u) + 0.6, 0, TAU); ctx.fill();
+    } else if (f.k === 'hit') {
+      const R0 = 6 + 26 * f.p * e;
+      ctx.globalAlpha = (1 - u) * 0.8; ctx.strokeStyle = INK; ctx.lineWidth = 1.5 * px;
+      ctx.beginPath();
+      const base = Math.atan2(f.ny, f.nx);
+      for (let k = -2; k <= 2; k++) { const b = base + Math.PI + k * 0.42 + (k % 2 ? 0.1 : -0.1); ctx.moveTo(f.x - Math.cos(b) * R0 * 0.5, f.y - Math.sin(b) * R0 * 0.5); ctx.lineTo(f.x - Math.cos(b) * R0, f.y - Math.sin(b) * R0); }
+      ctx.stroke();
+      ctx.globalAlpha = (1 - u) * 0.35; ctx.beginPath(); ctx.ellipse(f.x, f.y, R0 * 0.9, R0 * 0.35, base + Math.PI / 2, 0, TAU); ctx.stroke();
+    } else if (f.k === 'ring') {
+      ctx.globalAlpha = (1 - u) * (f.alpha || 0.9); ctx.strokeStyle = f.col || '#cf4f2a'; ctx.lineWidth = (f.w || 2.2) * px * (1 - u * 0.6);
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 + (f.r1 - f.r0) * e, 0, TAU); ctx.stroke();
+    } else if (f.k === 'pop') {
+      ctx.globalAlpha = 1 - u; ctx.strokeStyle = f.col; ctx.lineWidth = 3.2 * px;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const b = k * TAU / 10 + 0.2; ctx.moveTo(f.x + Math.cos(b) * f.r * (0.7 + e * 0.5), f.y + Math.sin(b) * f.r * (0.7 + e * 0.5)); ctx.lineTo(f.x + Math.cos(b) * f.r * (1.0 + e * 0.9), f.y + Math.sin(b) * f.r * (1.0 + e * 0.9)); }
+      ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.4 * px; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.9 + e * 0.8), 0, TAU); ctx.stroke();
+    } else if (f.k === 'arrow') {
+      ctx.globalAlpha = (1 - u) * 0.9; ctx.strokeStyle = '#cf4f2a'; ctx.lineWidth = 2.4 * px;
+      const tx = f.x + f.dx * (0.6 + 0.6 * e), ty = f.y + f.dy * (0.6 + 0.6 * e);
+      ctx.beginPath(); ctx.moveTo(f.x + f.dx * 0.3 * e, f.y + f.dy * 0.3 * e); ctx.lineTo(tx, ty); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+/* wind streaks follow the same field the particles feel */
+const streaks = [];
+function drawWind(dt) {
+  const active = wind.on || ptr.gust;
+  const want = wind.on ? clamp(Math.round((wind.s + wind.gust) / 9), 18, 90) : 0;
+  while (streaks.length < want) streaks.push({ x: Math.random() * world.W, y: Math.random() * world.H, life: Math.random() * 2, tx: 0, ty: 0 });
+  if (!active) { streaks.length = Math.max(0, streaks.length - 2); if (!streaks.length) return; }
+  else if (streaks.length > want + 2) streaks.length -= 1;
+  ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(52,80,156,0.55)';
+  const t = world.time;
+  ctx.beginPath();
+  for (const s of streaks) {
+    windAt(s.x, s.y, t);
+    const vx = _wx, vy = _wy;
+    s.x += vx * dt * 0.55; s.y += vy * dt * 0.55; s.life -= dt;
+    if (s.life <= 0 || s.x < -40 || s.x > world.W + 40 || s.y < -40 || s.y > world.H + 40) {
+      s.life = 1 + Math.random() * 1.6;
+      if (Math.abs(wind.dx) > Math.abs(wind.dy)) { s.x = wind.dx > 0 ? -20 + Math.random() * world.W * 0.7 : world.W + 20 - Math.random() * world.W * 0.7; s.y = Math.random() * world.H; }
+      else { s.y = wind.dy > 0 ? -20 + Math.random() * world.H * 0.7 : world.H + 20 - Math.random() * world.H * 0.7; s.x = Math.random() * world.W; }
+      continue;
+    }
+    const L = 0.055;
+    ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - vx * L, s.y - vy * L);
+  }
+  ctx.globalAlpha = clamp((wind.s + wind.gust) / 500, 0.25, 0.75); ctx.lineWidth = 1.4 * px; ctx.stroke(); ctx.globalAlpha = 1;
+}
+
+/* ---------- diagnostic layers ---------- */
+const STRESS_COL = ['#3a66c4', '#7fa7a0', '#9aa37a', '#c9b04a', '#e7a536', '#e2692f', '#d23a22', '#c4161c'];
+function stressBin(e, ref) {            // strain relative to the tear strain -> colour bin
+  if (e < -0.02) return 0;
+  const u = e / ref;
+  return u < 0.12 ? 1 : u < 0.25 ? 2 : u < 0.4 ? 3 : u < 0.55 ? 4 : u < 0.72 ? 5 : u < 0.88 ? 6 : 7;
+}
+/* Only structural links (and joints) are drawn: they are the ones that can tear, so "red" always means "about to
+   go". Shear and bending links never tear; colouring them against the tear limit would cry wolf. */
+function drawStress() {
+  ctx.lineCap = 'round';
+  const ref0 = Math.max(0.05, params.tear - 1);
+  for (let pass = 0; pass < 8; pass++) {
+    ctx.beginPath();
+    for (const b of world.bodies) {
+      if (b.rigid || !b.nC) continue;
+      const s = b.start, ci = b.ci, cj = b.cj, ca = b.ca, cs = b.cs, ref = b.tearable ? Math.max(0.03, params.tear * b.tearScale - 1) : ref0;
+      for (let k = 0; k < b.e0; k++) {
+        if (!ca[k] || stressBin(cs[k], ref) !== pass) continue;
+        const i = s + ci[k], j = s + cj[k];
+        ctx.moveTo(X[i], Y[i]); ctx.lineTo(X[j], Y[j]);
+      }
+    }
+    for (const jt of world.joints) {
+      if (!jt.alive || stressBin(jt.strain, Math.max(0.03, params.tear * jt.tearScale - 1)) !== pass) continue;
+      const i = jt.a.start + jt.ia, j = jt.b.start + jt.ib;
+      ctx.moveTo(X[i], Y[i]); ctx.lineTo(X[j], Y[j]);
+    }
+    ctx.strokeStyle = STRESS_COL[pass]; ctx.lineWidth = (pass === 1 ? 1.1 : pass < 4 ? 1.5 : pass < 6 ? 2.2 : 3.2) * px;
+    ctx.stroke();
+  }
+}
+function drawConstraints() {
+  ctx.lineCap = 'round';
+  const KC = ['#34509c', '#1f8a7c', '#d98a2b'], KA = [0.85, 0.6, 0.38], KW = [1.2, 0.9, 0.8];
+  for (let kind = 2; kind >= 0; kind--) {
+    ctx.beginPath();
+    for (const b of world.bodies) {
+      if (!b.nC) continue;
+      const s = b.start, ci = b.ci, cj = b.cj, ca = b.ca;
+      const k0 = kind === 0 ? 0 : kind === 1 ? b.e0 : b.e1, k1 = kind === 0 ? b.e0 : kind === 1 ? b.e1 : b.nC;
+      for (let k = k0; k < k1; k++) { if (!ca[k]) continue; const i = s + ci[k], j = s + cj[k]; ctx.moveTo(X[i], Y[i]); ctx.lineTo(X[j], Y[j]); }
+    }
+    ctx.strokeStyle = KC[kind]; ctx.globalAlpha = KA[kind]; ctx.lineWidth = KW[kind] * px; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  for (const jt of world.joints) { if (!jt.alive) continue; const i = jt.a.start + jt.ia, j = jt.b.start + jt.ib; ctx.moveTo(X[i], Y[i]); ctx.lineTo(X[j], Y[j]); ctx.moveTo(X[j] + 3 * px, Y[j]); ctx.arc(X[j], Y[j], 3 * px, 0, TAU); }
+  ctx.strokeStyle = '#a03c96'; ctx.lineWidth = 1.8 * px; ctx.stroke();
+  // pressure (area) constraints and rigid shape matches are drawn as dashed hulls
+  ctx.setLineDash([5 * px, 4 * px]); ctx.lineWidth = 1.4 * px;
+  for (const b of world.bodies) {
+    if (b.pressure && !b.popped) { pathRuns(ctx, b, b.count, true); ctx.strokeStyle = '#0e8fb3'; ctx.stroke(); }
+    else if (b.rigid) { pathCrate(ctx, b, 3 * px); ctx.strokeStyle = '#7a4a1e'; ctx.stroke(); }
+  }
+  ctx.setLineDash([]);
+}
+function drawParticles() {
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) { const r = R[i]; ctx.moveTo(X[i] + r, Y[i]); ctx.arc(X[i], Y[i], r, 0, TAU); }
+  ctx.strokeStyle = 'rgba(39,34,28,0.26)'; ctx.lineWidth = 0.8 * px; ctx.stroke();
+  const d = Math.max(1.5 * px, 1.3);
+  ctx.fillStyle = INK; ctx.beginPath();
+  for (let i = 0; i < N; i++) if (W[i] !== 0) ctx.rect(X[i] - d, Y[i] - d, 2 * d, 2 * d);
+  ctx.fill();
+}
+const VEL_COL = ['#7fa7a0', '#34509c', '#7a3fb0', '#d23a22'];
+function drawVelocity() {
+  ctx.lineCap = 'round';
+  const k = 0.05;
+  for (let pass = 0; pass < 4; pass++) {
+    const lo = [8, 120, 400, 1000][pass], hi = [120, 400, 1000, 1e9][pass];
+    ctx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const vx = VX[i], vy = VY[i], v = Math.sqrt(vx * vx + vy * vy);
+      if (v < lo || v >= hi) continue;
+      const f = k * Math.min(1, 2200 / v), ex = X[i] + vx * f, ey = Y[i] + vy * f;
+      ctx.moveTo(X[i], Y[i]); ctx.lineTo(ex, ey);
+      if (v > 120) { const ux = vx / v, uy = vy / v, h = 3.2 * px; ctx.lineTo(ex - ux * h - uy * h * 0.6, ey - uy * h + ux * h * 0.6); ctx.moveTo(ex, ey); ctx.lineTo(ex - ux * h + uy * h * 0.6, ey - uy * h - ux * h * 0.6); }
+    }
+    ctx.strokeStyle = VEL_COL[pass]; ctx.lineWidth = (1 + pass * 0.25) * px; ctx.stroke();
+  }
+}
+const CON_COL = ['#e2692f', '#b58a1e', '#8d4c80', '#c4161c', '#1f7a70'];
+function drawContacts() {
+  const d = Math.max(2 * px, 1.8), L = 9 * px;
+  for (let type = 0; type < 5; type++) {
+    ctx.beginPath();
+    let any = false;
+    for (let q = 0; q < nContacts; q++) {
+      const o = q * 5;
+      if (contactBuf[o + 4] !== type) continue;
+      any = true;
+      const x = contactBuf[o], y = contactBuf[o + 1];
+      ctx.rect(x - d, y - d, 2 * d, 2 * d);
+    }
+    if (!any) continue;
+    ctx.fillStyle = CON_COL[type]; ctx.fill();
+    ctx.beginPath();
+    for (let q = 0; q < nContacts; q++) {
+      const o = q * 5;
+      if (contactBuf[o + 4] !== type) continue;
+      const nx = contactBuf[o + 2], ny = contactBuf[o + 3];
+      if (nx === 0 && ny === 0) continue;
+      ctx.moveTo(contactBuf[o], contactBuf[o + 1]); ctx.lineTo(contactBuf[o] + nx * L, contactBuf[o + 1] + ny * L);
+    }
+    ctx.strokeStyle = CON_COL[type]; ctx.lineWidth = 1.3 * px; ctx.stroke();
+  }
+}
+function drawPinsDiag() {
+  const r = 7 * px;
+  ctx.strokeStyle = '#c2187a'; ctx.lineWidth = 1.8 * px; ctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    if (!(FL[i] & F_PIN)) continue;
+    const x = X[i], y = Y[i];
+    ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+    ctx.moveTo(x - r * 1.6, y); ctx.lineTo(x - r * 0.5, y); ctx.moveTo(x + r * 0.5, y); ctx.lineTo(x + r * 1.6, y);
+    ctx.moveTo(x, y - r * 1.6); ctx.lineTo(x, y - r * 0.5); ctx.moveTo(x, y + r * 0.5); ctx.lineTo(x, y + r * 1.6);
+  }
+  ctx.stroke();
+}
+function drawGrid() {
+  const h = GRID_H;
+  for (let pass = 0; pass < 4; pass++) {
+    ctx.beginPath();
+    for (let cy = 0; cy < gRows; cy++) for (let cx = 0; cx < gCols; cx++) {
+      const c = cy * gCols + cx, n = cellStart[c + 1] - cellStart[c];
+      if (n === 0) continue;
+      const bin = n <= 1 ? 0 : n <= 3 ? 1 : n <= 6 ? 2 : 3;
+      if (bin === pass) ctx.rect(cx * h, cy * h, h, h);
+    }
+    ctx.fillStyle = `rgba(14,143,179,${0.1 + pass * 0.13})`; ctx.fill();
+  }
+  ctx.beginPath();
+  for (let cy = 0; cy < gRows; cy++) for (let cx = 0; cx < gCols; cx++) {
+    const c = cy * gCols + cx;
+    if (cellStart[c + 1] - cellStart[c]) ctx.rect(cx * h, cy * h, h, h);
+  }
+  ctx.strokeStyle = 'rgba(14,143,179,0.5)'; ctx.lineWidth = 0.8 * px; ctx.stroke();
+  ctx.beginPath();                                             // large particles: the block of cells they query
+  for (let a = 0; a < nLarge; a++) {
+    const i = large[a]; if (i >= N) continue;
+    const ext = R[i] + R_SMALL + MARGIN;
+    const x0 = Math.floor((X[i] - ext) / h) * h, x1 = (Math.floor((X[i] + ext) / h) + 1) * h, y0 = Math.floor((Y[i] - ext) / h) * h, y1 = (Math.floor((Y[i] + ext) / h) + 1) * h;
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  }
+  ctx.strokeStyle = 'rgba(226,105,47,0.8)'; ctx.lineWidth = 1.4 * px; ctx.setLineDash([5 * px, 3 * px]); ctx.stroke(); ctx.setLineDash([]);
+}
+
+/* ---------- frame ---------- */
+const perf = { sim: 0, draw: 0, bg: 0, shadow: 0, bodies: 0, overlay: 0 };
+const ui = { tool: 'grab', spawn: 'ball', hover: -1, mx: 0, my: 0, inside: false, down: false, drag: null, trail: [], pinSpawn: true, paused: false };
+function render(dtReal) {
+  const t0 = performance.now();
+  if (bgDirty) drawBackground();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bgC, 0, 0);
+  setWorldTransform(ctx);
+  const t1 = performance.now();
+  let t2 = t1;
+  const diag = view.particles || view.constraints || view.velocity || view.stress || view.contacts || view.grid;
+  if (view.grid) drawGrid();
+  ctx.save(); ctx.beginPath(); ctx.rect(-px, -px, world.W + 2 * px, world.H + 2 * px); ctx.clip();
+  if (view.final) {
+    drawShadows();
+    t2 = performance.now();
+    if (diag) ctx.globalAlpha = 0.42;
+    for (const s of world.statics) drawStatic(s);
+    const bodies = world.bodies;
+    for (const b of bodies) if (b.grid && b.kind !== 'net') drawLattice(b);
+    drawOrphans();
+    for (const b of bodies) if (b.rigid) drawCrate(b);
+    for (const b of bodies) if (b.kind === 'ball') drawBall(b);
+    for (const b of bodies) if (b.ring && !b.rigid && !b.grid) drawRing(b);
+    for (const b of bodies) if (b.kind === 'net') drawLattice(b);
+    drawJoints();
+    for (const b of bodies) if (b.kind === 'rope') drawRope(b);
+    drawPinsFinal();
+    ctx.globalAlpha = 1;
+  } else {
+    drawGridLines(ctx);
+    ctx.lineJoin = 'round';
+    for (const s of world.statics) { pathStatic(ctx, s); ctx.fillStyle = 'rgba(59,65,80,0.1)'; ctx.fill(); ctx.strokeStyle = 'rgba(39,34,28,0.55)'; ctx.lineWidth = 1.2 * px; ctx.stroke(); }
+  }
+  const t3 = performance.now();
+  drawWind(ui.paused ? 0 : dtReal);
+  if (view.constraints) drawConstraints();
+  if (view.stress) drawStress();
+  if (view.particles) drawParticles();
+  if (view.velocity) drawVelocity();
+  if (view.contacts) drawContacts();
+  if (view.pins) drawPinsDiag();
+  drawFx(dtReal);
+  ctx.restore();
+  drawToolOverlay(dtReal);
+  const t4 = performance.now(), k = 0.1;
+  perf.bg += (t1 - t0 - perf.bg) * k; perf.shadow += (t2 - t1 - perf.shadow) * k; perf.bodies += (t3 - t2 - perf.bodies) * k;
+  perf.overlay += (t4 - t3 - perf.overlay) * k; perf.draw += (t4 - t0 - perf.draw) * k;
+}
+
+/* =====================================================================
+   INTERFACE: tools, controls, pointer input, main loop
+   ===================================================================== */
+const TOOLS = [
+  { id: 'grab', label: 'Grab', key: '1', hint: '<b>Grab</b> — drag whatever is inside the brush. Pins and obstacles move with you; pull hard to tear.',
+    icon: 'M8 11V5.5a1.5 1.5 0 0 1 3 0V10m0-5.5v-1a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V11m0-3a1.5 1.5 0 0 1 3 0v6.5c0 4-2.7 6.5-6.5 6.5-3 0-4.6-1.2-6-3.8L5.2 13.6a1.5 1.5 0 0 1 2.6-1.5l.2.4' },
+  { id: 'pin', label: 'Pin', key: '2', hint: '<b>Pin</b> — click a particle to pin or unpin it; drag to paint pins along a path.',
+    icon: 'M12 21v-7m0 0c-3 0-5-1.5-5-3 1.5-.7 2-1.6 2-3V5.5L8 4h8l-1 1.5V8c0 1.4.5 2.3 2 3 0 1.5-2 3-5 3z' },
+  { id: 'cut', label: 'Cut', key: '3', hint: '<b>Cut</b> — slice across cloth, ropes, hangers, jelly or balloons. Right-drag cuts with any tool.',
+    icon: 'M8.2 7.8 20 18M8.2 16.2 20 6M6 3.4a2.6 2.6 0 1 0 .01 0M6 15.4a2.6 2.6 0 1 0 .01 0' },
+  { id: 'impulse', label: 'Impulse', key: '4', hint: '<b>Impulse</b> — click for a radial blast; drag and release to aim a directional kick.',
+    icon: 'M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.9 2.9m7 7 2.9 2.9m0-12.8-2.9 2.9m-7 7-2.9 2.9M12 10.6a1.4 1.4 0 1 0 .01 0' },
+  { id: 'force', label: 'Attract', key: '5', hint: '<b>Attract</b> — hold to pull particles toward the pointer; hold Shift (or right button) to repel.',
+    icon: 'M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4m4 0h4' },
+  { id: 'gust', label: 'Gust', key: '6', hint: '<b>Gust</b> — hold and sweep: a jet of air follows the direction of your stroke.',
+    icon: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.5 2.5 0 1 1-2.5 2.5' },
+  { id: 'erase', label: 'Erase', key: '7', hint: '<b>Erase</b> — click an object or obstacle to remove it.',
+    icon: 'M4 7h16M9 7V4.5h6V7m-8.5 0 1 13h7l1-13M10 11v6m4-6v6' },
+];
+const SPAWNS = [
+  { id: 'rope', label: 'Rope', hint: '<b>Spawn rope</b> — drag from anchor to free end. Ends attach to particles they touch.', icon: 'M5 4c0 6 9 4 9 9s-7 4-7 7M5 2.6a1.4 1.4 0 1 0 .01 0M7 20.2a1.4 1.4 0 1 0 .01 0' },
+  { id: 'cloth', label: 'Cloth', hint: '<b>Spawn cloth</b> — drag a rectangle (or click for a default sheet).', icon: 'M4 5h16v12c-2.7 2-5.3 2-8 0s-5.3-2-8 0zM4 9h16M4 13h16M9.3 5v13M14.7 5v13' },
+  { id: 'ball', label: 'Ball', hint: '<b>Spawn ball</b> — click to drop one, or drag to set its radius.', icon: 'M12 4a8 8 0 1 0 .01 0M4.6 9.5c4.6 2.2 10.2 2.2 14.8 0' },
+  { id: 'jelly', label: 'Jelly', hint: '<b>Spawn soft body</b> — an elastic lattice with area preservation. Drag for size.', icon: 'M6 6c4-1.5 8-1.5 12 0 1.5 4 1.5 8 0 12-4 1.5-8 1.5-12 0-1.5-4-1.5-8 0-12zM9 9.5h3.5' },
+  { id: 'blob', label: 'Blob', hint: '<b>Spawn blob</b> — a heavy pressure-preserving body. Drag for radius.', icon: 'M11 4.5c4.5-.8 8.5 2.2 8.5 7s-3 8-8 8-7.5-3.5-7-8 2-6.2 6.5-7zM8.5 9.5c.8-1.3 1.8-2 3.2-2.3' },
+  { id: 'balloon', label: 'Balloon', hint: '<b>Spawn balloon</b> — buoyant pressure body on a string (anchored if “pin new” is on).', icon: 'M12 2.5c3.4 0 6 3 6 6.6S15.4 16 12 16s-6-3.3-6-6.9 2.6-6.6 6-6.6zM12 16l-1.3 2h2.6zM12 18c0 1.8 1.6 2 1 4' },
+  { id: 'crate', label: 'Crate', hint: '<b>Spawn crate</b> — a rigid body (shape matching). Drag for size.', icon: 'M4.5 4.5h15v15h-15zM7.5 7.5h9v9h-9zM7.5 16.5l9-9' },
+  { id: 'peg', label: 'Peg', hint: '<b>Spawn peg</b> — a static round obstacle. Drag for radius; move it later with Grab.', icon: 'M12 5a7 7 0 1 0 .01 0M7.6 14.6l7-7M9.6 17.2l7.6-7.6M6.6 11.2l4.6-4.6' },
+  { id: 'beam', label: 'Beam', hint: '<b>Spawn beam</b> — a static bar from press to release.', icon: 'M4 17 18 5a2 2 0 0 1 2.6 2.9L6.6 19.9A2 2 0 0 1 4 17z' },
+];
+const TOOL_NAME = (id) => id === 'spawn' ? 'Spawn ' + (SPAWNS.find(s => s.id === ui.spawn) || {}).label.toLowerCase() : (TOOLS.find(t => t.id === id) || {}).label;
+
+const CONTROLS = {
+  gravity: { label: 'Gravity', min: 0, max: 3000, step: 10, fmt: v => v.toFixed(0) },
+  gravityDir: { label: 'Gravity direction', min: 0, max: 360, step: 1, fmt: v => v.toFixed(0) + '°', dial: true },
+  wind: { label: 'Wind speed', min: 0, max: 1500, step: 10, fmt: v => v.toFixed(0) },
+  windDir: { label: 'Wind direction', min: 0, max: 360, step: 1, fmt: v => v.toFixed(0) + '°', dial: true },
+  turbulence: { label: 'Wind turbulence', min: 0, max: 1, step: 0.01, fmt: v => v.toFixed(2) },
+  iterations: { label: 'Solver iterations', min: 1, max: 24, step: 1, fmt: v => v.toFixed(0) },
+  substeps: { label: 'Substeps', min: 1, max: 24, step: 1, fmt: v => v.toFixed(0) },
+  dtms: { label: 'Timestep', min: 4, max: 33.4, step: 0.1, fmt: v => v.toFixed(1) + ' ms' },
+  timeScale: { label: 'Time scale', min: 0.05, max: 2, step: 0.05, fmt: v => v.toFixed(2) + '×' },
+  kStruct: { label: 'Structural stiffness', min: 0.05, max: 1, step: 0.01, fmt: v => v.toFixed(2) },
+  kShear: { label: 'Shear stiffness', min: 0, max: 1, step: 0.01, fmt: v => v.toFixed(2) },
+  kBend: { label: 'Bending stiffness', min: 0, max: 1, step: 0.01, fmt: v => v.toFixed(2) },
+  pressure: { label: 'Pressure strength', min: 0.2, max: 2.5, step: 0.01, fmt: v => v.toFixed(2) + '×' },
+  damping: { label: 'Damping', min: 0, max: 4, step: 0.05, fmt: v => v.toFixed(2) },
+  friction: { label: 'Friction', min: 0, max: 1.5, step: 0.01, fmt: v => v.toFixed(2) },
+  restitution: { label: 'Restitution', min: 0, max: 1, step: 0.01, fmt: v => v.toFixed(2) },
+  thickness: { label: 'Collision thickness', min: 2, max: 10, step: 0.5, fmt: v => v.toFixed(1) },
+  tear: { label: 'Tear threshold', min: 1.05, max: 4, step: 0.05, fmt: v => v.toFixed(2) + '×' },
+  density: { label: 'Object density', min: 0.2, max: 8, step: 0.1, fmt: v => v.toFixed(1) },
+  selfCollide: { label: 'Self-collision', check: true },
+  strength: { label: 'Interaction strength', min: 0.05, max: 1, step: 0.01, fmt: v => v.toFixed(2) },
+  radius: { label: 'Interaction radius', min: 8, max: 200, step: 1, fmt: v => v.toFixed(0) },
+};
+const VIEWS = [
+  ['final', 'Final render', 'F', '#cf4f2a'], ['particles', 'Particles', 'P', '#27221c'], ['constraints', 'Constraints', 'C', '#34509c'],
+  ['velocity', 'Velocity', 'V', '#7a3fb0'], ['stress', 'Stress', 'T', '#d23a22'], ['contacts', 'Contacts', 'K', '#e2692f'],
+  ['pins', 'Pinned points', 'N', '#c2187a'], ['grid', 'Grid cells', 'G', '#0e8fb3'],
+];
+const SECTIONS = [
+  { title: 'View', sub: 'layers — switching never resets the world', chips: true },
+  { title: 'World', sub: 'gravity & wind', rows: ['gravity', 'gravityDir', 'wind', 'windDir', 'turbulence', '@gust'] },
+  { title: 'Solver', sub: 'XPBD, fixed step', rows: ['iterations', 'substeps', 'dtms', 'timeScale'] },
+  { title: 'Material', sub: 'stiffness, contact, failure', rows: ['kStruct', 'kShear', 'kBend', 'pressure', 'damping', 'friction', 'restitution', 'thickness', 'tear', 'density', 'selfCollide'],
+    note: 'Density applies to objects you spawn. Collision thickness resizes cloth, rope and net particles live.' },
+  { title: 'Interaction', sub: 'pointer tools', rows: ['strength', 'radius'], note: 'Scroll over the stage to change the radius.' },
+  { title: 'Shortcuts', sub: 'keyboard', closed: true, keys: [['Space', 'pause / resume'], ['. or S', 'single step'], ['R', 'reset scenario'], ['1 – 7', 'tools'], ['[ ]', 'brush radius'],
+    ['F P C V T K N G', 'toggle view layers'], ['H', 'hide readout'], ['right-drag', 'cut']] },
+];
+
+function el(tag, attrs, html) { const e = document.createElement(tag); if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); if (html !== undefined) e.innerHTML = html; return e; }
+function buildToolbar() {
+  const nav = $('tools');
+  const g1 = el('div', { class: 'tgroup', role: 'group', 'aria-label': 'Tools' }, '<em>tools</em>');
+  for (const t of TOOLS) {
+    const b = el('button', { class: 'tool', type: 'button', 'data-tool': t.id, 'aria-pressed': 'false', title: `${t.label} (${t.key})`, 'aria-label': `${t.label} tool` },
+      `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t.icon}"/></svg><span>${t.label}</span>`);
+    b.addEventListener('click', () => setTool(t.id));
+    g1.appendChild(b);
+  }
+  const g2 = el('div', { class: 'tgroup', role: 'group', 'aria-label': 'Spawn objects' }, '<em>spawn</em>');
+  for (const s of SPAWNS) {
+    const b = el('button', { class: 'tool', type: 'button', 'data-spawn': s.id, 'aria-pressed': 'false', title: `Spawn ${s.label.toLowerCase()}`, 'aria-label': `Spawn ${s.label.toLowerCase()}` },
+      `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.icon}"/></svg><span>${s.label}</span>`);
+    b.addEventListener('click', () => setTool('spawn', s.id));
+    g2.appendChild(b);
+  }
+  const opt = el('label', { class: 'spawnopt', title: 'Pin new ropes, cloth corners and balloon strings where they are created' }, '<input type="checkbox" id="pin-spawn" checked> pin new');
+  g2.appendChild(opt);
+  nav.appendChild(g1); nav.appendChild(g2);
+  $('pin-spawn').addEventListener('change', (e) => { ui.pinSpawn = e.target.checked; });
+}
+function setTool(id, spawn) {
+  ui.tool = id; if (spawn) ui.spawn = spawn;
+  endDrag(true);
+  document.querySelectorAll('#tools .tool').forEach(b => {
+    const on = b.dataset.tool ? b.dataset.tool === id : (id === 'spawn' && b.dataset.spawn === ui.spawn);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const def = id === 'spawn' ? SPAWNS.find(s => s.id === ui.spawn) : TOOLS.find(t => t.id === id);
+  const hint = $('hint'); hint.innerHTML = def.hint; hint.classList.remove('dim');
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => hint.classList.add('dim'), 6500);
+  canvas.style.cursor = id === 'grab' ? 'grab' : 'crosshair';
+  $('h-tool').textContent = TOOL_NAME(id);
+}
+function buildPanel() {
+  const root = $('scroll');
+  for (const sec of SECTIONS) {
+    const d = el('details', { class: 'sec' }); if (!sec.closed) d.open = true;
+    d.appendChild(el('summary', null, `<b>${sec.title}</b><i>${sec.sub}</i>`));
+    if (sec.chips) {
+      const box = el('div', { class: 'chips', role: 'group', 'aria-label': 'Visualization layers' });
+      for (const [id, label, key, col] of VIEWS) {
+        const l = el('label', { class: 'chip', style: `--c:${col}`, title: `Toggle ${label.toLowerCase()} (${key})` }, `<input type="checkbox" id="v-${id}" ${view[id] ? 'checked' : ''} aria-label="${label} view"><span>${label}</span>`);
+        box.appendChild(l);
+        l.querySelector('input').addEventListener('change', (e) => setView(id, e.target.checked));
+      }
+      d.appendChild(box);
+    }
+    if (sec.rows) {
+      const box = el('div', { class: 'rows' });
+      for (const id of sec.rows) {
+        if (id === '@gust') {
+          const r = el('div', { class: 'row', style: 'align-self:end' });
+          const b = el('button', { class: 'btn', type: 'button', id: 'btn-gust', title: 'Send a gust along the wind direction', style: 'grid-column:1/-1' }, '<span>Gust!</span>');
+          b.addEventListener('click', () => { wind.gust = Math.max(wind.gust, 500 + params.wind * 0.8); });
+          r.appendChild(b); box.appendChild(r); continue;
+        }
+        const c = CONTROLS[id];
+        if (c.check) {
+          const r = el('label', { class: 'row check', for: 'c-' + id }, `<input type="checkbox" id="c-${id}" ${params[id] ? 'checked' : ''}><span>${c.label}</span>`);
+          r.querySelector('input').addEventListener('change', (e) => setParam(id, e.target.checked ? 1 : 0));
+          box.appendChild(r); continue;
+        }
+        const r = el('div', { class: 'row' });
+        r.innerHTML = `<label for="c-${id}">${c.label}</label><output id="o-${id}" for="c-${id}"></output><input type="range" id="c-${id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${params[id]}" aria-label="${c.label}">`;
+        r.querySelector('input').addEventListener('input', (e) => setParam(id, parseFloat(e.target.value)));
+        box.appendChild(r);
+      }
+      d.appendChild(box);
+    }
+    if (sec.note) d.appendChild(el('p', { class: 'note' }, sec.note));
+    if (sec.keys) { const k = el('div', { class: 'keys' }); for (const [a, b] of sec.keys) k.innerHTML += `<kbd>${a}</kbd><span>${b}</span>`; d.appendChild(k); }
+    root.appendChild(d);
+  }
+}
+const DIAL = (deg) => `<svg class="dial" viewBox="0 0 12 12" style="transform:rotate(${deg}deg)"><path d="M1 6h9M7 3l3 3-3 3" fill="none" stroke="#cf4f2a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function syncControl(id) {
+  const c = CONTROLS[id], inp = $('c-' + id);
+  if (!inp) return;
+  if (c.check) { inp.checked = !!params[id]; return; }
+  inp.value = params[id];
+  inp.style.setProperty('--p', ((params[id] - c.min) / (c.max - c.min) * 100).toFixed(1) + '%');
+  $('o-' + id).innerHTML = c.fmt(params[id]) + (c.dial ? DIAL(params[id]) : '');
+}
+function setParam(id, v) {
+  const c = CONTROLS[id];
+  if (!c) return;
+  if (!c.check) v = clamp(v, c.min, c.max);
+  params[id] = v;
+  syncControl(id);
+  if (id === 'thickness') applyThickness();
+  if (id === 'iterations') $('h-iters').textContent = String(v | 0);
+  if (id === 'substeps') $('h-substeps').textContent = String(v | 0);
+}
+function syncAll() { for (const id in CONTROLS) syncControl(id); $('h-iters').textContent = String(params.iterations | 0); $('h-substeps').textContent = String(params.substeps | 0); }
+function setView(id, on) {
+  view[id] = !!on;
+  const cb = $('v-' + id); if (cb) cb.checked = view[id];
+  buildLegend();
+}
+function buildLegend() {
+  const L = $('legend'), rows = [];
+  const li = (col, text, dash) => `<div class="lg"><i style="background:${dash ? 'none' : col};${dash ? `border-top:2px dashed ${col};height:0` : ''}"></i>${text}</div>`;
+  if (view.stress) rows.push(`<div>strain ÷ tear limit</div><div class="bar"></div><div class="scale"><span>compressed</span><span>rest</span><span>tears</span></div>`);
+  if (view.constraints) rows.push(li('#34509c', 'structural / distance') + li('#1f8a7c', 'shear') + li('#d98a2b', 'bending') + li('#a03c96', 'attachment') + li('#0e8fb3', 'pressure (area)', 1) + li('#7a4a1e', 'rigid shape match', 1));
+  if (view.velocity) rows.push(li('#7fa7a0', 'velocity &lt; 120') + li('#34509c', '120 – 400') + li('#7a3fb0', '400 – 1000') + li('#d23a22', '&gt; 1000 u/s'));
+  if (view.contacts) rows.push(li('#e2692f', 'particle – particle') + li('#b58a1e', 'self-collision') + li('#8d4c80', 'particle – edge') + li('#c4161c', 'inside a closed body') + li('#1f7a70', 'static / boundary'));
+  if (view.particles) rows.push(li('rgba(39,34,28,.4)', 'collision radius'));
+  if (view.pins) rows.push(li('#c2187a', 'pinned point'));
+  if (view.grid) rows.push(li('rgba(14,143,179,.6)', 'occupied broad-phase cell') + li('#e2692f', 'large-particle query', 1));
+  L.innerHTML = rows.join('');
+  L.classList.toggle('on', rows.length > 0);
+}
+let toastTimer = 0, hintTimer = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); $('hint').classList.add('dim'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- scenarios & transport ---------- */
+let acc = 0, stepQueue = 0;      // stepQueue: single-step requests not yet executed (one per frame)
+function loadScenario(id, keepParams) {
+  const sc = buildScenario(id, idealWorldW());
+  if (!keepParams) { Object.assign(params, DEFAULTS, sc.params || {}); syncAll(); }
+  applyThickness();
+  fitCamera();
+  fx.length = 0; streaks.length = 0; acc = 0; ui.hover = -1; ui.drag = null; ui.trail.length = 0;
+  const idx = SCENARIOS.indexOf(sc) + 1;
+  $('scenario').value = sc.id;
+  $('scn-desc').textContent = sc.desc;
+  $('caption').innerHTML = `<b>FIG. ${idx}</b>${sc.fig}`;
+  $('h-scenario').textContent = sc.name.split(' — ')[0];
+  lastHud = 0;
+}
+function setPaused(p) {
+  ui.paused = p;
+  const b = $('btn-pause');
+  b.setAttribute('aria-pressed', p ? 'true' : 'false'); b.classList.toggle('paused', p);
+  b.querySelector('span').textContent = p ? 'Resume' : 'Pause';
+  b.querySelector('svg').innerHTML = p ? '<path d="M2.5 1l8 5-8 5z"/>' : '<path d="M2 1h3v10H2zM7 1h3v10H7z"/>';
+  const s = $('h-state'); s.textContent = p ? 'PAUSED' : 'RUNNING'; s.className = p ? 'paused' : 'run';
+  acc = 0;
+}
+
+/* ---------- pointer input ---------- */
+const pickDist = (e) => (e && e.pointerType === 'touch' ? 26 : 13) * px;
+function evWorld(e) { const r = canvas.getBoundingClientRect(); return [toWorldX(e.clientX - r.left), toWorldY(e.clientY - r.top)]; }
+function hoverUpdate(x, y, e) {
+  ui.mx = x; ui.my = y; ui.inside = true;
+  const t = ui.tool;
+  ui.hover = (t === 'grab' || t === 'pin' || t === 'erase') ? nearest(x, y, t === 'grab' ? Math.max(params.radius, pickDist(e)) : pickDist(e) * 1.5) : -1;
+}
+function startDrag(e) {
+  const [x, y] = evWorld(e);
+  const right = e.button === 2, tool = right && ui.tool !== 'force' ? 'cut' : ui.tool;
+  ui.down = true; ui.drag = { tool, x0: x, y0: y, x, y, lx: x, ly: y, moved: 0, shift: e.shiftKey || right, pick: pickDist(e), mode: null };
+  ptr.x = ptr.lx = x; ptr.y = ptr.ly = y;
+  hoverUpdate(x, y, e);
+  $('hint').classList.add('dim');
+  if (tool === 'grab') {
+    const n = grabAt(x, y, params.radius, ui.drag.pick);
+    if (!n) { const s = staticAt(x, y, ui.drag.pick * 0.5); if (s && !s.kin) { ptr.stat = s; ptr.sox = s.x - x; ptr.soy = s.y - y; } }
+    canvas.style.cursor = 'grabbing';
+  } else if (tool === 'pin') {
+    const i = nearest(x, y, ui.drag.pick * 1.5);
+    if (i >= 0) { ui.drag.mode = (FL[i] & F_PIN) ? 'unpin' : 'pin'; pinApply(i, ui.drag.mode); }
+  } else if (tool === 'cut') { ui.trail.length = 0; ui.trail.push({ x, y, t: performance.now() }); }
+  else if (tool === 'force') { ptr.force = ui.drag.shift ? -1 : 1; }
+  else if (tool === 'gust') { ptr.gust = true; const sp = 500 + 1500 * params.strength; ptr.gvx = (wind.s > 1 ? wind.dx : 1) * sp; ptr.gvy = (wind.s > 1 ? wind.dy : 0) * sp; ui.drag.gdx = ptr.gvx / sp; ui.drag.gdy = ptr.gvy / sp; }
+  else if (tool === 'erase') eraseAt(x, y, ui.drag.pick);
+}
+function pinApply(i, mode) {
+  const was = !!(FL[i] & F_PIN);
+  if (mode === 'pin' && !was) { pin(i); addFx({ k: 'ring', x: X[i], y: Y[i], r0: 14, r1: 4, life: 0.25, col: '#cf4f2a' }); }
+  else if (mode === 'unpin' && was) { unpin(i); addFx({ k: 'ring', x: X[i], y: Y[i], r0: 4, r1: 16, life: 0.3, col: '#34509c' }); }
+  else return;
+  world.stats.pins += mode === 'pin' ? 1 : -1;
+}
+function moveDrag(x, y, e) {
+  const d = ui.drag;
+  if (!d) return;
+  d.moved += Math.hypot(x - d.x, y - d.y);
+  const ox = d.x, oy = d.y;
+  d.x = x; d.y = y;
+  if (d.tool === 'grab') {
+    ptr.x = x; ptr.y = y;
+    if (ptr.stat) { const s = ptr.stat; s.x = x + ptr.sox; s.y = y + ptr.soy; if (s.osc) { s.x0 = s.x; s.y0 = s.y; } staticAABB(s); }
+  } else if (d.tool === 'pin') {
+    if (d.mode) { const i = nearest(x, y, d.pick * 1.2); if (i >= 0) pinApply(i, d.mode); }
+  } else if (d.tool === 'cut') {
+    cutSegment(ox, oy, x, y);
+    ui.trail.push({ x, y, t: performance.now() }); if (ui.trail.length > 80) ui.trail.shift();
+  } else if (d.tool === 'force') { ptr.x = x; ptr.y = y; }
+  else if (d.tool === 'gust') {
+    ptr.x = x; ptr.y = y;
+    const mx = x - ox, my = y - oy, m = Math.hypot(mx, my);
+    if (m > 0.5) { d.gdx += (mx / m - d.gdx) * 0.25; d.gdy += (my / m - d.gdy) * 0.25; const q = Math.hypot(d.gdx, d.gdy) || 1, sp = 500 + 1500 * params.strength; ptr.gvx = d.gdx / q * sp; ptr.gvy = d.gdy / q * sp; }
+  }
+}
+function endDrag(cancel) {
+  const d = ui.drag;
+  ui.down = false; ui.drag = null;
+  ptr.grabs.length = 0; ptr.stat = null; ptr.force = 0; ptr.gust = false;
+  canvas.style.cursor = ui.tool === 'grab' ? 'grab' : 'crosshair';
+  if (!d || cancel) return;
+  if (d.tool === 'impulse') {
+    const dx = d.x - d.x0, dy = d.y - d.y0, m = Math.hypot(dx, dy);
+    if (m < 8 * px) {
+      applyImpulse(d.x0, d.y0, 0, 0, params.radius * 1.6, 400 + 1900 * params.strength);
+      addFx({ k: 'ring', x: d.x0, y: d.y0, r0: 6, r1: params.radius * 1.6, life: 0.4, col: '#cf4f2a', w: 3 });
+      addFx({ k: 'ring', x: d.x0, y: d.y0, r0: 2, r1: params.radius * 1.0, life: 0.5, col: INK, w: 1.4 });
+    } else {
+      const sp = Math.min(m * 9, 3200) * (0.35 + 0.65 * params.strength);
+      applyImpulse(d.x0, d.y0, dx / m * sp, dy / m * sp, params.radius, 0);
+      addFx({ k: 'arrow', x: d.x0, y: d.y0, dx, dy, life: 0.35 });
+      addFx({ k: 'ring', x: d.x0, y: d.y0, r0: params.radius, r1: params.radius * 1.25, life: 0.3, col: '#cf4f2a' });
+    }
+  } else if (d.tool === 'spawn') spawnFromDrag(d);
+}
+function eraseAt(x, y, pick) {
+  const i = nearest(x, y, pick * 1.3);
+  let b = i >= 0 ? world.bodies[PB[i]] : bodyAt(x, y);
+  if (b) {
+    bodyAABB(b);
+    addFx({ k: 'ring', x: (b.minx + b.maxx) / 2, y: (b.miny + b.maxy) / 2, r0: Math.max(b.maxx - b.minx, b.maxy - b.miny) / 2, r1: 4, life: 0.3, col: INK });
+    removeBody(b); ui.hover = -1; measure(); return true;
+  }
+  const s = staticAt(x, y, pick * 0.5);
+  if (s) { world.statics.splice(world.statics.indexOf(s), 1); addFx({ k: 'ring', x: s.x, y: s.y, r0: 30, r1: 4, life: 0.3, col: INK }); return true; }
+  return false;
+}
+function spawnFromDrag(d) {
+  const dx = d.x - d.x0, dy = d.y - d.y0, m = Math.hypot(dx, dy), click = m < 9 * px;
+  const x0 = Math.min(d.x0, d.x), y0 = Math.min(d.y0, d.y), w = Math.abs(dx), h = Math.abs(dy);
+  const dens = params.density, kind = ui.spawn, Wd = world.W, Hd = world.H;
+  let made = null, cx = d.x0, cy = d.y0;
+  if (kind === 'rope') {
+    const ax = d.x0, ay = d.y0, bx = click ? d.x0 : d.x, by = click ? Math.min(Hd - 20, d.y0 + 220) : d.y;
+    const aHit = nearest(ax, ay, d.pick), bHit = click ? -1 : nearest(bx, by, d.pick);
+    made = ropeLine(ax, ay, bx, by, { density: dens, style: { type: 'rope', color: C.rope }, pinA: aHit < 0 && ui.pinSpawn });
+    if (made) {
+      if (aHit >= 0) { const B = world.bodies[PB[aHit]]; addJoint(made, 0, B, aHit - B.start, { touch: true, rest: 0, draw: 'none', tearScale: 1.6 }); }
+      if (bHit >= 0) { const B = world.bodies[PB[bHit]]; addJoint(made, made.count - 1, B, bHit - B.start, { touch: true, rest: 0, draw: 'none', tearScale: 1.6 }); }
+    }
+  } else if (kind === 'cloth') {
+    const cw = click ? 180 : clamp(w, 36, 900), chh = click ? 156 : clamp(h, 36, 700), sx = click ? d.x0 - 90 : x0, sy = click ? d.y0 : y0;
+    const col = nextColor(), pats = ['plain', 'stripeV', 'check', 'stripeH'], pat = pats[colorTick % 4];
+    made = cloth(sx, sy, cw, chh, { density: 0.7 * dens, style: { colors: [col, C.cream], pattern: pat, band: 2 }, pin: ui.pinSpawn ? ((c, r, n) => r === 0 && (c % 5 === 0 || c === n - 1)) : null });
+    cx = sx + cw / 2; cy = sy + chh / 2;
+  } else if (kind === 'ball') {
+    made = makeBall(d.x0, d.y0, click ? 22 : clamp(m, 8, 80), { density: dens, style: { type: dens >= 3 ? 'iron' : 'rubber', color: nextColor() } });
+  } else if (kind === 'jelly') {
+    const jw = click ? 100 : clamp(w, 40, 320), jh = click ? 100 : clamp(h, 40, 320), sx = click ? d.x0 - 50 : x0, sy = click ? d.y0 - 50 : y0;
+    made = jelly(sx, sy, jw, jh, { density: dens, style: { color: nextColor() } });
+    cx = sx + jw / 2; cy = sy + jh / 2;
+  } else if (kind === 'blob') {
+    made = blob(d.x0, d.y0, click ? 44 : clamp(m, 22, 110), { density: 1.1 * dens, style: { color: nextColor(), type: 'blob' } });
+  } else if (kind === 'balloon') {
+    const r = click ? 40 : clamp(m, 22, 90), str = Math.min(150, Hd - (d.y0 + r) - 16);
+    const o = balloon(d.x0, d.y0, r, { style: { color: nextColor(), type: 'balloon' }, string: str > 30 ? str : 0, anchor: ui.pinSpawn });
+    made = o && o.b;
+  } else if (kind === 'crate') {
+    const cw = click ? 70 : clamp(w, 28, 320), chh = click ? 70 : clamp(h, 28, 320);
+    cx = click ? d.x0 : x0 + cw / 2; cy = click ? d.y0 : y0 + chh / 2;
+    made = makeCrate(cx, cy, cw, chh, 0, { density: dens, style: { color: colorTick++ % 2 ? C.sand : C.wood } });
+  } else if (kind === 'peg') {
+    made = stCircle(d.x0, d.y0, click ? 32 : clamp(m, 10, 170), { deco: 'user' });
+  } else if (kind === 'beam') {
+    made = click ? stCap(d.x0 - 80, d.y0, d.x0 + 80, d.y0, 9, { deco: 'user' }) : stCap(d.x0, d.y0, d.x, d.y, 9, { deco: 'user' });
+  }
+  if (!made) { toast(`Particle budget reached (${MAX_PARTICLES}) — erase something or reset.`); return; }
+  if (kind === 'peg' || kind === 'beam') evictFrom(made);
+  addFx({ k: 'ring', x: cx, y: cy, r0: 8, r1: 46, life: 0.35, col: '#1f7a70' });
+  measure();
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 && e.button !== 2) return;
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointers may not be capturable */ }
+  canvas.focus({ preventScroll: true });
+  if (ui.down) endDrag(true);
+  ui.pointerId = e.pointerId;
+  startDrag(e);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (ui.down && e.pointerId !== ui.pointerId) return;
+  const list = ui.down && e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  const r = canvas.getBoundingClientRect();
+  if (list && list.length > 1) for (const c of list) moveDrag(toWorldX(c.clientX - r.left), toWorldY(c.clientY - r.top), e);
+  const x = toWorldX(e.clientX - r.left), y = toWorldY(e.clientY - r.top);
+  if (ui.down && !(list && list.length > 1)) moveDrag(x, y, e);
+  hoverUpdate(x, y, e);
+});
+const pointerEnd = (e) => { if (ui.down && e.pointerId === ui.pointerId) { const [x, y] = evWorld(e); if (e.type === 'pointerup') moveDrag(x, y, e); endDrag(e.type !== 'pointerup'); } };
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('pointerleave', () => { if (!ui.down) { ui.inside = false; ui.hover = -1; } });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); setParam('radius', Math.round(params.radius * (e.deltaY > 0 ? 0.9 : 1.1) + (e.deltaY > 0 ? -1 : 1))); }, { passive: false });
+
+/* ---------- tool feedback drawn over the scene ---------- */
+function drawToolOverlay(dt) {
+  setWorldTransform(ctx);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const d = ui.drag, t = d ? d.tool : ui.tool, x = ui.mx, y = ui.my, now = performance.now();
+  // cut trail
+  if (ui.trail.length > 1) {
+    const tr = ui.trail;
+    while (tr.length && now - tr[0].t > 260) tr.shift();
+    for (let q = 1; q < tr.length; q++) {
+      const a = 1 - (now - tr[q].t) / 260;
+      ctx.strokeStyle = `rgba(207,79,42,${0.85 * a})`; ctx.lineWidth = (0.6 + 3.2 * a) * px;
+      ctx.beginPath(); ctx.moveTo(tr[q - 1].x, tr[q - 1].y); ctx.lineTo(tr[q].x, tr[q].y); ctx.stroke();
+    }
+  }
+  if (!ui.inside && !d) return;
+  const dash = [5 * px, 4 * px];
+  ctx.lineWidth = 1.4 * px;
+  if (t === 'grab' || t === 'impulse' || t === 'force' || t === 'gust') {
+    const R0 = params.radius * (t === 'force' ? 3 : t === 'gust' ? 1.8 : 1);
+    const bx = t === 'impulse' && d ? d.x0 : x, by = t === 'impulse' && d ? d.y0 : y;
+    ctx.setLineDash(dash); ctx.strokeStyle = d ? 'rgba(207,79,42,0.95)' : 'rgba(39,34,28,0.55)';
+    ctx.beginPath(); ctx.arc(bx, by, R0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (t === 'force' && d) {
+      const ph = (now / 700) % 1, dir = ptr.force > 0 ? 1 - ph : ph;
+      ctx.strokeStyle = `rgba(52,80,156,${0.7 * (ptr.force > 0 ? ph : 1 - ph)})`; ctx.beginPath(); ctx.arc(x, y, R0 * dir, 0, TAU); ctx.stroke();
+    }
+    if (t === 'gust' && d) {
+      const sp = Math.hypot(ptr.gvx, ptr.gvy) || 1, ux = ptr.gvx / sp, uy = ptr.gvy / sp;
+      ctx.strokeStyle = 'rgba(52,80,156,0.85)'; ctx.lineWidth = 2 * px; ctx.beginPath();
+      for (let k = -1; k <= 1; k++) {
+        const ox = -uy * k * R0 * 0.4, oy = ux * k * R0 * 0.4, ph = ((now / 260 + k * 0.37) % 1 + 1) % 1, a = -R0 * 0.6 + ph * R0 * 1.2;
+        ctx.moveTo(x + ox + ux * a, y + oy + uy * a); ctx.lineTo(x + ox + ux * (a + R0 * 0.3), y + oy + uy * (a + R0 * 0.3));
+      }
+      ctx.stroke();
+    }
+    if (t === 'impulse' && d && d.moved > 8 * px) {
+      const ax = d.x - d.x0, ay = d.y - d.y0, m = Math.hypot(ax, ay) || 1, ux = ax / m, uy = ay / m, h = 11 * px;
+      ctx.strokeStyle = '#cf4f2a'; ctx.lineWidth = 2.6 * px; ctx.beginPath(); ctx.moveTo(d.x0, d.y0); ctx.lineTo(d.x, d.y);
+      ctx.moveTo(d.x - ux * h - uy * h * 0.6, d.y - uy * h + ux * h * 0.6); ctx.lineTo(d.x, d.y); ctx.lineTo(d.x - ux * h + uy * h * 0.6, d.y - uy * h - ux * h * 0.6); ctx.stroke();
+    }
+  }
+  if (t === 'grab' && d && ptr.grabs.length) {
+    const g = ptr.grabs;
+    ctx.strokeStyle = 'rgba(207,79,42,0.55)'; ctx.lineWidth = 1 * px; ctx.beginPath();
+    const stride = Math.max(1, Math.floor(g.length / 24));
+    for (let q = 0; q < g.length; q += stride) { ctx.moveTo(ptr.x, ptr.y); ctx.lineTo(X[g[q].i], Y[g[q].i]); }
+    ctx.stroke();
+    const m = g[g.length - 1].i;
+    ctx.strokeStyle = '#cf4f2a'; ctx.lineWidth = 2 * px; ctx.beginPath(); ctx.arc(X[m], Y[m], Math.max(R[m] > R_SMALL ? R[m] + 3 * px : 7 * px, 6 * px), 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#cf4f2a'; ctx.beginPath(); ctx.arc(ptr.x, ptr.y, 3 * px, 0, TAU); ctx.fill();
+  } else if ((t === 'grab' || t === 'pin' || t === 'erase') && ui.hover >= 0 && ui.hover < N && !d) {
+    const i = ui.hover;
+    if (t === 'erase') {
+      const b = world.bodies[PB[i]];
+      ctx.strokeStyle = '#c4161c'; ctx.setLineDash(dash); ctx.strokeRect(b.minx - 4 * px, b.miny - 4 * px, b.maxx - b.minx + 8 * px, b.maxy - b.miny + 8 * px); ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = t === 'pin' ? ((FL[i] & F_PIN) ? '#34509c' : '#cf4f2a') : 'rgba(39,34,28,0.8)'; ctx.lineWidth = 1.8 * px;
+      ctx.beginPath(); ctx.arc(X[i], Y[i], R[i] > R_SMALL ? R[i] + 3 * px : 7 * px, 0, TAU); ctx.stroke();
+    }
+  }
+  if (t === 'pin' || t === 'cut' || t === 'erase') {
+    ctx.strokeStyle = 'rgba(39,34,28,0.7)'; ctx.lineWidth = 1.2 * px; ctx.beginPath();
+    ctx.moveTo(x - 9 * px, y); ctx.lineTo(x - 3 * px, y); ctx.moveTo(x + 3 * px, y); ctx.lineTo(x + 9 * px, y);
+    ctx.moveTo(x, y - 9 * px); ctx.lineTo(x, y - 3 * px); ctx.moveTo(x, y + 3 * px); ctx.lineTo(x, y + 9 * px); ctx.stroke();
+  }
+  if (t === 'spawn') {
+    const k = ui.spawn, click = !d || d.moved < 9 * px;
+    const ax = d ? d.x0 : x, ay = d ? d.y0 : y, bx = d ? d.x : x, by = d ? d.y : y, m = Math.hypot(bx - ax, by - ay);
+    ctx.strokeStyle = 'rgba(31,122,112,0.95)'; ctx.fillStyle = 'rgba(31,122,112,0.12)'; ctx.lineWidth = 1.6 * px; ctx.setLineDash(dash);
+    ctx.beginPath();
+    if (k === 'rope') { ctx.moveTo(ax, ay); if (click) ctx.lineTo(ax, Math.min(world.H - 20, ay + 220)); else ctx.lineTo(bx, by); ctx.stroke(); }
+    else if (k === 'cloth') { if (click) ctx.rect(ax - 90, ay, 180, 156); else ctx.rect(Math.min(ax, bx), Math.min(ay, by), clamp(Math.abs(bx - ax), 36, 900), clamp(Math.abs(by - ay), 36, 700)); ctx.fill(); ctx.stroke(); }
+    else if (k === 'ball') { ctx.arc(ax, ay, click ? 22 : clamp(m, 8, 80), 0, TAU); ctx.fill(); ctx.stroke(); }
+    else if (k === 'jelly') { if (click) ctx.rect(ax - 50, ay - 50, 100, 100); else ctx.rect(Math.min(ax, bx), Math.min(ay, by), clamp(Math.abs(bx - ax), 40, 320), clamp(Math.abs(by - ay), 40, 320)); ctx.fill(); ctx.stroke(); }
+    else if (k === 'blob') { ctx.arc(ax, ay, click ? 44 : clamp(m, 22, 110), 0, TAU); ctx.fill(); ctx.stroke(); }
+    else if (k === 'balloon') { const r = click ? 40 : clamp(m, 22, 90); ctx.arc(ax, ay, r, 0, TAU); ctx.fill(); ctx.moveTo(ax, ay + r); ctx.lineTo(ax, Math.min(world.H - 16, ay + r + 150)); ctx.stroke(); }
+    else if (k === 'crate') { if (click) ctx.rect(ax - 35, ay - 35, 70, 70); else ctx.rect(Math.min(ax, bx), Math.min(ay, by), clamp(Math.abs(bx - ax), 28, 320), clamp(Math.abs(by - ay), 28, 320)); ctx.fill(); ctx.stroke(); }
+    else if (k === 'peg') { ctx.arc(ax, ay, click ? 32 : clamp(m, 10, 170), 0, TAU); ctx.fill(); ctx.stroke(); }
+    else if (k === 'beam') { ctx.lineWidth = 18; ctx.setLineDash([]); ctx.strokeStyle = 'rgba(31,122,112,0.3)'; if (click) { ctx.moveTo(ax - 80, ay); ctx.lineTo(ax + 80, ay); } else { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); } ctx.stroke(); }
+    ctx.setLineDash([]);
+    if (ui.pinSpawn && (k === 'rope' || k === 'balloon')) { const py = k === 'balloon' ? Math.min(world.H - 16, ay + (click ? 40 : clamp(m, 22, 90)) + 150) : ay; ctx.fillStyle = '#cf4f2a'; ctx.beginPath(); ctx.arc(ax, py, 3.5 * px, 0, TAU); ctx.fill(); }
+  }
+}
+
+/* ---------- readout ---------- */
+let lastHud = 0, fpsAcc = 0, fpsN = 0, costAcc = 0, costN = 0, stepsAcc = 0;
+const frameHist = new Float32Array(106); let frameHead = 0;
+const fmtInt = (n) => n.toLocaleString('en-US');
+const fmtBig = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'k' : fmtInt(n);
+function updateHud(now, dtReal, cost, steps) {
+  fpsAcc += dtReal; fpsN++; if (steps) { costAcc += cost; costN += steps; } stepsAcc += steps;
+  frameHist[frameHead] = dtReal * 1000; frameHead = (frameHead + 1) % frameHist.length;
+  if (now - lastHud < 240) return;
+  const st = world.stats;
+  $('h-fps').textContent = fpsN ? (fpsN / fpsAcc).toFixed(0) : '–';
+  $('h-particles').textContent = fmtInt(N);
+  $('h-constraints').textContent = fmtInt(st.constraints);
+  $('h-pairs').textContent = `${fmtBig(st.contacts)} / ${fmtBig(st.candidates)}`;
+  $('h-iters').textContent = String(params.iterations | 0);
+  $('h-substeps').textContent = String(params.substeps | 0);
+  const err = $('h-error');
+  err.textContent = (st.maxErr * 100).toFixed(1) + '%';
+  err.classList.toggle('warn', st.maxErr > (params.tear - 1) * 0.7);
+  $('h-tool').textContent = TOOL_NAME(ui.tool);
+  if (costN) perf.sim = costAcc / costN;
+  const hc = $('h-cost'); hc.textContent = `${costN ? (costAcc / costN).toFixed(1) : '0.0'} + ${perf.draw.toFixed(1)} ms`;
+  hc.classList.toggle('warn', slowTold); hc.title = slowTold ? 'The step no longer fits in a frame: the world runs in slow motion' : '';
+  lastHud = now; fpsAcc = 0; fpsN = 0; costAcc = 0; costN = 0; stepsAcc = 0;
+  const sp = $('spark');
+  if (sp.offsetParent) {
+    const c = sp.getContext('2d'), w = sp.width, h = sp.height;
+    c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(39,34,28,0.3)'; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(0, h - 16.7 * h / 40); c.lineTo(w, h - 16.7 * h / 40); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = '#cf4f2a'; c.lineWidth = 1.2; c.beginPath();
+    for (let q = 0; q < frameHist.length; q++) { const v = frameHist[(frameHead + q) % frameHist.length], yy = h - Math.min(v, 40) * h / 40; if (q === 0) c.moveTo(0, yy); else c.lineTo(q * 2, yy); }
+    c.stroke();
+  }
+}
+
+/* ---------- main loop ---------- */
+let lastT = 0, slowT = 0, fastT = 0, slowTold = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dtReal = Math.min(0.1, lastT ? (now - lastT) / 1000 : 1 / 60);
+  lastT = now;
+  const dt = params.dtms / 1000;
+  let steps = 0, cost = 0;
+  if (!ui.paused) {
+    acc += dtReal * params.timeScale;
+    const t0 = performance.now();
+    while (acc >= dt && steps < 5) {
+      if (scenario.tick) scenario.tick(world.W, world.H);
+      step(dt); acc -= dt; steps++;
+      if (performance.now() - t0 > 28) break;
+    }
+    if (acc > dt) acc = 0;                                    // drop backlog instead of spiralling
+    cost = performance.now() - t0;
+  } else if (stepQueue > 0) {
+    stepQueue--;
+    const t0 = performance.now();
+    if (scenario.tick) scenario.tick(world.W, world.H);
+    step(dt); steps = 1; cost = performance.now() - t0;
+  } else if (ptr.grabs.length) {                              // editing while paused: move grabbed points directly
+    for (const g of ptr.grabs) { const i = g.i; if (g.w > 0.5 || W[i] === 0) { X[i] = PX[i] = ptr.x + g.ox; Y[i] = PY[i] = ptr.y + g.oy; VX[i] = VY[i] = 0; } }
+    for (const b of world.bodies) if (b.rigid) solveRigid(b);
+    measure();
+  }
+  if (!ui.paused) stepQueue = 0;
+  if (world.exploded) { toast('Solver diverged — the scenario was rebuilt.'); loadScenario(scenario.id, true); }
+  // sustained overload: say so once instead of silently running in slow motion
+  if (!ui.paused && cost > 40) { slowT += dtReal; fastT = 0; if (slowT > 3 && !slowTold) { slowTold = true; toast('Running slower than real time — erase something, reset, or lower substeps / iterations.'); } }
+  else { fastT += dtReal; if (fastT > 3) { slowT = 0; slowTold = false; } }
+  render(dtReal);
+  updateHud(now, dtReal, cost, steps);
+}
+
+/* ---------- wiring ---------- */
+function init() {
+  if (!ctx) { const f = $('fatal'); f.style.display = 'flex'; f.textContent = 'This browser cannot create a 2D canvas context, so the simulation cannot be drawn.'; return; }
+  makeTiles(); hatchPat = ctx.createPattern(hatchTile, 'repeat');
+  buildToolbar(); buildPanel();
+  const sel = $('scenario');
+  SCENARIOS.forEach((s, i) => sel.appendChild(el('option', { value: s.id }, `${i + 1}. ${s.name}`)));
+  sel.addEventListener('change', () => { loadScenario(sel.value, false); canvas.focus({ preventScroll: true }); });
+  $('btn-pause').addEventListener('click', () => setPaused(!ui.paused));
+  $('btn-step').addEventListener('click', () => { if (!ui.paused) setPaused(true); stepQueue++; });
+  $('btn-reset').addEventListener('click', () => loadScenario(scenario.id, true));
+  $('btn-defaults').addEventListener('click', () => { Object.assign(params, DEFAULTS, scenario.params || {}); syncAll(); applyThickness(); toast('Parameters restored to this scenario’s defaults.'); });
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target && e.target.tagName, typing = tag === 'INPUT' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'SUMMARY';
+    const k = e.key;
+    if (k === ' ') { if (typing && tag !== 'INPUT') return; e.preventDefault(); setPaused(!ui.paused); return; }
+    if (tag === 'SELECT') return;
+    if (k === '.' || k === 's' || k === 'S') { if (!ui.paused) setPaused(true); stepQueue++; }
+    else if (k === 'r' || k === 'R') loadScenario(scenario.id, true);
+    else if (k >= '1' && k <= '7') setTool(TOOLS[+k - 1].id);
+    else if (k === '[') setParam('radius', params.radius - 5);
+    else if (k === ']') setParam('radius', params.radius + 5);
+    else if (k === 'h' || k === 'H') { const h = $('hud'); h.style.display = h.style.display === 'none' ? '' : 'none'; fitCamera(); }
+    else { const v = VIEWS.find(q => q[2].toLowerCase() === k.toLowerCase()); if (v) setView(v[0], !view[v[0]]); }
+  });
+  resize();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resize()).observe(stage);
+  window.addEventListener('resize', resize);
+  syncAll(); setTool('grab'); buildLegend();
+  loadScenario('showcase', false);
+  setPaused(false);
+  requestAnimationFrame(frame);
+}
+
+/* read-only inspection hooks for automated checks: everything here returns copies, nothing in the app depends on it */
+window.TENSILE = {
+  get params() { return Object.assign({}, params); },
+  get view() { return Object.assign({}, view); },
+  scenarios: SCENARIOS.map(s => s.id),
+  stats: () => Object.assign({ particles: N, time: world.time, steps: world.steps, paused: ui.paused, tool: ui.tool, spawn: ui.spawn, dragging: !!ui.drag, grabbed: ptr.grabs.length, scenario: scenario.id, worldW: world.W, worldH: world.H,
+    bodies: world.bodies.length, statics: world.statics.length, joints: world.joints.filter(j => j.alive).length }, world.stats),
+  toClient: (wx, wy) => { const r = canvas.getBoundingClientRect(); return [r.left + cam.ox + wx * cam.s, r.top + cam.oy + wy * cam.s]; },
+  toWorld: (cx, cy) => { const r = canvas.getBoundingClientRect(); return [toWorldX(cx - r.left), toWorldY(cy - r.top)]; },
+  particle: (i) => ({ x: X[i], y: Y[i], vx: VX[i], vy: VY[i], r: R[i], m: M[i], pinned: !!(FL[i] & F_PIN), body: PB[i] }),
+  bodies: () => world.bodies.map(b => { bodyAABB(b); return { kind: b.kind, start: b.start, count: b.count, constraints: b.nC, alive: b.nAlive, cells: b.grid ? b.grid.cellsAlive : 0, cols: b.grid ? b.grid.cols : 0, rows: b.grid ? b.grid.rows : 0,
+    popped: b.popped, intact: b.intact, minx: b.minx, miny: b.miny, maxx: b.maxx, maxy: b.maxy, style: b.style.type || b.style.pattern || '' }; }),
+  camera: () => Object.assign({}, cam),
+  perf: () => Object.assign({}, perf),
+};
+init();
+})();
+</script>
+</body>
+</html>

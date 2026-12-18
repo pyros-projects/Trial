@@ -12,6 +12,7 @@ import re
 import shutil
 import sys
 import tempfile
+from datetime import date
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,10 @@ from gallery import server
 from gallery.demos import DEMO_PATH, DEMO_CSP, demo_file, validate_static_html
 from gallery.videos import load_video_experiments, video_prompt_file
 
-STATIC_FILES = ("index.html", "app.js", "appsettings.json", "styles.css", "favicon.svg", "logo-mark.svg", "deep-swe-snapshot.png")
+STATIC_FILES = (
+    "index.html", "app.js", "appsettings.json", "styles.css", "favicon.svg", "logo-mark.svg",
+    "deep-swe-snapshot.png", "icons.svg", "geist.woff2", "geist-mono.woff2", "licenses.txt",
+)
 CATALOG_FIELDS = ("id", "title", "category", "icon", "description", "look_for", "track", "artifact_type", "rubric")
 # Existing settings without siteUrl keep using the established public origin.
 DEFAULT_SITE_URL = "https://trial-by-pyro.netlify.app"
@@ -147,17 +151,24 @@ def share_settings(root: Path, artifact_origin: str | None = None) -> tuple[str,
     labels = {}
     models = settings.get("models", [])
     if isinstance(models, list):
-        for model in models:
+        # Match the gallery. Ties and undated entries retain their configured order.
+        def release(model):
+            value = model.get("releaseDate") if isinstance(model, dict) else None
+            if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                try:
+                    return date.fromisoformat(value)
+                except ValueError:
+                    pass
+            return date.min
+
+        for model in sorted(models, key=release, reverse=True):
             if isinstance(model, dict) and isinstance(model.get("key"), str) and isinstance(model.get("label"), str) and model["label"].strip():
                 labels.setdefault(model["key"], model["label"])
     return site_origin, artifact_origin, labels
 
 
-def social_page(title: str, description: str, canonical: str, viewer: str, *,
-                image: str | None, image_alt: str, link_text: str, title_icon: str = "") -> str:
-    """Keep initial crawler metadata and an escaped browser handoff in one page."""
+def social_tags(title: str, description: str, canonical: str, image: str | None, image_alt: str) -> str:
     metadata = [
-        ("name", "description", description),
         ("property", "og:type", "website"),
         ("property", "og:site_name", "Trial - a Vibe Benchmark"),
         ("property", "og:title", title),
@@ -172,7 +183,35 @@ def social_page(title: str, description: str, canonical: str, viewer: str, *,
             ("property", "og:image", image), ("property", "og:image:alt", image_alt),
             ("name", "twitter:image", image), ("name", "twitter:image:alt", image_alt),
         ])
-    tags = "\n".join(f'<meta {attribute}="{key}" content="{escape(value, quote=True)}">' for attribute, key, value in metadata)
+    return "\n".join(f'<meta {attribute}="{key}" content="{escape(value, quote=True)}">' for attribute, key, value in metadata)
+
+
+def gallery_preview(stage: Path, origin: str, data: dict[str, Any]) -> None:
+    """Reuse the first available prompt comparison when sharing the gallery."""
+    index = stage / "index.html"
+    content = index.read_text(encoding="utf-8")
+    marker = "<!-- public-preview -->"
+    if marker not in content:
+        return
+    image = None
+    alt = ""
+    for task in data["catalog"]:
+        preview = stage / "comparisons" / f"{task['id']}.jpg"
+        if preview.is_file():
+            image = origin + "/comparisons/" + quote(preview.name, safe="")
+            alt = f"Model submissions for {task['title']}"
+            break
+    summary = data["summary"]
+    description = (f"{summary['runs']} builds · {summary['models']} models · {len(data['catalog'])} prompts. "
+                   "Run the apps, compare models on the same brief and download the source.")
+    tags = social_tags("Trial — A Vibe Benchmark by Pyro", description, origin + "/", image, alt)
+    index.write_text(content.replace(marker, tags, 1), encoding="utf-8")
+
+
+def social_page(title: str, description: str, canonical: str, viewer: str, *,
+                image: str | None, image_alt: str, link_text: str, title_icon: str = "") -> str:
+    """Keep initial crawler metadata and an escaped browser handoff in one page."""
+    tags = social_tags(title, description, canonical, image, image_alt)
     # JSON quotes the script string; escaping '<' also protects the script boundary.
     redirect = json.dumps(viewer, ensure_ascii=True).replace("<", "\\u003c")
     decoration = f'<span class="prompt-icon" aria-hidden="true">{escape(title_icon)}</span> ' if title_icon else ""
@@ -182,6 +221,7 @@ def social_page(title: str, description: str, canonical: str, viewer: str, *,
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
+<meta name="description" content="{escape(description, quote=True)}">
 <link rel="canonical" href="{escape(canonical, quote=True)}">
 {tags}
 </head>
@@ -316,7 +356,15 @@ def collection_image(stage: Path, title: str, candidates: list[tuple[str, str, s
     if not panels:
         return fallback
 
-    def font(size: int):
+    def font(size: int, weight: int = 400, *, mono: bool = False):
+        # Some Pillow / FreeType builds lack WOFF2 support. Preserve the
+        # standard-font fallback for those machines and older exports.
+        try:
+            face = ImageFont.truetype(str(stage / ("geist-mono.woff2" if mono else "geist.woff2")), size)
+            face.set_variation_by_axes([weight])
+            return face
+        except (AttributeError, OSError, ValueError):
+            pass
         for name in ("DejaVuSans.ttf", "Arial.ttf"):
             try:
                 return ImageFont.truetype(name, size)
@@ -325,11 +373,11 @@ def collection_image(stage: Path, title: str, candidates: list[tuple[str, str, s
         return ImageFont.load_default(size=size)
 
     try:
-        title_font, label_font, small_font = font(44), font(22), font(20)
+        title_font, label_font, small_font = font(47, 610), font(23, 540), font(19, mono=True)
     except (OSError, TypeError):
         # Older Pillow versions without a scalable bundled font still get an image.
         return fallback
-    canvas = image_module.new("RGB", (1200, 630), "#151713")
+    canvas = image_module.new("RGB", (1200, 630), "#101011")
     draw = ImageDraw.Draw(canvas)
     symbol_path = {
         "win32": Path(os.environ.get("WINDIR") or "C:/Windows") / "Fonts/seguisym.ttf",
@@ -357,7 +405,7 @@ def collection_image(stage: Path, title: str, candidates: list[tuple[str, str, s
             left, top, right, bottom = candidate.getbbox(icon)
             cap = face.getbbox("M")
             y = position[1] + cap[1] + ((cap[3] - cap[1]) - (bottom - top)) / 2
-            draw.text((position[0], y), icon, font=candidate, fill="#e48b69", anchor="lt")
+            draw.text((position[0], y), icon, font=candidate, fill="#ff7148", anchor="lt")
             return right - left + 12
         return 0
 
@@ -369,21 +417,23 @@ def collection_image(stage: Path, title: str, candidates: list[tuple[str, str, s
             value = value[:-1]
         return value.rstrip() + "..."
 
-    draw.rectangle((48, 42, 79, 47), fill="#e48b69")
-    draw.text((93, 29), banner, font=small_font, fill="#d6b5a2")
-    inset = prompt_icon((48, 89), title_icon, title_font)
-    draw.text((48 + inset, 89), fit(title, title_font, 1104 - inset), font=title_font, fill="#f4eee3")
-    draw.text((48, 168), counts, font=label_font, fill="#b9bdaf")
+    # Match the two strokes of the gallery's logo-mark.svg.
+    draw.polygon([(48, 57), (60, 31), (67, 31), (55, 57)], fill="#ff774f")
+    draw.polygon([(63, 61), (74, 37), (81, 37), (70, 61)], fill="#ff774f")
+    draw.text((96, 32), banner, font=small_font, fill="#c6c6ca")
+    inset = prompt_icon((48, 87), title_icon, title_font)
+    draw.text((48 + inset, 87), fit(title, title_font, 1104 - inset), font=title_font, fill="#f5f5f5")
+    draw.text((48, 159), counts, font=label_font, fill="#aaaab1")
     width = min(560, (1104 - 18 * (len(panels) - 1)) // len(panels))
     start = (1200 - width * len(panels) - 18 * (len(panels) - 1)) // 2
     for index, (label, screenshot, icon) in enumerate(panels):
         left = start + index * (width + 18)
-        draw.rounded_rectangle((left, 237, left + width, 557), radius=12, fill="#242720", outline="#3c4135")
+        draw.rounded_rectangle((left, 225, left + width, 545), radius=12, fill="#19191b", outline="#38383d")
         preview = image_ops.contain(screenshot, (width - 2, 234), image_module.Resampling.LANCZOS)
-        canvas.paste(preview, (left + (width - preview.width) // 2, 246 + (234 - preview.height) // 2))
-        inset = prompt_icon((left + 16, 507), icon, label_font)
-        draw.text((left + 16 + inset, 507), fit(label, label_font, width - 32 - inset), font=label_font, fill="#f4eee3")
-    draw.text((48, 586), footer, font=small_font, fill="#a7ad9c")
+        canvas.paste(preview, (left + (width - preview.width) // 2, 234 + (234 - preview.height) // 2))
+        inset = prompt_icon((left + 16, 491), icon, label_font)
+        draw.text((left + 16 + inset, 491), fit(label, label_font, width - 32 - inset), font=label_font, fill="#f5f5f5")
+    draw.text((48, 573), footer, font=small_font, fill="#aaaab1")
     destination = stage / unquote(image_url).lstrip("/")
     destination.parent.mkdir(parents=True, exist_ok=True)
     # New RGB canvas: source metadata and submitted image bytes stay untouched.
@@ -660,6 +710,7 @@ def build_site(root: Path = PACKAGE_ROOT, output: Path | None = None, *, screens
                 "comparison_urls": comparison_urls, "model_urls": model_urls,
                 "video_experiments": video_experiments,
                 "model_profiles": server.load_model_profiles(state.results_root, model_keys)}
+        gallery_preview(stage, site_origin, data)
         write_json(stage / "api/data.json", data)
         (stage / "api/export.csv").write_bytes(export_csv(rows))
         redirects = REDIRECTS

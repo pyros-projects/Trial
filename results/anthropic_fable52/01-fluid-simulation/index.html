@@ -1,0 +1,2868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#04060a">
+<title>Eddy — Real-Time 2D Fluid Simulation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2304060a'/%3E%3Cpath d='M22 9c-7-3-14 2-12 8 1.500 4 7 4 8 1 .800-2.500-2.500-3.500-3.500-1.500' fill='none' stroke='%23c8f542' stroke-width='2.600' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* ───────────────────────────── Tokens ───────────────────────────── */
+:root{
+  color-scheme:dark;
+  --bg:#04060a; --ink:#e9eef5; --dim:#97a3b6; --faint:#647084;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
+  --glass:rgba(10,13,19,.86);
+  --accent:#c8f542; --accent-ink:#10150a; --warn:#ffb648;
+  --r:14px; --gap:12px; --panel-w:304px; --dock-h:96px;
+  --mono:ui-monospace,"SFMono-Regular","JetBrains Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,sans-serif;
+}
+html.fx{--glass:rgba(10,13,19,.6)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--ink);font:13px/1.4 var(--sans);
+  overflow:hidden;overscroll-behavior:none;-webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+}
+button,input,select{font:inherit;color:inherit}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+.glass{
+  background:var(--glass);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 44px rgba(0,0,0,.5);
+}
+html.fx .glass{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+
+/* ───────────────────────────── Stage ───────────────────────────── */
+#stage{position:fixed;inset:0;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#brush{
+  position:absolute;left:0;top:0;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(0,0,0,.35);
+  pointer-events:none;opacity:0;transition:opacity .18s,border-color .12s,background-color .12s;will-change:transform;
+}
+#brush.on{opacity:1}
+#brush.down{border-color:var(--brush,#fff);background:color-mix(in srgb,var(--brush,#fff) 16%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--brush,#fff) 55%,transparent)}
+
+#hint{
+  position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;
+  font:500 15px/1.5 var(--sans);letter-spacing:.02em;color:rgba(255,255,255,.82);text-shadow:0 2px 18px rgba(0,0,0,.9);
+  opacity:0;transition:opacity .6s;z-index:3;padding:0 24px;
+}
+#hint.on{opacity:1}
+#hint small{display:block;font-size:12px;color:rgba(255,255,255,.55);margin-top:2px}
+body.panel-open #hint{right:calc(var(--panel-w) + var(--gap))}
+
+/* ───────────────────────────── HUD ───────────────────────────── */
+#hud{
+  position:fixed;top:var(--gap);left:var(--gap);width:238px;padding:10px 12px 9px;z-index:5;
+  font:11px/1.55 var(--mono);user-select:none;-webkit-user-select:none;
+  pointer-events:none;            /* read-only overlay: strokes may start underneath it */
+}
+.hud-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.brand{display:flex;align-items:center;gap:7px;font:700 11px/1 var(--sans);letter-spacing:.24em}
+.brand svg{width:15px;height:15px;color:var(--accent)}
+.pill{font:700 9px/1 var(--sans);letter-spacing:.14em;padding:4px 7px 4px 6px;border-radius:99px;background:rgba(200,245,66,.13);color:var(--accent);display:inline-flex;align-items:center;gap:5px}
+.pill::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+.pill.paused{background:rgba(255,182,72,.16);color:var(--warn)}
+.pill.paused::before{animation:none;border-radius:1px}
+@keyframes pulse{50%{opacity:.25}}
+.fps{display:flex;align-items:baseline;gap:6px}
+.fps b{font:600 27px/1 var(--mono);letter-spacing:-.03em;min-width:2ch}
+.fps span{color:var(--dim);white-space:nowrap}
+.fps canvas{margin-left:auto;align-self:center;width:76px;height:22px}
+#hud dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:8px 0 0;padding-top:7px;border-top:1px solid var(--line)}
+#hud dt{color:var(--dim);white-space:nowrap}
+#hud dd{margin:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#hudMore{
+  pointer-events:auto;
+  display:none;width:100%;margin-top:6px;padding:4px 0 0;border:0;border-top:1px solid var(--line);background:none;
+  color:var(--faint);font:600 9px/1.6 var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;
+}
+
+/* ───────────────────────────── Dock ───────────────────────────── */
+#dock{
+  position:fixed;left:0;right:0;bottom:var(--gap);z-index:6;padding:0 var(--gap);
+  display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;transition:right .28s cubic-bezier(.2,.8,.2,1);
+}
+#dock>*{pointer-events:auto;max-width:100%}
+body.panel-open #dock{right:calc(var(--panel-w) + var(--gap))}
+.seg{display:flex;gap:2px;padding:4px;border-radius:999px;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{
+  appearance:none;border:0;background:transparent;color:var(--dim);font:600 12px/1 var(--sans);
+  padding:8px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s;
+}
+.seg button:hover{color:var(--ink);background:rgba(255,255,255,.07)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#0a0d12}
+.acts{display:flex;gap:4px;padding:5px;border-radius:17px}
+.btn{
+  appearance:none;border:0;background:rgba(255,255,255,.055);color:var(--ink);font:600 12px/1 var(--sans);
+  height:36px;padding:0 12px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  cursor:pointer;white-space:nowrap;transition:background .15s,transform .08s;
+}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn svg .f{fill:currentColor;stroke:none}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#d6ff5c}
+.btn[aria-pressed="true"]:not(.primary),.btn[aria-expanded="true"]{background:rgba(255,255,255,.16)}
+.sep{width:1px;margin:6px 3px;background:var(--line2)}
+
+/* ───────────────────────────── Legend ───────────────────────────── */
+#legend{
+  position:fixed;left:var(--gap);bottom:var(--gap);z-index:4;padding:9px 11px;max-width:236px;
+  font:11px/1.45 var(--mono);pointer-events:none;
+}
+#legend b{display:block;font:700 10px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;margin-bottom:7px}
+#lgBar{display:block;height:8px;border-radius:4px;margin-bottom:5px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+#lgWheel{float:left;width:34px;height:34px;border-radius:50%;margin:0 10px 0 0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.lg-scale{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+#lgNote{display:block;color:var(--dim);margin-top:3px;font-family:var(--sans)}
+/* with the panel open the dock slides left: lift the legend clear of it on mid-sized windows */
+@media (min-width:761px) and (max-width:1480px){
+  body.panel-open #legend{bottom:calc(var(--dock-h) + var(--gap)*2)}
+}
+
+/* ───────────────────────────── Panel ───────────────────────────── */
+#panel{
+  position:fixed;top:var(--gap);right:var(--gap);bottom:var(--gap);width:var(--panel-w);z-index:7;
+  display:flex;flex-direction:column;overflow:hidden;
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s;
+}
+body:not(.panel-open) #panel{transform:translateX(calc(100% + 28px));opacity:0;visibility:hidden;pointer-events:none;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .28s}
+#panel>header{display:flex;align-items:center;justify-content:space-between;padding:11px 10px 10px 16px;border-bottom:1px solid var(--line);flex:none}
+#panel h2{margin:0;font:700 11px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase}
+.icon-btn{appearance:none;border:0;background:transparent;color:var(--dim);width:28px;height:28px;border-radius:9px;display:grid;place-items:center;cursor:pointer}
+.icon-btn:hover{background:rgba(255,255,255,.1);color:var(--ink)}
+.icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.scroll{overflow-y:auto;overflow-x:hidden;padding:0 16px 14px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;flex:1}
+.grp h3{margin:15px 0 9px;font:700 9.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--faint);display:flex;align-items:center;gap:10px}
+.grp h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.row{margin:0 0 8px}
+.lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
+.lab label{font-size:12px;color:var(--dim)}
+.lab output{font:11px/1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .lab{margin-bottom:5px}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:0;background:transparent;cursor:pointer;--p:50%;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(255,255,255,.14) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(4,6,10,.55),0 1px 4px rgba(0,0,0,.7);transition:transform .1s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.14)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(4,6,10,.55)}
+
+select{
+  appearance:none;-webkit-appearance:none;width:100%;height:30px;padding:0 26px 0 9px;border-radius:9px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.045) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2397a3b6' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center/9px;
+  font-size:12px;cursor:pointer;
+}
+select:hover{border-color:rgba(255,255,255,.28)}
+select option{background:#10141c;color:var(--ink)}
+
+.color-row{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
+input[type=color]{appearance:none;-webkit-appearance:none;width:30px;height:30px;padding:0;border:1px solid var(--line2);border-radius:9px;background:none;cursor:pointer;flex:none;overflow:hidden}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:0}
+input[type=color]::-moz-color-swatch{border:0}
+.sw{appearance:none;flex:1;min-width:0;height:22px;border:0;border-radius:7px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:transform .1s}
+.sw:hover{transform:translateY(-1px) scale(1.06)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px #fff}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative;display:inline-flex}
+.chip input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.chip span,.chip-btn{
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.035);font:600 11.5px/1 var(--sans);color:var(--dim);cursor:pointer;transition:all .15s;white-space:nowrap;
+}
+.chip span::before{content:"";width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2);transition:all .15s}
+.chip input:checked+span{color:var(--ink);border-color:rgba(200,245,66,.5);background:rgba(200,245,66,.1)}
+.chip input:checked+span::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.chip input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.chip input:disabled+span{opacity:.38;cursor:not-allowed}
+.chip-btn{appearance:none}
+.chip-btn:hover{color:var(--ink);border-color:rgba(255,255,255,.34);background:rgba(255,255,255,.09)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.keys{margin-top:10px;color:var(--faint);font-size:11px;line-height:1.75}
+.keys summary{cursor:pointer;color:var(--dim);font-weight:600;list-style:none}
+.keys summary::-webkit-details-marker{display:none}
+.keys summary::before{content:"+ ";font-family:var(--mono)}
+.keys[open] summary::before{content:"– "}
+kbd{font:10px/1 var(--mono);padding:2px 5px;border-radius:5px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--ink)}
+
+/* ───────────────────────────── Toast & fatal ───────────────────────────── */
+#toast{
+  position:fixed;left:50%;top:var(--gap);transform:translate(-50%,-14px);z-index:9;padding:9px 14px;border-radius:999px;
+  font:600 12px/1.3 var(--sans);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100vw - 24px);text-align:center;
+}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#fatal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 0%,#101623,#04060a 70%)}
+#fatal div{max-width:460px;padding:26px 28px}
+#fatal h1{margin:0 0 10px;font:700 18px/1.3 var(--sans)}
+#fatal p{margin:0 0 8px;color:var(--dim);line-height:1.6}
+#fatal code{font:11px/1.5 var(--mono);color:var(--warn);word-break:break-word}
+
+body.ui-hidden #hud,body.ui-hidden #dock,body.ui-hidden #panel,body.ui-hidden #legend,body.ui-hidden #hint{display:none}
+
+/* ───────────────────────────── Narrow viewports ───────────────────────────── */
+@media (max-width:760px){
+  :root{--gap:8px}
+  #hud{width:164px;padding:8px 10px 6px}
+  #hud.open{width:min(244px,calc(100vw - var(--gap)*2))}
+  .fps b{font-size:22px}
+  .fps canvas{width:56px}
+  #hud:not(.open) dl .x,#hud:not(.open) #hMs{display:none}
+  #hudMore{display:block;min-height:30px}
+  body.panel-open #dock,body.panel-open #hint{right:0}
+  #dock{gap:6px}
+  .seg{width:100%;justify-content:space-between}
+  .seg button{padding:8px 7px;font-size:11px;flex:1 0 auto;min-height:36px}
+  .acts{width:100%}
+  .btn{flex:1 1 0;min-width:0;flex-direction:column;height:48px;padding:0 2px;gap:5px;font-size:10px;border-radius:11px}
+  .btn svg{width:16px;height:16px}
+  .sep{display:none}
+  #panel{top:auto;left:var(--gap);right:var(--gap);bottom:calc(var(--dock-h) + var(--gap)*2);width:auto;max-height:min(56vh,470px)}
+  body:not(.panel-open) #panel{transform:translateY(28px)}
+  #legend{left:auto;right:var(--gap);top:var(--gap);bottom:auto;max-width:calc(100vw - 164px - var(--gap)*3)}
+  #toast{top:auto;bottom:calc(var(--dock-h) + var(--gap)*3)}
+  body.panel-open #toast{bottom:calc(var(--dock-h) + var(--gap)*3 + min(56vh,470px))}   /* just above the sheet */
+}
+@media (max-height:520px) and (min-width:761px){
+  #hud dl .x{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before{transition-duration:0s!important;animation:none!important}
+}
+</style>
+</head>
+<body class="panel-open">
+
+<main id="stage" aria-label="Fluid simulation surface. Drag to inject dye and momentum.">
+  <canvas id="view"></canvas>
+  <div id="brush" aria-hidden="true"></div>
+</main>
+
+<div id="hint" aria-hidden="true">Drag anywhere to stir the fluid<small>faster strokes push harder · try the view modes below</small></div>
+
+<section id="hud" class="glass" aria-label="Performance and simulation status">
+  <div class="hud-head">
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M17 6.5C11.500 4 6 8 7.500 12.800c.9 3 5.200 3.200 6.100.7.6-1.900-1.900-2.800-2.700-1.200"/></svg>EDDY</span>
+    <span id="hState" class="pill">RUNNING</span>
+  </div>
+  <div class="fps"><b id="hFps">–</b><span>FPS</span><span id="hMs">– ms</span><canvas id="hSpark" width="168" height="44" aria-hidden="true"></canvas></div>
+  <dl>
+    <dt>Sim grid</dt><dd id="hSim">–</dd>
+    <dt>Dye grid</dt><dd id="hDye">–</dd>
+    <dt>View</dt><dd id="hMode">Dye</dd>
+    <dt class="x">Sim time</dt><dd class="x" id="hTime">0.0 s</dd>
+    <dt class="x">Timestep</dt><dd class="x" id="hDt">–</dd>
+    <dt class="x" title="Peak fluid speed, in domain heights per second">Peak speed</dt><dd class="x" id="hSpeed">–</dd>
+    <dt class="x" title="Mean kinetic energy per unit mass">Kinetic energy</dt><dd class="x" id="hKe">–</dd>
+    <dt class="x" title="Peak |∇·u| before → after the pressure projection">Divergence</dt><dd class="x" id="hDiv">–</dd>
+    <dt class="x" title="Mean dye concentration over the domain">Dye load</dt><dd class="x" id="hLoad">–</dd>
+    <dt class="x">Renderer</dt><dd class="x" id="hBackend">–</dd>
+  </dl>
+  <button id="hudMore" type="button" aria-expanded="false" aria-label="Details">Details</button>
+</section>
+
+<div id="legend" class="glass" hidden>
+  <b id="lgTitle"></b>
+  <i id="lgWheel" hidden></i>
+  <i id="lgBar"></i>
+  <span class="lg-scale"><span id="lgMin"></span><span id="lgMax"></span></span>
+  <span id="lgNote"></span>
+</div>
+
+<nav id="dock" aria-label="Simulation controls">
+  <div class="seg glass" id="modes" role="group" aria-label="Visualization mode"></div>
+  <div class="acts glass">
+    <button class="btn primary" id="btnPause" type="button" aria-pressed="false" title="Pause / resume (Space)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="icoPause" d="M8 5v14M16 5v14"/></svg><span id="lblPause">Pause</span>
+    </button>
+    <button class="btn" id="btnStep" type="button" title="Advance one timestep (.)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 5l9 7-9 7z"/><path d="M18.500 5v14"/></svg><span>Step</span>
+    </button>
+    <button class="btn" id="btnReset" type="button" title="Reset the simulation to its initial state (R)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4v5h5"/></svg><span>Reset</span>
+    </button>
+    <button class="btn" id="btnClear" type="button" title="Remove all dye, keep the flow (C)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.300 6 11a6 6 0 0 1-12 0c0-4.700 6-11 6-11z"/><path d="M4 5l16 15"/></svg><span>Clear dye</span>
+    </button>
+    <button class="btn" id="btnSplash" type="button" title="Inject a burst of random strokes (B)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/></svg><span>Splash</span>
+    </button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="btn" id="btnPanel" type="button" aria-expanded="true" aria-controls="panel" title="Show / hide parameters (Tab)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.400"/><circle cx="10" cy="17" r="2.400"/></svg><span>Controls</span>
+    </button>
+  </div>
+</nav>
+
+<aside id="panel" class="glass" aria-label="Simulation parameters">
+  <header>
+    <h2>Parameters</h2>
+    <button class="icon-btn" id="btnClose" type="button" aria-label="Hide parameters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="scroll" id="controls"></div>
+</aside>
+
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+
+<noscript><div id="fatal"><div class="glass"><h1>JavaScript is required</h1><p>This fluid simulation runs entirely in your browser and needs JavaScript enabled.</p></div></div></noscript>
+
+<script>
+/*
+ * Eddy — real-time 2D fluid simulation in a single file.
+ *
+ * Numerical method (identical on the GPU and CPU back ends):
+ *   · incompressible Navier–Stokes on a staggered MAC grid (u on vertical faces, v on horizontal
+ *     faces, pressure / dye at cell centres) inside a closed, free-slip box
+ *   · semi-Lagrangian advection; velocity uses a limited third-order (Catmull–Rom) lookup that
+ *     cancels the leading numerical diffusion of bilinear interpolation
+ *   · vorticity confinement, scale-selective (grid-scale vorticity is filtered out of the force)
+ *     and amplitude-selective (only vorticity that stands out from the rms level is confined),
+ *     held in check by an energy governor so an unstirred fluid always comes to rest
+ *   · implicit viscous diffusion (red-black SOR with the optimal relaxation factor)
+ *   · pressure projection with a geometric multigrid Poisson solver (V-cycles, red-black
+ *     Gauss–Seidel smoothing, warm start): the residual drops ~10× per cycle at any resolution,
+ *     and on the MAC grid the discrete divergence of the projected field converges to zero
+ *   · exponential velocity and dye dissipation
+ * Velocities are stored in "domain heights per second", so behaviour is independent of grid size.
+ *
+ * Layout of this script: utilities → shaders → GLFluid (WebGL2/WebGL1) → CpuFluid (Canvas 2D
+ * fallback) → application (parameters, input, UI, main loop).
+ */
+(() => {
+'use strict';
+
+/* ════════════════════════════════ Utilities ════════════════════════════════ */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const SQRT_PI = Math.sqrt(Math.PI);
+
+/** Small deterministic PRNG so the opening choreography is identical after every reset. */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hsv2rgb(h, s, v) {
+  h = ((h % 1) + 1) % 1;
+  const i = Math.floor(h * 6), f = h * 6 - i;
+  const p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  switch (i % 6) {
+    case 0: return [v, t, p];
+    case 1: return [q, v, p];
+    case 2: return [p, v, t];
+    case 3: return [p, q, v];
+    case 4: return [t, p, v];
+    default: return [v, p, q];
+  }
+}
+const hexToRgb = hex => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+const rgbToHex = c => '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+const toLinear = c => c.map(v => Math.pow(v, 2.2));           // display sRGB → linear dye
+const cssRgb = c => `rgb(${c.map(v => Math.round(clamp(v, 0, 1) * 255)).join(',')})`;
+
+/** Format a number with ~3 significant digits for the HUD. */
+function sig(x) {
+  if (!isFinite(x)) return '–';
+  const a = Math.abs(x);
+  if (a === 0) return '0';
+  if (a >= 100) return x.toFixed(0);
+  if (a >= 10) return x.toFixed(1);
+  if (a >= 1) return x.toFixed(2);
+  if (a >= 0.01) return x.toFixed(3);
+  return x.toExponential(1).replace('e-', 'e−');
+}
+
+/* Tunables shared by both back ends. */
+const EXPOSURE = 1.35;        // dye tone-mapping exposure
+const PRESSURE_WARM = 0.98;   // fraction of last frame's pressure used as the initial guess
+const MG_SWEEPS = 1;          // red-black Gauss–Seidel sweeps before and after each coarse-grid correction
+const MG_OMEGA = 1.0;         // relaxation factor of the multigrid smoother
+const VORT_CLAMP = 0.6;       // max velocity change per step from vorticity confinement (H/s)
+const VORT_GAIN_MAX = 0.5;    // cap on (vorticity × dt): keeps confinement stable at low frame rates
+const VORT_REF = 2.0;         // confinement fades below √VORT_REF × the rms vorticity of the flow
+const ADVECT_SHARP = 1.0;     // 1 = cancel the leading numerical-diffusion error of bilinear advection
+const DYE_MAX = 6.0;          // cap on stored dye concentration
+
+/* Diverging colour maps for the scalar diagnostics: [negative, positive]. */
+const FIELD_COLORS = {
+  pressure:   [[0.16, 0.50, 1.00], [1.00, 0.34, 0.18]],
+  divergence: [[0.10, 0.85, 0.62], [1.00, 0.28, 0.66]],
+  vorticity:  [[0.36, 0.44, 1.00], [1.00, 0.72, 0.12]],
+};
+/* Speed ramp used by the streamline view (also mirrored in CSS for the legend). */
+const RAMP = [[0.02, 0.03, 0.09], [0.10, 0.26, 0.78], [0.14, 0.78, 0.86], [0.98, 0.90, 0.48], [1, 1, 1]];
+const RAMP_T = [0, 0.3, 0.6, 0.86, 1];
+
+/* ════════════════════════════════ Shaders ════════════════════════════════ */
+/* GLSL ES 1.00 throughout: the same sources run on WebGL1 and WebGL2. */
+
+const VS = `
+attribute vec2 aPos;
+varying vec2 vUv;
+void main(){ vUv = aPos*0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+const FS_HEAD = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+precision highp sampler2D;
+#else
+precision mediump float;
+precision mediump sampler2D;
+#endif
+varying vec2 vUv;
+`;
+
+/** Bilinear lookup: hardware filtering when the format supports it, 4 taps otherwise. */
+const bilinear = (name, manual) => manual ? `
+vec4 ${name}(sampler2D t, vec2 uv, vec2 ts){
+  vec2 st = uv/ts - 0.5; vec2 i = floor(st); vec2 f = st - i;
+  vec2 a = (i + 0.5)*ts; vec2 b = a + ts;
+  return mix(mix(texture2D(t, a), texture2D(t, vec2(b.x, a.y)), f.x),
+             mix(texture2D(t, vec2(a.x, b.y)), texture2D(t, b), f.x), f.y);
+}
+` : `
+#define ${name}(t, uv, ts) texture2D(t, uv)
+`;
+
+/* Staggered-velocity helpers. Texel (i,j) stores u on the LEFT face and v on the BOTTOM face of
+   cell (i,j). The right / top wall faces lie outside the texture, so lookups fade to zero there. */
+const VEL_LIB = `
+uniform sampler2D uVel;
+uniform vec2 uVelTexel;
+float sampU(vec2 uv){ return smpS(uVel, uv, uVelTexel).x * clamp((1.0 - uv.x)/uVelTexel.x + 0.5, 0.0, 1.0); }
+float sampV(vec2 uv){ return smpS(uVel, uv, uVelTexel).y * clamp((1.0 - uv.y)/uVelTexel.y + 0.5, 0.0, 1.0); }
+vec2 velAt(vec2 uv){ return vec2(sampU(uv + vec2(0.5*uVelTexel.x, 0.0)), sampV(uv + vec2(0.0, 0.5*uVelTexel.y))); }
+vec2 wall(vec2 v){ if (vUv.x < uVelTexel.x) v.x = 0.0; if (vUv.y < uVelTexel.y) v.y = 0.0; return v; }
+`;
+
+const SEGMENT_LIB = `
+uniform vec2 uA, uB;
+uniform float uInvR2, uAspect;
+float capsule(vec2 p){
+  vec2 pa = p - uA, ba = uB - uA;
+  float h = clamp(dot(pa, ba)/max(dot(ba, ba), 1e-9), 0.0, 1.0);
+  vec2 d = pa - ba*h;
+  return exp(-dot(d, d)*uInvR2);
+}
+`;
+
+/* Shared by every on-screen pass: backdrop, dithering and the flow-arrow overlay. */
+const SHOW_LIB = VEL_LIB + `
+uniform vec2 uRes;
+uniform float uPx, uArrows, uArrowRef;
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
+vec3 backdrop(vec2 uv){ vec2 q = uv - 0.5; return vec3(0.014, 0.019, 0.034)*(1.0 - 0.9*dot(q, q)) + vec3(0.004, 0.005, 0.010); }
+vec3 arrows(vec3 col){
+  if (uArrows < 0.5) return col;
+  vec2 frag = gl_FragCoord.xy;
+  float cell = 28.0*uPx;
+  vec2 c = (floor(frag/cell) + 0.5)*cell;
+  vec2 v = velAt(c/uRes);
+  float sp = length(v);
+  float t = clamp(sp/uArrowRef, 0.0, 1.0);
+  vec2 dir = sp > 1e-6 ? v/sp : vec2(1.0, 0.0);
+  vec2 d = frag - c;
+  vec2 q = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
+  float len = cell*0.45*sqrt(t);
+  float hl = min(len*0.9, 5.5*uPx);
+  float sx = clamp(q.x, -len, len - hl);
+  float dShaft = length(vec2(q.x - sx, q.y)) - 0.7*uPx;
+  float hx = len - q.x;
+  float dHead = max(max(-hx, hx - hl), abs(q.y) - hx*0.62);
+  float dist = min(dShaft, dHead);
+  float vis = smoothstep(0.012, 0.08, t);
+  float halo = vis*(1.0 - smoothstep(0.0, 2.2*uPx, dist));
+  float body = vis*(1.0 - smoothstep(-0.4*uPx, 0.6*uPx, dist));
+  float dotm = (1.0 - vis)*(1.0 - smoothstep(0.6*uPx, 1.4*uPx, length(d)));
+  col = mix(col, vec3(0.0), 0.5*halo);
+  return mix(col, vec3(1.0), 0.92*body + 0.26*dotm);
+}
+vec3 finish(vec3 col){ col = arrows(col); return col + (hash12(gl_FragCoord.xy) - 0.5)/255.0; }
+`;
+
+const FS = {
+  /* Semi-Lagrangian self-advection, evaluated separately at the u-face and the v-face.
+     A bilinear lookup at fractional cell offset f smears the field like a diffusion of strength
+     f(1−f)/2 per axis. Subtracting k = uSharp·f(1−f) times the second difference cancels that
+     error (uSharp = 0.5 is exactly Catmull–Rom along each axis) without amplifying any Fourier
+     mode; the result is limited to the range of the four source texels, so no new extrema. */
+  advectVel: VEL_LIB + `
+uniform float uDt, uDecay, uSharp, uCells;
+uniform vec2 uScale;
+vec4 corners(vec2 p, vec2 axis){
+  vec2 a = (floor(p/uVelTexel - 0.5) + 0.5)*uVelTexel, b = a + uVelTexel;
+  return vec4(dot(texture2D(uVel, a).xy, axis), dot(texture2D(uVel, vec2(b.x, a.y)).xy, axis),
+              dot(texture2D(uVel, vec2(a.x, b.y)).xy, axis), dot(texture2D(uVel, b).xy, axis));
+}
+float limit(float v, float c, vec4 s){
+  return clamp(v, min(c, min(min(s.x, s.y), min(s.z, s.w))), max(c, max(max(s.x, s.y), max(s.z, s.w))));
+}
+float sharpU(vec2 p, vec2 k){
+  float c = sampU(p);
+  float v = c - k.x*(sampU(p - vec2(uVelTexel.x, 0.0)) + sampU(p + vec2(uVelTexel.x, 0.0)) - 2.0*c)
+              - k.y*(sampU(p - vec2(0.0, uVelTexel.y)) + sampU(p + vec2(0.0, uVelTexel.y)) - 2.0*c);
+  return limit(v, c, corners(p, vec2(1.0, 0.0)));
+}
+float sharpV(vec2 p, vec2 k){
+  float c = sampV(p);
+  float v = c - k.x*(sampV(p - vec2(uVelTexel.x, 0.0)) + sampV(p + vec2(uVelTexel.x, 0.0)) - 2.0*c)
+              - k.y*(sampV(p - vec2(0.0, uVelTexel.y)) + sampV(p + vec2(0.0, uVelTexel.y)) - 2.0*c);
+  return limit(v, c, corners(p, vec2(0.0, 1.0)));
+}
+void main(){
+  vec2 c = texture2D(uVel, vUv).xy;
+  vec2 hu = vec2(0.5*uVelTexel.x, 0.0), hv = vec2(0.0, 0.5*uVelTexel.y);
+  vec2 Vu = vec2(c.x, sampV(vUv - hu + hv));                             // velocity at the u-face
+  vec2 Vv = vec2(sampU(vUv + hu - hv), c.y);                             // velocity at the v-face
+  // second-order (midpoint) back-trace: a one-step trace makes rotating fluid spiral outwards
+  vec2 du = uDt*velAt(vUv - hu - 0.5*uDt*uScale*Vu);
+  vec2 dv = uDt*velAt(vUv - hv - 0.5*uDt*uScale*Vv);
+  vec2 fu = fract(abs(du)*uCells), fv = fract(abs(dv)*uCells);          // fractional cell offsets
+  vec2 r = vec2(sharpU(vUv - du*uScale, uSharp*fu*(1.0 - fu)), sharpV(vUv - dv*uScale, uSharp*fv*(1.0 - fv)));
+  gl_FragColor = vec4(wall(clamp(r*uDecay, -40.0, 40.0)), 0.0, 1.0);
+}`,
+
+  /* Momentum splat: a Gaussian capsule along the pointer's path segment. */
+  splatVel: VEL_LIB + SEGMENT_LIB + `
+uniform vec2 uImpulse;
+void main(){
+  vec2 v = texture2D(uVel, vUv).xy;
+  vec2 pu = vec2((vUv.x - 0.5*uVelTexel.x)*uAspect, vUv.y);
+  vec2 pv = vec2(vUv.x*uAspect, vUv.y - 0.5*uVelTexel.y);
+  v += uImpulse*vec2(capsule(pu), capsule(pv));
+  gl_FragColor = vec4(wall(clamp(v, -40.0, 40.0)), 0.0, 1.0);
+}`,
+
+  /* Dye splat. Default: additive blending into the dye buffer; BASE variant: read + add. */
+  splatDye: SEGMENT_LIB + `
+uniform vec3 uColor;
+#ifdef BASE
+uniform sampler2D uBase;
+#endif
+void main(){
+  vec3 c = uColor*capsule(vec2(vUv.x*uAspect, vUv.y));
+#ifdef BASE
+  gl_FragColor = vec4(texture2D(uBase, vUv).rgb + c, 1.0);
+#else
+  gl_FragColor = vec4(c, 0.0);
+#endif
+}`,
+
+  /* Vorticity ω = ∂v/∂x − ∂u/∂y at the lower-left corner of each cell (in grid units). */
+  curl: VEL_LIB + `
+void main(){
+  vec2 c = texture2D(uVel, vUv).xy;
+  float vL = texture2D(uVel, vUv - vec2(uVelTexel.x, 0.0)).y;
+  float uB = texture2D(uVel, vUv - vec2(0.0, uVelTexel.y)).x;
+  gl_FragColor = vec4((c.y - vL) - (c.x - uB), 0.0, 0.0, 1.0);
+}`,
+
+  /* Vorticity at cell centres through a [1 3 3 1]/8 binomial per axis (four bilinear taps of the
+     corner field). Grid-scale vorticity, which confinement would amplify into noise, drops out. */
+  curlSmooth: VEL_LIB + `
+uniform sampler2D uCurl;
+float tap(vec2 d){
+  vec2 uv = vUv + d*uVelTexel;
+  vec2 fade = clamp((1.0 - uv)/uVelTexel + 0.5, 0.0, 1.0);       // corners on / beyond the far walls are 0
+  return smpS(uCurl, uv, uVelTexel).x*fade.x*fade.y;
+}
+void main(){
+  float w = tap(vec2(-0.25, -0.25)) + tap(vec2(1.25, -0.25)) + tap(vec2(-0.25, 1.25)) + tap(vec2(1.25, 1.25));
+  gl_FragColor = vec4(0.25*w, 0.0, 0.0, 1.0);
+}`,
+
+  /* Vorticity confinement f = ε h (N × ω), N = ∇|ω| / |∇|ω||, built at cell centres from the
+     smoothed vorticity and averaged onto the faces. The factor ω²/(ω² + ref²) confines only
+     vorticity that is significant next to the flow's current rms level: vortex cores tighten and
+     spin up, while weak background ripples are left to decay instead of being whipped into noise. */
+  vorticity: VEL_LIB + `
+uniform sampler2D uCurl;
+uniform float uGain, uMax, uRef2;
+float Wc(float dx, float dy){ return texture2D(uCurl, vUv + vec2(dx, dy)*uVelTexel).x; }
+vec2 force(float c, float l, float r, float b, float t){
+  vec2 eta = 0.5*vec2(abs(r) - abs(l), abs(t) - abs(b));
+  return c*(c*c/(c*c + uRef2 + 1e-10))*vec2(eta.y, -eta.x)/(length(eta) + 1e-5);
+}
+void main(){
+  float c = Wc(0.0, 0.0), l = Wc(-1.0, 0.0), r = Wc(1.0, 0.0), b = Wc(0.0, -1.0), t = Wc(0.0, 1.0);
+  float ll = Wc(-2.0, 0.0), lb = Wc(-1.0, -1.0), lt = Wc(-1.0, 1.0), bb = Wc(0.0, -2.0), rb = Wc(1.0, -1.0);
+  vec2 fC = force(c, l, r, b, t);
+  vec2 fL = force(l, ll, c, lb, lt);
+  vec2 fB = force(b, lb, rb, bb, c);
+  vec2 f = 0.5*vec2(fC.x + fL.x, fC.y + fB.y);
+  vec2 v = texture2D(uVel, vUv).xy + clamp(uGain*f, -uMax, uMax);
+  gl_FragColor = vec4(wall(v), 0.0, 1.0);
+}`,
+
+  /* Half a red-black SOR sweep of the implicit viscosity solve (I − ν dt ∇²) u = u*.
+     Free-slip walls: tangential velocity mirrors (clamped lookups), normal velocity is zero. */
+  viscosity: VEL_LIB + `
+uniform sampler2D uSrc;
+uniform float uAlpha, uParity, uOmega;
+void main(){
+  vec2 c = texture2D(uVel, vUv).xy;
+  float parity = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0);
+  if (abs(parity - uParity) > 0.5) { gl_FragColor = vec4(c, 0.0, 1.0); return; }
+  vec2 L = texture2D(uVel, vUv - vec2(uVelTexel.x, 0.0)).xy;
+  vec2 R = texture2D(uVel, vUv + vec2(uVelTexel.x, 0.0)).xy;
+  vec2 B = texture2D(uVel, vUv - vec2(0.0, uVelTexel.y)).xy;
+  vec2 T = texture2D(uVel, vUv + vec2(0.0, uVelTexel.y)).xy;
+  if (vUv.x > 1.0 - uVelTexel.x) R.x = 0.0;
+  if (vUv.y > 1.0 - uVelTexel.y) T.y = 0.0;
+  vec2 x = (texture2D(uSrc, vUv).xy + uAlpha*(L + R + B + T))/(1.0 + 4.0*uAlpha);
+  gl_FragColor = vec4(wall(mix(c, x, uOmega)), 0.0, 1.0);
+}`,
+
+  /* Discrete divergence at cell centres (grid units); wall faces carry zero normal velocity. */
+  divergence: VEL_LIB + `
+void main(){
+  vec2 c = wall(texture2D(uVel, vUv).xy);
+  float uR = texture2D(uVel, vUv + vec2(uVelTexel.x, 0.0)).x;
+  float vT = texture2D(uVel, vUv + vec2(0.0, uVelTexel.y)).y;
+  if (vUv.x > 1.0 - uVelTexel.x) uR = 0.0;
+  if (vUv.y > 1.0 - uVelTexel.y) vT = 0.0;
+  gl_FragColor = vec4(uR - c.x + vT - c.y, 0.0, 0.0, 1.0);
+}`,
+
+  /* Half a red-black relaxation sweep of Σ(pₙ − p) = b with Neumann walls: the smoother of every
+     multigrid level (level 0: b = ∇·u). */
+  pressure: `
+uniform sampler2D uP, uDiv;
+uniform vec2 uTexel;
+uniform float uParity, uOmega;
+void main(){
+  float pC = texture2D(uP, vUv).x;
+  float parity = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0);
+  if (abs(parity - uParity) > 0.5) { gl_FragColor = vec4(pC, 0.0, 0.0, 1.0); return; }
+  float wL = step(uTexel.x, vUv.x), wR = step(vUv.x, 1.0 - uTexel.x);
+  float wB = step(uTexel.y, vUv.y), wT = step(vUv.y, 1.0 - uTexel.y);
+  float sum = wL*texture2D(uP, vUv - vec2(uTexel.x, 0.0)).x + wR*texture2D(uP, vUv + vec2(uTexel.x, 0.0)).x
+            + wB*texture2D(uP, vUv - vec2(0.0, uTexel.y)).x + wT*texture2D(uP, vUv + vec2(0.0, uTexel.y)).x;
+  float pNew = (sum - texture2D(uDiv, vUv).x)/max(wL + wR + wB + wT, 1.0);
+  gl_FragColor = vec4(mix(pC, pNew, uOmega), 0.0, 0.0, 1.0);
+}`,
+
+  /* Multigrid restriction: each coarse cell receives the summed residual b − A p of its four children. */
+  mgRestrict: `
+uniform sampler2D uP, uDiv;
+uniform vec2 uTexel;                       // texel of the fine level
+float resid(vec2 uv){
+  float wL = step(uTexel.x, uv.x), wR = step(uv.x, 1.0 - uTexel.x);
+  float wB = step(uTexel.y, uv.y), wT = step(uv.y, 1.0 - uTexel.y);
+  float sum = wL*texture2D(uP, uv - vec2(uTexel.x, 0.0)).x + wR*texture2D(uP, uv + vec2(uTexel.x, 0.0)).x
+            + wB*texture2D(uP, uv - vec2(0.0, uTexel.y)).x + wT*texture2D(uP, uv + vec2(0.0, uTexel.y)).x;
+  return texture2D(uDiv, uv).x - (sum - (wL + wR + wB + wT)*texture2D(uP, uv).x);
+}
+void main(){
+  vec2 h = 0.5*uTexel;
+  float r = resid(vUv - h) + resid(vUv + vec2(h.x, -h.y)) + resid(vUv + vec2(-h.x, h.y)) + resid(vUv + h);
+  gl_FragColor = vec4(r, 0.0, 0.0, 1.0);
+}`,
+
+  /* Multigrid prolongation: add the bilinearly interpolated coarse-grid correction. */
+  mgProlong: `
+uniform sampler2D uP, uCoarse;
+uniform vec2 uCoarseTexel;
+void main(){
+  gl_FragColor = vec4(texture2D(uP, vUv).x + smpS(uCoarse, vUv, uCoarseTexel).x, 0.0, 0.0, 1.0);
+}`,
+
+  /* Projection: subtract the pressure gradient on each face. */
+  gradient: VEL_LIB + `
+uniform sampler2D uP;
+uniform float uStrength;
+void main(){
+  float pC = texture2D(uP, vUv).x;
+  float pL = texture2D(uP, vUv - vec2(uVelTexel.x, 0.0)).x;
+  float pB = texture2D(uP, vUv - vec2(0.0, uVelTexel.y)).x;
+  vec2 v = texture2D(uVel, vUv).xy - uStrength*vec2(pC - pL, pC - pB);
+  gl_FragColor = vec4(wall(v), 0.0, 1.0);
+}`,
+
+  /* Semi-Lagrangian dye transport through the projected velocity field. */
+  advectDye: VEL_LIB + `
+uniform sampler2D uDye;
+uniform vec2 uDyeTexel, uScale;
+uniform float uDt, uDecay, uFade;
+void main(){
+  vec2 m = vUv - 0.5*uDt*uScale*velAt(vUv);                              // midpoint back-trace
+  vec2 p = vUv - uDt*uScale*velAt(m);
+  vec3 d = smpD(uDye, p, uDyeTexel).rgb*uDecay - uFade;
+  gl_FragColor = vec4(clamp(d, 0.0, ${DYE_MAX.toFixed(1)}), 1.0);
+}`,
+
+  copy: `
+uniform sampler2D uTex;
+uniform float uGain;
+void main(){ gl_FragColor = texture2D(uTex, vUv)*uGain; }`,
+
+  /* Diagnostics: reduce 8×8 blocks to (max |a.xy|, Σ|a.xy|², Σx, Σy) or (Σr, Σg, Σb, max). */
+  reduce: `
+uniform sampler2D uTex;
+uniform vec2 uSrcSize, uOrigin;
+uniform float uKind;
+void main(){
+  vec2 base = floor(gl_FragCoord.xy - uOrigin)*8.0;
+  vec4 acc = vec4(0.0);
+  for (int j = 0; j < 8; j++) {
+    for (int i = 0; i < 8; i++) {
+      vec2 idx = base + vec2(float(i), float(j));
+      if (idx.x < uSrcSize.x && idx.y < uSrcSize.y) {
+        vec4 a = texture2D(uTex, (idx + 0.5)/uSrcSize);
+        if (uKind < 0.5) { acc.x = max(acc.x, length(a.xy)); acc.y += dot(a.xy, a.xy); acc.zw += a.xy; }
+        else { acc.xyz += a.rgb; acc.w = max(acc.w, max(a.r, max(a.g, a.b))); }
+      }
+    }
+  }
+  gl_FragColor = acc;
+}`,
+
+  bloomPre: `
+uniform sampler2D uTex;
+uniform float uThreshold, uKnee;
+void main(){
+  vec3 c = max(texture2D(uTex, vUv).rgb, 0.0);
+  float br = max(c.r, max(c.g, c.b));
+  float soft = clamp(br - uThreshold + uKnee, 0.0, 2.0*uKnee);
+  soft = soft*soft/(4.0*uKnee + 1e-4);
+  gl_FragColor = vec4(c*max(soft, br - uThreshold)/max(br, 1e-4), 1.0);
+}`,
+
+  blur: `
+uniform sampler2D uTex;
+uniform vec2 uStep;
+uniform float uGain;
+void main(){
+  vec4 s = texture2D(uTex, vUv + uStep) + texture2D(uTex, vUv - uStep)
+         + texture2D(uTex, vUv + vec2(uStep.x, -uStep.y)) + texture2D(uTex, vUv + vec2(-uStep.x, uStep.y));
+  gl_FragColor = s*(0.25*uGain);
+}`,
+
+  /* Final dye image: relief shading, glow, filmic tone map, gamma, dither. */
+  showDye: SHOW_LIB + `
+uniform sampler2D uDye, uBloom;
+uniform vec2 uDyeTexel;
+uniform float uGlow, uRelief, uExposure;
+float height(vec2 uv){
+  vec3 c = 1.0 - exp(-max(smpD(uDye, uv, uDyeTexel).rgb, 0.0)*uExposure);
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+void main(){
+  vec3 lin = max(smpD(uDye, vUv, uDyeTexel).rgb, 0.0);
+  float spec = 0.0;
+  if (uRelief > 0.0) {
+    vec2 e = 1.6*uPx/uRes;
+    vec3 n = normalize(vec3(height(vUv - vec2(e.x, 0.0)) - height(vUv + vec2(e.x, 0.0)),
+                            height(vUv - vec2(0.0, e.y)) - height(vUv + vec2(0.0, e.y)), 0.07));
+    vec3 L = normalize(vec3(-0.45, 0.55, 0.70));
+    lin *= max(1.0 + uRelief*1.1*(dot(n, L) - L.z), 0.0);
+    spec = uRelief*0.55*pow(max(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 36.0)*smoothstep(0.03, 0.35, height(vUv));
+  }
+  if (uGlow > 0.0) lin += texture2D(uBloom, vUv).rgb*uGlow;
+  vec3 col = pow(clamp(1.0 - exp(-lin*uExposure) + spec, 0.0, 1.0), vec3(0.4545));
+  vec3 bg = backdrop(vUv);
+  gl_FragColor = vec4(finish(bg + col*(1.0 - bg)), 1.0);
+}`,
+
+  /* Velocity (direction → hue, speed → brightness) and the signed scalar diagnostics. */
+  showField: SHOW_LIB + `
+uniform sampler2D uField;
+uniform vec2 uFieldTexel;
+uniform float uMode, uRange, uOffset;
+uniform vec3 uNeg, uPos;
+vec3 hsv(float h, float s, float v){
+  vec3 k = abs(fract(h + vec3(0.0, 2.0/3.0, 1.0/3.0))*6.0 - 3.0) - 1.0;
+  return v*mix(vec3(1.0), clamp(k, 0.0, 1.0), s);
+}
+void main(){
+  vec3 bg = backdrop(vUv);
+  vec3 col;
+  if (uMode < 0.5) {
+    vec2 v = velAt(vUv);
+    float t = 1.0 - exp(-2.2*length(v)/uRange);
+    col = bg + hsv(atan(v.y, v.x)/6.2831853, 0.86 - 0.3*t*t, 1.0)*t*(1.0 - bg);
+  } else {
+    vec2 uv = uMode > 1.5 ? vUv + 0.5*uFieldTexel : vUv;
+    float x = (smpS(uField, uv, uFieldTexel).x - uOffset)/uRange;
+    float t = clamp(abs(x), 0.0, 1.0);
+    col = bg + (x < 0.0 ? uNeg : uPos)*pow(t, 0.75) + vec3(0.4)*smoothstep(0.7, 1.0, t);
+  }
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+  /* Streamlines by line-integral convolution of noise along the flow; the periodic kernel is
+     phase-shifted over time so the streaks drift downstream. Rendered to an offscreen target. */
+  lic: VEL_LIB + `
+uniform sampler2D uNoise;
+uniform vec2 uRes;
+uniform float uPx, uRange, uPhase;
+const int N = 10;
+float nz(vec2 p){ return texture2D(uNoise, p/(192.0*uPx)).r; }
+float kern(float s){ return 0.5 + 0.5*cos(6.2831853*(s/float(2*N + 1) - uPhase)); }
+vec3 ramp(float t){
+  vec3 c = mix(vec3(${RAMP[0]}), vec3(${RAMP[1]}), smoothstep(${RAMP_T[0].toFixed(2)}, ${RAMP_T[1].toFixed(2)}, t));
+  c = mix(c, vec3(${RAMP[2]}), smoothstep(${RAMP_T[1].toFixed(2)}, ${RAMP_T[2].toFixed(2)}, t));
+  c = mix(c, vec3(${RAMP[3]}), smoothstep(${RAMP_T[2].toFixed(2)}, ${RAMP_T[3].toFixed(2)}, t));
+  return mix(c, vec3(${RAMP[4]}), smoothstep(${RAMP_T[3].toFixed(2)}, ${RAMP_T[4].toFixed(2)}, t));
+}
+void main(){
+  vec2 p0 = gl_FragCoord.xy;
+  float stepPx = 1.7*uPx;
+  float w = kern(0.0), acc = nz(p0)*w, wsum = w;
+  vec2 p = p0;
+  for (int i = 1; i <= N; i++) {
+    vec2 v = velAt(p/uRes); float s = length(v);
+    if (s < 1e-4) break;
+    p += v/s*stepPx; w = kern(float(i)); acc += nz(p)*w; wsum += w;
+  }
+  p = p0;
+  for (int i = 1; i <= N; i++) {
+    vec2 v = velAt(p/uRes); float s = length(v);
+    if (s < 1e-4) break;
+    p -= v/s*stepPx; w = kern(-float(i)); acc += nz(p)*w; wsum += w;
+  }
+  float streak = clamp((acc/max(wsum, 1e-3) - 0.5)*3.4 + 0.5, 0.0, 1.0);
+  float t = 1.0 - exp(-2.2*length(velAt(vUv))/uRange);
+  gl_FragColor = vec4(ramp(t)*(0.30 + 1.25*streak)*smoothstep(0.0, 0.05, t), 1.0);
+}`,
+
+  showLic: SHOW_LIB + `
+uniform sampler2D uTex;
+void main(){
+  vec3 bg = backdrop(vUv);
+  vec3 c = texture2D(uTex, vUv).rgb;
+  gl_FragColor = vec4(finish(bg + c*(1.0 - bg)), 1.0);
+}`,
+};
+
+/* ════════════════════════════════ WebGL back end ════════════════════════════════ */
+
+function compileShader(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) {
+    const log = gl.getShaderInfoLog(s);
+    gl.deleteShader(s);
+    throw new Error('shader compile failed: ' + log);
+  }
+  return s;
+}
+
+function linkProgram(gl, vs, fsSource) {
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, fsSource));
+  gl.bindAttribLocation(p, 0, 'aPos');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+    throw new Error('program link failed: ' + gl.getProgramInfoLog(p));
+  }
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    if (info) u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { p, u };
+}
+
+class GLFluid {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {1|2} version  WebGL major version to request
+   * @param {{lost?:Function, restored?:Function, failed?:Function}} hooks  context-loss callbacks
+   */
+  constructor(canvas, version, hooks = {}) {
+    const attrs = { alpha: false, depth: false, stencil: false, antialias: false, premultipliedAlpha: false,
+                    preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+    const gl = version === 2
+      ? canvas.getContext('webgl2', attrs)
+      : (canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs));
+    if (!gl) throw new Error(`${version === 2 ? 'WebGL2' : 'WebGL'} context unavailable`);
+    this.canvas = canvas; this.gl = gl; this.isGL2 = version === 2; this.hooks = hooks;
+    this.kind = 'gpu';
+    this.name = this.isGL2 ? 'WebGL2' : 'WebGL1';
+    this.simOptions = [64, 96, 128, 192, 256, 384, 512];
+    this.dyeOptions = [256, 384, 512, 768, 1024, 1536, 2048];
+    this.supports = { glow: true, relief: true };
+    this.lost = false;
+    this._args = null;
+    this._setup();
+
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      this.lost = true;
+      if (this.hooks.lost) this.hooks.lost();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      try {
+        this._setup();
+        if (this._args) this.resize(...this._args);
+        this.lost = false;
+        if (this.hooks.restored) this.hooks.restored();
+      } catch (err) {
+        if (this.hooks.failed) this.hooks.failed(err);
+      }
+    });
+  }
+
+  /* Capability detection, programs and static resources. Re-run after a context restore. */
+  _setup() {
+    const gl = this.gl, g2 = this.isGL2;
+    const ext = n => gl.getExtension(n);
+    let HALF = 0, texFloat = g2, texHalf = g2;
+    if (g2) {
+      ext('EXT_color_buffer_float'); ext('EXT_color_buffer_half_float');
+      HALF = gl.HALF_FLOAT;
+    } else {
+      const hf = ext('OES_texture_half_float');
+      texHalf = !!hf; HALF = hf ? hf.HALF_FLOAT_OES : 0;
+      texFloat = !!ext('OES_texture_float');
+      ext('EXT_color_buffer_half_float'); ext('WEBGL_color_buffer_float');
+    }
+    const floatLinear = !!ext('OES_texture_float_linear');
+    const halfLinear = g2 || !!ext('OES_texture_half_float_linear');
+    const floatBlend = !!ext('EXT_float_blend');
+
+    const fmt = (channels, type) => {
+      if (!g2) return { internal: gl.RGBA, format: gl.RGBA, type };
+      if (type === gl.UNSIGNED_BYTE) return { internal: gl.RGBA8, format: gl.RGBA, type };
+      const f32 = type === gl.FLOAT;
+      if (channels === 1) return { internal: f32 ? gl.R32F : gl.R16F, format: gl.RED, type };
+      if (channels === 2) return { internal: f32 ? gl.RG32F : gl.RG16F, format: gl.RG, type };
+      return { internal: f32 ? gl.RGBA32F : gl.RGBA16F, format: gl.RGBA, type };
+    };
+    const renderable = d => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, d.internal, 4, 4, 0, d.format, d.type, null);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      const good = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(f); gl.deleteTexture(t);
+      return good;
+    };
+    const can32 = texFloat && [1, 2, 4].every(c => renderable(fmt(c, gl.FLOAT)));
+    const can16 = texHalf && !!HALF && [1, 2, 4].every(c => renderable(fmt(c, HALF)));
+    if (!can32 && !can16) throw new Error('floating-point render targets are not supported');
+
+    // Simulation fields: 32-bit floats when they can be filtered, otherwise half floats.
+    const simType = (can32 && floatLinear) ? gl.FLOAT : (can16 ? HALF : gl.FLOAT);
+    const simLinear = simType === gl.FLOAT ? floatLinear : halfLinear;
+    const dyeType = can16 ? HALF : gl.FLOAT;
+    const dyeLinear = dyeType === gl.FLOAT ? floatLinear : halfLinear;
+    const bloomHalf = can16 && halfLinear;
+    this.fmt = {
+      vel: fmt(2, simType), scalar: fmt(1, simType), dye: fmt(4, dyeType),
+      bloom: fmt(4, bloomHalf ? HALF : gl.UNSIGNED_BYTE),
+      stats: fmt(4, can32 ? gl.FLOAT : HALF),
+      simLinear, dyeLinear,
+      dyeBlend: dyeType !== gl.FLOAT || floatBlend,
+    };
+    this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+
+    const dbg = ext('WEBGL_debug_renderer_info');
+    this.renderer = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || 'unknown');
+    this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(this.renderer);
+    this.label = `${this.name} · ${simType === gl.FLOAT ? '32F' : '16F'}${this.software ? ' · sw' : ''}`;
+
+    const lib = bilinear('smpS', !simLinear) + bilinear('smpD', !dyeLinear);
+    const vs = compileShader(gl, gl.VERTEX_SHADER, VS);
+    this.prog = {};
+    for (const k in FS) this.prog[k] = linkProgram(gl, vs, FS_HEAD + lib + FS[k]);
+    this.prog.splatDyeBase = linkProgram(gl, vs, FS_HEAD + '#define BASE\n' + lib + FS.splatDye);
+
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
+
+    // White-noise texture for the streamline (LIC) view.
+    const rnd = mulberry32(0x5EED), noise = new Uint8Array(128 * 128 * 4);
+    for (let i = 0; i < noise.length; i++) noise[i] = (rnd() * 256) | 0;
+    this.noise = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.noise);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
+    this.simW = this.simH = this.dyeW = this.dyeH = 0;
+    this.vel = this.velTmp = this.pressure = this.div = this.curl = this.curlS = this.stats = this.dye = this.licT = this.mg = null;
+    this.bloom = [];
+    this.statsOK = true;
+    this.divPre = { max: 0, rms: 0 };
+  }
+
+  /* ── render-target plumbing ── */
+  _target(w, h, d, filter) {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, d.internal, w, h, 0, d.format, d.type, null);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return { tex, fbo, w, h, filter };
+  }
+  _double(w, h, d, filter) {
+    const o = { read: this._target(w, h, d, filter), write: this._target(w, h, d, filter) };
+    o.swap = () => { const t = o.read; o.read = o.write; o.write = t; };
+    return o;
+  }
+  _free(...targets) {
+    const gl = this.gl;
+    for (const t of targets) {
+      if (!t) continue;
+      if (t.read) { this._free(t.read, t.write); continue; }
+      gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex);
+    }
+  }
+  _clear(...targets) {
+    const gl = this.gl;
+    gl.clearColor(0, 0, 0, 1);
+    for (const t of targets) {
+      if (t.read) { this._clear(t.read, t.write); continue; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.viewport(0, 0, t.w, t.h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+  }
+  _use(name) { const pr = this.prog[name]; this.gl.useProgram(pr.p); return pr.u; }
+  _tex(unit, tex) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); return unit; }
+  _draw(target) {
+    const gl = this.gl;
+    if (target) { gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo); gl.viewport(0, 0, target.w, target.h); }
+    else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  _copy(src, dst, gain = 1) {
+    const gl = this.gl, u = this._use('copy');
+    gl.uniform1i(u.uTex, this._tex(0, src.tex));
+    gl.uniform1f(u.uGain, gain);
+    this._draw(dst);
+  }
+  _velUniforms(u, unit = 0) {
+    const gl = this.gl;
+    gl.uniform1i(u.uVel, this._tex(unit, this.vel.read.tex));
+    gl.uniform2f(u.uVelTexel, 1 / this.simW, 1 / this.simH);
+  }
+
+  /**
+   * Match the grids to the canvas. `simRes` / `dyeRes` are cell counts along the shorter side.
+   * Existing fields are resampled so the flow survives window resizes and resolution changes.
+   */
+  resize(cw, ch, simRes, dyeRes) {
+    this._args = [cw, ch, simRes, dyeRes];
+    const aspect = cw / ch;
+    const dims = res => {
+      let w = aspect >= 1 ? Math.round(res * aspect) : res;
+      let h = aspect >= 1 ? res : Math.round(res / aspect);
+      const k = Math.min(1, this.maxTex / Math.max(w, h));
+      return [Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))];
+    };
+    const [sw, sh] = simDims(simRes, aspect, this.maxTex);
+    const [dw, dh] = dims(Math.max(16, Math.min(dyeRes, Math.min(cw, ch))));
+    if (sw !== this.simW || sh !== this.simH) this._allocSim(sw, sh);
+    if (dw !== this.dyeW || dh !== this.dyeH) this._allocDye(dw, dh);
+    const ls = this.software ? 0.5 : Math.min(1, 1100 / Math.min(cw, ch));
+    const lw = Math.max(2, Math.round(cw * ls)), lh = Math.max(2, Math.round(ch * ls));
+    if (!this.licT || this.licT.w !== lw || this.licT.h !== lh) {
+      this._free(this.licT);
+      this.licT = this._target(lw, lh, this.isGL2 ? { internal: this.gl.RGBA8, format: this.gl.RGBA, type: this.gl.UNSIGNED_BYTE }
+                                                  : { internal: this.gl.RGBA, format: this.gl.RGBA, type: this.gl.UNSIGNED_BYTE }, this.gl.LINEAR);
+    }
+  }
+
+  _allocSim(w, h) {
+    const gl = this.gl, F = this.fmt;
+    const old = this.vel && { vel: this.vel, tmp: this.velTmp, p: this.pressure, div: this.div, curl: this.curl, curlS: this.curlS, stats: this.stats, mg: this.mg };
+    const lin = F.simLinear ? gl.LINEAR : gl.NEAREST;
+    this.vel = this._double(w, h, F.vel, lin);
+    this.velTmp = this._target(w, h, F.vel, lin);
+    this.pressure = this._double(w, h, F.scalar, gl.NEAREST);
+    this.div = this._target(w, h, F.scalar, gl.NEAREST);
+    this.curl = this._target(w, h, F.scalar, lin);      // corner vorticity; sampled between texels when smoothing
+    this.curlS = this._target(w, h, F.scalar, gl.NEAREST);   // smoothed, cell-centred (confinement only)
+    // multigrid levels: level 0 works directly on the pressure and divergence textures
+    this.mg = mgLevels(w, h).map((L, l) => Object.assign(L, l
+      ? { x: this._double(L.w, L.h, F.scalar, lin), b: this._target(L.w, L.h, F.scalar, gl.NEAREST) }
+      : { x: this.pressure, b: this.div }));
+    const bw = Math.ceil(w / 8), bh = Math.ceil(h / 8);
+    this.stats = this._target(bw * 6, bh, F.stats, gl.NEAREST);
+    this.stats.bw = bw; this.stats.bh = bh;
+    this.statsBuf = new Float32Array(bw * 6 * bh * 4);
+    this.simW = w; this.simH = h;
+    if (old) {
+      gl.disable(gl.BLEND);
+      this._copy(old.vel.read, this.vel.read);
+      this._copy(old.p.read, this.pressure.read);
+      this._free(old.vel, old.tmp, old.p, old.div, old.curl, old.curlS, old.stats);
+      for (const L of old.mg.slice(1)) this._free(L.x, L.b);
+    }
+  }
+
+  _allocDye(w, h) {
+    const gl = this.gl, F = this.fmt, old = this.dye;
+    this.dye = this._double(w, h, F.dye, F.dyeLinear ? gl.LINEAR : gl.NEAREST);
+    this.dyeW = w; this.dyeH = h;
+    if (old) { gl.disable(gl.BLEND); this._copy(old.read, this.dye.read); this._free(old); }
+    this._free(...this.bloom);
+    this.bloom = [];
+    const k = Math.min(1, 288 / Math.min(w, h));
+    let bw = Math.round(w * k), bh = Math.round(h * k);
+    for (let i = 0; i < 6 && Math.min(bw, bh) >= 6; i++) {
+      this.bloom.push(this._target(bw, bh, F.bloom, gl.LINEAR));
+      bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1);
+    }
+  }
+
+  reset() {
+    this.gl.disable(this.gl.BLEND);
+    this._clear(this.vel, this.velTmp, this.pressure, this.div, this.curl, this.curlS, this.dye);
+    this.divPre = { max: 0, rms: 0 };
+  }
+  clearDye() { this.gl.disable(this.gl.BLEND); this._clear(this.dye); }
+
+  /**
+   * Inject one path segment. Coordinates are in [0,1]² with the origin bottom-left; `radius`
+   * and the velocity impulse (dvx, dvy) are in domain heights; `color` is linear RGB or null.
+   */
+  splat(s) {
+    const gl = this.gl, asp = this.simW / this.simH;
+    gl.disable(gl.BLEND);
+    const seg = u => {
+      gl.uniform2f(u.uA, s.ax * asp, s.ay);
+      gl.uniform2f(u.uB, s.bx * asp, s.by);
+      gl.uniform1f(u.uInvR2, 1 / (s.radius * s.radius));
+      gl.uniform1f(u.uAspect, asp);
+    };
+    if (s.dvx || s.dvy) {
+      const u = this._use('splatVel');
+      this._velUniforms(u); seg(u);
+      gl.uniform2f(u.uImpulse, s.dvx, s.dvy);
+      this._draw(this.vel.write); this.vel.swap();
+    }
+    if (s.color) {
+      if (this.fmt.dyeBlend) {
+        // Additive blend restricted to the capsule's bounding box: no full-resolution copy.
+        const d = this.dye.read, pad = 3.6 * s.radius;
+        const x0 = Math.max(0, Math.floor((Math.min(s.ax, s.bx) - pad / asp) * d.w));
+        const x1 = Math.min(d.w, Math.ceil((Math.max(s.ax, s.bx) + pad / asp) * d.w));
+        const y0 = Math.max(0, Math.floor((Math.min(s.ay, s.by) - pad) * d.h));
+        const y1 = Math.min(d.h, Math.ceil((Math.max(s.ay, s.by) + pad) * d.h));
+        if (x1 > x0 && y1 > y0) {
+          const u = this._use('splatDye');
+          seg(u); gl.uniform3f(u.uColor, s.color[0], s.color[1], s.color[2]);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+          gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, x1 - x0, y1 - y0);
+          this._draw(d);
+          gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
+        }
+      } else {
+        const u = this._use('splatDyeBase');
+        seg(u); gl.uniform3f(u.uColor, s.color[0], s.color[1], s.color[2]);
+        gl.uniform1i(u.uBase, this._tex(0, this.dye.read.tex));
+        this._draw(this.dye.write); this.dye.swap();
+      }
+    }
+  }
+
+  _curl() {
+    const u = this._use('curl');
+    this._velUniforms(u);
+    this._draw(this.curl);
+  }
+  _divergence() {
+    const u = this._use('divergence');
+    this._velUniforms(u);
+    this._draw(this.div);
+  }
+
+  /* ── multigrid Poisson solver; CpuFluid._vcycle is the line-by-line reference ── */
+  _smooth(L, sweeps, omega) {
+    const gl = this.gl, u = this._use('pressure');
+    gl.uniform2f(u.uTexel, 1 / L.w, 1 / L.h);
+    gl.uniform1f(u.uOmega, omega);
+    gl.uniform1i(u.uDiv, this._tex(1, L.b.tex));
+    for (let k = 0; k < sweeps * 2; k++) {
+      gl.uniform1f(u.uParity, k & 1);
+      gl.uniform1i(u.uP, this._tex(0, L.x.read.tex));
+      this._draw(L.x.write); L.x.swap();
+    }
+  }
+  _vcycle(l) {
+    const gl = this.gl, L = this.mg[l];
+    if (l === this.mg.length - 1) { this._smooth(L, L.sweeps, L.omega); return; }
+    this._smooth(L, MG_SWEEPS, MG_OMEGA);
+    const C = this.mg[l + 1];
+    let u = this._use('mgRestrict');
+    gl.uniform2f(u.uTexel, 1 / L.w, 1 / L.h);
+    gl.uniform1i(u.uP, this._tex(0, L.x.read.tex));
+    gl.uniform1i(u.uDiv, this._tex(1, L.b.tex));
+    this._draw(C.b);
+    this._clear(C.x);
+    this._vcycle(l + 1);
+    u = this._use('mgProlong');
+    gl.uniform2f(u.uCoarseTexel, 1 / C.w, 1 / C.h);
+    gl.uniform1i(u.uP, this._tex(0, L.x.read.tex));
+    gl.uniform1i(u.uCoarse, this._tex(1, C.x.read.tex));
+    this._draw(L.x.write); L.x.swap();
+    this._smooth(L, MG_SWEEPS, MG_OMEGA);
+  }
+
+  /** Advance the simulation by `dt` seconds. `P` holds the live parameters. */
+  step(dt, P, captureDiv) {
+    const gl = this.gl, v = this.vel, W = this.simW, H = this.simH;
+    const sx = H / W;                       // domain heights → texture u
+    let u;
+    gl.disable(gl.BLEND);
+
+    // 1 · self-advection (third-order semi-Lagrangian) + velocity dissipation
+    u = this._use('advectVel');
+    this._velUniforms(u);
+    gl.uniform2f(u.uScale, sx, 1); gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uDecay, Math.exp(-P.velDiss * dt));
+    gl.uniform1f(u.uSharp, 0.5 * ADVECT_SHARP); gl.uniform1f(u.uCells, H);
+    this._draw(v.write); v.swap();
+
+    // 2 · vorticity confinement (strength scaled by the app's energy governor)
+    const vortGain = Math.min(P.vorticity * dt, VORT_GAIN_MAX) * (P.vortGain == null ? 1 : P.vortGain);
+    if (vortGain > 0) {
+      this._curl();
+      u = this._use('curlSmooth');
+      this._velUniforms(u);
+      gl.uniform1i(u.uCurl, this._tex(1, this.curl.tex));
+      this._draw(this.curlS);
+      u = this._use('vorticity');
+      this._velUniforms(u);
+      gl.uniform1i(u.uCurl, this._tex(1, this.curlS.tex));
+      gl.uniform1f(u.uGain, vortGain); gl.uniform1f(u.uMax, VORT_CLAMP);
+      gl.uniform1f(u.uRef2, VORT_REF * (P.vortRef || 0) * (P.vortRef || 0));
+      this._draw(v.write); v.swap();
+    }
+
+    // 3 · implicit viscosity
+    if (P.nu > 0) {
+      const alpha = P.nu * dt * H * H, plan = viscPlan(alpha);
+      const src = v.read, a = v.write, b = this.velTmp;
+      let cur = src;
+      u = this._use('viscosity');
+      gl.uniform2f(u.uVelTexel, 1 / W, 1 / H);
+      gl.uniform1f(u.uAlpha, alpha);
+      gl.uniform1f(u.uOmega, plan.omega);
+      gl.uniform1i(u.uSrc, this._tex(1, src.tex));
+      for (let k = 0; k < 2 * plan.sweeps; k++) {
+        const out = cur === a ? b : a;
+        gl.uniform1f(u.uParity, k & 1);
+        gl.uniform1i(u.uVel, this._tex(0, cur.tex));
+        this._draw(out);
+        cur = out;
+      }
+      v.read = cur; v.write = src; this.velTmp = cur === a ? b : a;
+    }
+
+    // 4 · pressure projection (multigrid V-cycles, warm-started from the previous step)
+    const cycles = Math.round(P.iterations);
+    this._divergence();
+    if (captureDiv && this.statsOK) this._reduce(this.div, 1, W, H, 0);
+    if (cycles > 0 && P.pressure > 0) {
+      const p = this.pressure;
+      this._copy(p.read, p.write, PRESSURE_WARM); p.swap();
+      for (let c = 0; c < cycles; c++) this._vcycle(0);
+      u = this._use('gradient');
+      this._velUniforms(u);
+      gl.uniform1i(u.uP, this._tex(1, p.read.tex));
+      gl.uniform1f(u.uStrength, P.pressure);
+      this._draw(v.write); v.swap();
+    } else {
+      this._clear(this.pressure);
+    }
+
+    // 5 · dye transport + dissipation
+    u = this._use('advectDye');
+    this._velUniforms(u);
+    gl.uniform1i(u.uDye, this._tex(1, this.dye.read.tex));
+    gl.uniform2f(u.uDyeTexel, 1 / this.dyeW, 1 / this.dyeH);
+    gl.uniform2f(u.uScale, sx, 1); gl.uniform1f(u.uDt, dt);
+    gl.uniform1f(u.uDecay, Math.exp(-P.dyeDiss * dt));
+    // 8-bit dye (last-resort format) cannot represent a slow exponential decay; fade linearly.
+    gl.uniform1f(u.uFade, this.fmt.dye.type === gl.UNSIGNED_BYTE && P.dyeDiss > 0 ? 0.6 * P.dyeDiss * dt : 0);
+    this._draw(this.dye.write); this.dye.swap();
+  }
+
+  /* ── diagnostics ── */
+  _reduce(src, slot, w, h, kind) {
+    const gl = this.gl, st = this.stats, u = this._use('reduce');
+    gl.uniform1i(u.uTex, this._tex(0, src.tex));
+    gl.uniform2f(u.uSrcSize, w, h);
+    gl.uniform2f(u.uOrigin, slot * st.bw, 0);
+    gl.uniform1f(u.uKind, kind);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, st.fbo);
+    gl.viewport(slot * st.bw, 0, st.bw, st.bh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Point probe for diagnostics: velocity (H/s) and dye at normalised (x, y), origin bottom-left. */
+  sample(x, y) {
+    if (!this.statsOK || this.lost) return null;
+    const gl = this.gl, buf = new Float32Array(4);
+    const at = (t, w, h) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.readPixels(clamp(Math.floor(x * w), 0, w - 1), clamp(Math.floor(y * h), 0, h - 1), 1, 1, gl.RGBA, gl.FLOAT, buf);
+      return Array.from(buf);
+    };
+    const v = at(this.vel.read, this.simW, this.simH), d = at(this.dye.read, this.dyeW, this.dyeH);
+    return { u: v[0], v: v[1], dye: d.slice(0, 3) };
+  }
+
+  /** Read back field statistics (one small float readPixels). Returns null if unsupported. */
+  readStats() {
+    if (!this.statsOK || this.lost) return null;
+    const gl = this.gl, st = this.stats, W = this.simW, H = this.simH, bw = st.bw, bh = st.bh;
+    gl.disable(gl.BLEND);
+    this._reduce(this.vel.read, 0, W, H, 0);
+    this._divergence(); this._reduce(this.div, 2, W, H, 0);
+    this._curl(); this._reduce(this.curl, 3, W, H, 0);
+    this._reduce(this.pressure.read, 4, W, H, 0);
+    this._reduce(this.dye.read, 5, bw * 8, bh * 8, 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, st.fbo);
+    const buf = this.statsBuf;
+    gl.readPixels(0, 0, st.w, st.h, gl.RGBA, gl.FLOAT, buf);
+    if (!this._statsChecked) {
+      this._statsChecked = true;
+      if (gl.getError() !== gl.NO_ERROR) { this.statsOK = false; return null; }
+    }
+    const slot = k => {
+      let a = 0, b = 0, c = 0, d = 0;
+      for (let y = 0; y < bh; y++) {
+        let o = 4 * (y * st.w + k * bw);
+        for (let x = 0; x < bw; x++, o += 4) {
+          if (buf[o] > a) a = buf[o];
+          b += buf[o + 1]; c += buf[o + 2]; d += buf[o + 3];
+        }
+      }
+      return [a, b, c, d];
+    };
+    const n = W * H;
+    const vel = slot(0), dpre = slot(1), dpost = slot(2), curl = slot(3), pr = slot(4);
+    // Dye: per-block sums give total load and centre of mass.
+    let dr = 0, dg = 0, db = 0, dmax = 0, cx = 0, cy = 0;
+    for (let y = 0; y < bh; y++) {
+      let o = 4 * (y * st.w + 5 * bw);
+      for (let x = 0; x < bw; x++, o += 4) {
+        const m = buf[o] + buf[o + 1] + buf[o + 2];
+        dr += buf[o]; dg += buf[o + 1]; db += buf[o + 2];
+        cx += m * (x + 0.5); cy += m * (y + 0.5);
+        if (buf[o + 3] > dmax) dmax = buf[o + 3];
+      }
+    }
+    const dn = bw * bh * 64, dsum = dr + dg + db;
+    const pMean = pr[2] / n;
+    this.divPre = { max: dpre[0], rms: Math.sqrt(dpre[1] / n) };
+    return {
+      maxSpeed: vel[0], kinetic: 0.5 * vel[1] / n, meanU: vel[2] / n, meanV: vel[3] / n,
+      divPreMax: dpre[0], divPreRms: Math.sqrt(dpre[1] / n),
+      divMax: dpost[0], divRms: Math.sqrt(dpost[1] / n),
+      curlMax: curl[0], curlRms: Math.sqrt(curl[1] / n),
+      pMean, pMax: pr[0], pRms: Math.sqrt(Math.max(0, pr[1] / n - pMean * pMean)),
+      dyeMean: dsum / (3 * dn), dyeMax: dmax, dyeRGB: [dr / dn, dg / dn, db / dn],
+      dyeCx: dsum > 0 ? cx / (dsum * bw) : 0.5, dyeCy: dsum > 0 ? cy / (dsum * bh) : 0.5,
+    };
+  }
+
+  /* ── presentation ── */
+  _bloom() {
+    const gl = this.gl, L = this.bloom;
+    if (!L.length) return null;
+    let u = this._use('bloomPre');
+    gl.uniform1i(u.uTex, this._tex(0, this.dye.read.tex));
+    gl.uniform1f(u.uThreshold, 0.32); gl.uniform1f(u.uKnee, 0.3);
+    this._draw(L[0]);
+    u = this._use('blur');
+    gl.uniform1f(u.uGain, 1);
+    for (let i = 1; i < L.length; i++) {
+      gl.uniform1i(u.uTex, this._tex(0, L[i - 1].tex));
+      gl.uniform2f(u.uStep, 1 / L[i - 1].w, 1 / L[i - 1].h);
+      this._draw(L[i]);
+    }
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = L.length - 1; i > 0; i--) {
+      gl.uniform1i(u.uTex, this._tex(0, L[i].tex));
+      gl.uniform2f(u.uStep, 0.5 / L[i].w, 0.5 / L[i].h);
+      this._draw(L[i - 1]);
+    }
+    gl.disable(gl.BLEND);
+    return L[0];
+  }
+
+  /**
+   * Draw the current state. `V` = { glow, relief, arrows, dpr, speedRange, pRange, pOffset,
+   * divRange, curlRange, phase }.
+   */
+  render(mode, V) {
+    if (this.lost) return;
+    const gl = this.gl;
+    const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
+    gl.disable(gl.BLEND);
+    const show = u => {
+      gl.uniform1i(u.uVel, this._tex(2, this.vel.read.tex));
+      gl.uniform2f(u.uVelTexel, 1 / this.simW, 1 / this.simH);
+      gl.uniform2f(u.uRes, cw, ch);
+      gl.uniform1f(u.uPx, V.dpr);
+      gl.uniform1f(u.uArrows, V.arrows ? 1 : 0);
+      gl.uniform1f(u.uArrowRef, Math.max(V.speedRange, 1e-3));
+    };
+    if (mode === 'dye') {
+      const bloom = V.glow ? this._bloom() : null;
+      const u = this._use('showDye');
+      show(u);
+      gl.uniform1i(u.uDye, this._tex(0, this.dye.read.tex));
+      gl.uniform2f(u.uDyeTexel, 1 / this.dyeW, 1 / this.dyeH);
+      gl.uniform1i(u.uBloom, this._tex(1, bloom ? bloom.tex : this.dye.read.tex));
+      gl.uniform1f(u.uGlow, bloom ? 0.55 : 0);
+      gl.uniform1f(u.uRelief, V.relief ? 1 : 0);
+      gl.uniform1f(u.uExposure, EXPOSURE);
+      this._draw(null);
+    } else if (mode === 'flow') {
+      let u = this._use('lic');
+      const t = this.licT;
+      gl.uniform1i(u.uVel, this._tex(2, this.vel.read.tex));
+      gl.uniform2f(u.uVelTexel, 1 / this.simW, 1 / this.simH);
+      gl.uniform1i(u.uNoise, this._tex(0, this.noise));
+      gl.uniform2f(u.uRes, t.w, t.h);
+      gl.uniform1f(u.uPx, V.dpr * t.w / cw);
+      gl.uniform1f(u.uRange, Math.max(V.speedRange, 1e-3));
+      gl.uniform1f(u.uPhase, V.phase);
+      this._draw(t);
+      u = this._use('showLic');
+      show(u);
+      gl.uniform1i(u.uTex, this._tex(0, t.tex));
+      this._draw(null);
+    } else {
+      let field = this.pressure.read, m = 1, range = V.pRange, offset = V.pOffset;
+      if (mode === 'velocity') { m = 0; range = V.speedRange; offset = 0; }
+      else if (mode === 'divergence') { this._divergence(); field = this.div; range = V.divRange; offset = 0; }
+      else if (mode === 'vorticity') { this._curl(); field = this.curl; m = 2; range = V.curlRange; offset = 0; }
+      const colors = FIELD_COLORS[mode] || FIELD_COLORS.pressure;
+      const u = this._use('showField');
+      show(u);
+      gl.uniform1i(u.uField, this._tex(0, field.tex));
+      const smooth = m > 0 && this.fmt.simLinear && field.filter !== gl.LINEAR;
+      if (smooth) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); }
+      gl.uniform2f(u.uFieldTexel, 1 / this.simW, 1 / this.simH);
+      gl.uniform1f(u.uMode, m);
+      gl.uniform1f(u.uRange, Math.max(range, 1e-9));
+      gl.uniform1f(u.uOffset, offset);
+      gl.uniform3fv(u.uNeg, colors[0]); gl.uniform3fv(u.uPos, colors[1]);
+      this._draw(null);
+      if (smooth) {
+        this._tex(0, field.tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      }
+    }
+  }
+
+  get dims() { return { simW: this.simW, simH: this.simH, dyeW: this.dyeW, dyeH: this.dyeH }; }
+}
+
+/* ════════════════════════════════ CPU back end ════════════════════════════════ */
+/* Same MAC-grid algorithm in plain JavaScript, drawn through Canvas 2D. Used automatically when
+   WebGL (or float render targets) is unavailable, or on request with ?backend=cpu.            */
+
+/**
+ * Simulation grid size for `res` cells along the short side of a view with the given aspect ratio.
+ * The long side is rounded to a multiple of 8 / 16 / 32 cells so the grid can be halved several
+ * times with exactly nested cells, which is what the multigrid pressure solver coarsens over.
+ */
+function simDims(res, aspect, maxSide = 1e9) {
+  const g = res < 128 ? 8 : res < 256 ? 16 : 32;
+  const short = Math.max(g, Math.round(res / g) * g);
+  const want = short * Math.max(aspect, 1 / aspect);
+  const long = Math.max(short, Math.min(Math.round(want / g), Math.floor(maxSide / g)) * g);
+  return aspect >= 1 ? [long, short] : [short, long];
+}
+
+/** Multigrid hierarchy [[w, h], …] from fine to coarse; the coarsest level is relaxed to convergence. */
+/** Red-black SOR plan for the implicit viscosity solve (I − α∇²)x = b: the optimal relaxation factor
+    for the Jacobi spectral radius 4α/(1 + 4α), and enough sweeps to cut the error to about a percent,
+    so that the effective viscosity matches the nominal one whatever the grid resolution. */
+function viscPlan(alpha) {
+  const rho = 4 * alpha / (1 + 4 * alpha);
+  const omega = 2 / (1 + Math.sqrt(1 - rho * rho));
+  const sweeps = clamp(Math.ceil(Math.log(0.01) / Math.log(Math.max(omega - 1, 1e-3))) + 1, 2, 32);
+  return { omega, sweeps };
+}
+
+function mgLevels(w, h) {
+  const levels = [{ w, h }];
+  while (w % 2 === 0 && h % 2 === 0 && Math.min(w, h) > 8 && levels.length < 9) {
+    w /= 2; h /= 2;
+    levels.push({ w, h });
+  }
+  const last = levels[levels.length - 1], n = Math.max(last.w, last.h);
+  last.sweeps = clamp(Math.ceil(n / 2), 6, 16);
+  last.omega = 2 / (1 + Math.sin(Math.PI / n));
+  return levels;
+}
+
+function resampleGrid(src, sw, sh, dst, dw, dh) {
+  for (let j = 0; j < dh; j++) {
+    const fy = clamp((j + 0.5) * sh / dh - 0.5, 0, sh - 1);
+    const j0 = Math.min(fy | 0, Math.max(0, sh - 2)), j1 = Math.min(j0 + 1, sh - 1), ty = fy - j0;
+    for (let i = 0; i < dw; i++) {
+      const fx = clamp((i + 0.5) * sw / dw - 0.5, 0, sw - 1);
+      const i0 = Math.min(fx | 0, Math.max(0, sw - 2)), i1 = Math.min(i0 + 1, sw - 1), tx = fx - i0;
+      dst[i + j * dw] = (src[i0 + j0 * sw] * (1 - tx) + src[i1 + j0 * sw] * tx) * (1 - ty)
+                      + (src[i0 + j1 * sw] * (1 - tx) + src[i1 + j1 * sw] * tx) * ty;
+    }
+  }
+}
+
+class CpuFluid {
+  constructor(canvas) {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    this.canvas = canvas; this.ctx = ctx;
+    this.kind = 'cpu'; this.name = 'CPU'; this.label = 'Canvas 2D · CPU'; this.renderer = 'JavaScript solver (Float32Array)';
+    this.software = true; this.lost = false;
+    this.simOptions = [32, 48, 64, 96, 128];
+    this.dyeOptions = [64, 96, 128, 192, 256];
+    this.supports = { glow: false, relief: false };
+    this.dyeCanvas = document.createElement('canvas'); this.dyeCtx = this.dyeCanvas.getContext('2d');
+    this.simCanvas = document.createElement('canvas'); this.simCtx = this.simCanvas.getContext('2d');
+    this.W = this.H = this.DW = this.DH = 0;
+    this.divPre = { max: 0, rms: 0 };
+    // Tone-map table: linear dye concentration → display byte.
+    this.lut = new Uint8Array(2049);
+    for (let i = 0; i <= 2048; i++) {
+      this.lut[i] = Math.round(255 * Math.pow(1 - Math.exp(-(i / 2048) * DYE_MAX * EXPOSURE), 0.4545));
+    }
+  }
+
+  get dims() { return { simW: this.W, simH: this.H, dyeW: this.DW, dyeH: this.DH }; }
+
+  resize(cw, ch, simRes, dyeRes) {
+    const aspect = cw / ch;
+    const dims = r => aspect >= 1 ? [Math.max(4, Math.round(r * aspect)), r] : [r, Math.max(4, Math.round(r / aspect))];
+    const [W, H] = simDims(simRes, aspect), [DW, DH] = dims(dyeRes);
+    if (W !== this.W || H !== this.H) {
+      const o = this.W ? { u: this.u, v: this.v, W: this.W, H: this.H } : null;
+      this.W = W; this.H = H;
+      this.u = new Float32Array((W + 1) * H); this.u0 = new Float32Array((W + 1) * H);
+      this.v = new Float32Array(W * (H + 1)); this.v0 = new Float32Array(W * (H + 1));
+      this.p = new Float32Array(W * H); this.div = new Float32Array(W * H);
+      this.curl = new Float32Array((W + 1) * (H + 1));
+      this.wc = new Float32Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H);
+      this.wt = new Float32Array(W * (H + 1));
+      // multigrid levels: level 0 works directly on the pressure and divergence fields
+      this.mg = mgLevels(W, H).map((L, l) => Object.assign(L, l ? { x: new Float32Array(L.w * L.h), b: new Float32Array(L.w * L.h) } : { x: this.p, b: this.div }));
+      if (o) {
+        resampleGrid(o.u, o.W + 1, o.H, this.u, W + 1, H);
+        resampleGrid(o.v, o.W, o.H + 1, this.v, W, H + 1);
+        this._walls();
+      }
+      this.simCanvas.width = W; this.simCanvas.height = H;
+      this.simImg = this.simCtx.createImageData(W, H);
+    }
+    if (DW !== this.DW || DH !== this.DH) {
+      const o = this.DW ? { d: this.dye, W: this.DW, H: this.DH } : null;
+      this.DW = DW; this.DH = DH;
+      this.dye = [0, 1, 2].map(() => new Float32Array(DW * DH));
+      this.dye0 = [0, 1, 2].map(() => new Float32Array(DW * DH));
+      if (o) for (let c = 0; c < 3; c++) resampleGrid(o.d[c], o.W, o.H, this.dye[c], DW, DH);
+      this.dyeCanvas.width = DW; this.dyeCanvas.height = DH;
+      this.dyeImg = this.dyeCtx.createImageData(DW, DH);
+    }
+  }
+
+  _walls() {
+    const W = this.W, H = this.H, W1 = W + 1, u = this.u, v = this.v;
+    for (let j = 0; j < H; j++) { u[j * W1] = 0; u[W + j * W1] = 0; }
+    for (let i = 0; i < W; i++) { v[i] = 0; v[i + H * W] = 0; }
+  }
+
+  reset() {
+    for (const a of [this.u, this.v, this.u0, this.v0, this.p, this.div, this.curl]) a.fill(0);
+    this.clearDye();
+    this.divPre = { max: 0, rms: 0 };
+  }
+  clearDye() { for (const a of this.dye) a.fill(0); for (const a of this.dye0) a.fill(0); }
+
+  /* Bilinear lookups of the staggered components; (x, y) are in cell units. */
+  _sU(a, x, y) {
+    const W = this.W, H = this.H, W1 = W + 1;
+    if (x < 0) x = 0; else if (x > W) x = W;
+    y -= 0.5; if (y < 0) y = 0; else if (y > H - 1) y = H - 1;
+    let i = x | 0; if (i > W - 1) i = W - 1;
+    let j = y | 0; if (j > H - 2) j = H - 2;
+    const tx = x - i, ty = y - j, o = i + j * W1;
+    return (a[o] * (1 - tx) + a[o + 1] * tx) * (1 - ty) + (a[o + W1] * (1 - tx) + a[o + W1 + 1] * tx) * ty;
+  }
+  _sV(a, x, y) {
+    const W = this.W, H = this.H;
+    x -= 0.5; if (x < 0) x = 0; else if (x > W - 1) x = W - 1;
+    if (y < 0) y = 0; else if (y > H) y = H;
+    let i = x | 0; if (i > W - 2) i = W - 2;
+    let j = y | 0; if (j > H - 1) j = H - 1;
+    const tx = x - i, ty = y - j, o = i + j * W;
+    return (a[o] * (1 - tx) + a[o + 1] * tx) * (1 - ty) + (a[o + W] * (1 - tx) + a[o + W + 1] * tx) * ty;
+  }
+
+  /* Sharpened lookups for advection. A bilinear lookup at fractional offset f smears the field like
+     a diffusion of strength f(1−f)/2 per axis; subtracting kx, ky = α·f(1−f)/2 times the second
+     difference cancels it (α = 1 is exactly Catmull–Rom interpolation along each axis). The result
+     is limited to the range of the four surrounding samples, so no new extrema can appear. */
+  _sharpU(a, x, y, kx, ky) {
+    const c = this._sU(a, x, y);
+    const v = c - kx * (this._sU(a, x - 1, y) + this._sU(a, x + 1, y) - 2 * c)
+                - ky * (this._sU(a, x, y - 1) + this._sU(a, x, y + 1) - 2 * c);
+    const W = this.W, H = this.H, W1 = W + 1;
+    const xi = x < 0 ? 0 : x > W ? W : x, yi = y - 0.5 < 0 ? 0 : y - 0.5 > H - 1 ? H - 1 : y - 0.5;
+    const i = Math.min(xi | 0, W - 1), j = Math.min(yi | 0, H - 2), o = i + j * W1;
+    const lo = Math.min(c, a[o], a[o + 1], a[o + W1], a[o + W1 + 1]), hi = Math.max(c, a[o], a[o + 1], a[o + W1], a[o + W1 + 1]);
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+  _sharpV(a, x, y, kx, ky) {
+    const c = this._sV(a, x, y);
+    const v = c - kx * (this._sV(a, x - 1, y) + this._sV(a, x + 1, y) - 2 * c)
+                - ky * (this._sV(a, x, y - 1) + this._sV(a, x, y + 1) - 2 * c);
+    const W = this.W, H = this.H;
+    const xi = x - 0.5 < 0 ? 0 : x - 0.5 > W - 1 ? W - 1 : x - 0.5, yi = y < 0 ? 0 : y > H ? H : y;
+    const i = Math.min(xi | 0, W - 2), j = Math.min(yi | 0, H - 1), o = i + j * W;
+    const lo = Math.min(c, a[o], a[o + 1], a[o + W], a[o + W + 1]), hi = Math.max(c, a[o], a[o + 1], a[o + W], a[o + W + 1]);
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  splat(s) {
+    const W = this.W, H = this.H, W1 = W + 1, asp = W / H;
+    const inv = 1 / (s.radius * s.radius), pad = 3.6 * s.radius;
+    const ax = s.ax * asp, ay = s.ay, ex = s.bx * asp - ax, ey = s.by - ay, e2 = Math.max(ex * ex + ey * ey, 1e-9);
+    const cap = (px, py) => {
+      const qx = px - ax, qy = py - ay;
+      let h = (qx * ex + qy * ey) / e2; h = h < 0 ? 0 : h > 1 ? 1 : h;
+      const dx = qx - ex * h, dy = qy - ey * h;
+      return Math.exp(-(dx * dx + dy * dy) * inv);
+    };
+    const x0 = Math.min(ax, ax + ex) - pad, x1 = Math.max(ax, ax + ex) + pad;
+    const y0 = Math.min(ay, ay + ey) - pad, y1 = Math.max(ay, ay + ey) + pad;
+    if (s.dvx || s.dvy) {
+      const u = this.u, v = this.v;
+      const i0 = Math.max(0, Math.floor(x0 * H)), i1 = Math.min(W - 1, Math.ceil(x1 * H));
+      const j0 = Math.max(0, Math.floor(y0 * H)), j1 = Math.min(H - 1, Math.ceil(y1 * H));
+      for (let j = j0; j <= j1; j++) for (let i = Math.max(1, i0); i <= i1; i++) {
+        u[i + j * W1] = clamp(u[i + j * W1] + s.dvx * cap(i / H, (j + 0.5) / H), -40, 40);
+      }
+      for (let j = Math.max(1, j0); j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        v[i + j * W] = clamp(v[i + j * W] + s.dvy * cap((i + 0.5) / H, j / H), -40, 40);
+      }
+    }
+    if (s.color) {
+      const DW = this.DW, DH = this.DH, [r, g, b] = this.dye;
+      const i0 = Math.max(0, Math.floor(x0 / asp * DW)), i1 = Math.min(DW - 1, Math.ceil(x1 / asp * DW));
+      const j0 = Math.max(0, Math.floor(y0 * DH)), j1 = Math.min(DH - 1, Math.ceil(y1 * DH));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const w = cap((i + 0.5) / DW * asp, (j + 0.5) / DH), q = i + j * DW;
+        r[q] += s.color[0] * w; g[q] += s.color[1] * w; b[q] += s.color[2] * w;
+      }
+    }
+  }
+
+  _curl() {
+    const W = this.W, H = this.H, W1 = W + 1, u = this.u, v = this.v, w = this.curl;
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
+      const dv = (i > 0 && i < W) ? v[i + j * W] - v[i - 1 + j * W] : 0;
+      const du = (j > 0 && j < H) ? u[i + j * W1] - u[i + (j - 1) * W1] : 0;
+      w[i + j * W1] = dv - du;
+    }
+  }
+  _divergence() {
+    const W = this.W, H = this.H, W1 = W + 1, u = this.u, v = this.v, div = this.div;
+    let max = 0, sq = 0;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const d = u[i + 1 + j * W1] - u[i + j * W1] + v[i + (j + 1) * W] - v[i + j * W];
+      div[i + j * W] = d; sq += d * d;
+      if (d > max) max = d; else if (-d > max) max = -d;
+    }
+    return { max, rms: Math.sqrt(sq / (W * H)) };
+  }
+
+  /* ── multigrid Poisson solver: Σ_neighbours (x_n − x) = b with Neumann walls on every level ── */
+  _smooth(L, sweeps, omega) {
+    const W = L.w, H = L.h, x = L.x, b = L.b;
+    for (let s = 0; s < sweeps * 2; s++) {
+      for (let j = 0; j < H; j++) for (let i = (j + s) & 1; i < W; i += 2) {
+        const o = i + j * W;
+        let sum = 0, n = 0;
+        if (i > 0) { sum += x[o - 1]; n++; }
+        if (i < W - 1) { sum += x[o + 1]; n++; }
+        if (j > 0) { sum += x[o - W]; n++; }
+        if (j < H - 1) { sum += x[o + W]; n++; }
+        x[o] += omega * ((sum - b[o]) / n - x[o]);
+      }
+    }
+  }
+  _vcycle(l) {
+    const L = this.mg[l];
+    if (l === this.mg.length - 1) { this._smooth(L, L.sweeps, L.omega); return; }
+    this._smooth(L, MG_SWEEPS, MG_OMEGA);
+    // restrict: each coarse cell receives the summed residual b − A x of its four children
+    const C = this.mg[l + 1], W = L.w, H = L.h, x = L.x, b = L.b, cw = C.w, ch = C.h, cx = C.x;
+    for (let J = 0; J < ch; J++) for (let I = 0; I < cw; I++) {
+      let acc = 0;
+      for (let k = 0; k < 4; k++) {
+        const i = 2 * I + (k & 1), j = 2 * J + (k >> 1), o = i + j * W;
+        let sum = 0, n = 0;
+        if (i > 0) { sum += x[o - 1]; n++; }
+        if (i < W - 1) { sum += x[o + 1]; n++; }
+        if (j > 0) { sum += x[o - W]; n++; }
+        if (j < H - 1) { sum += x[o + W]; n++; }
+        acc += b[o] - (sum - n * x[o]);
+      }
+      C.b[I + J * cw] = acc;
+    }
+    cx.fill(0);
+    this._vcycle(l + 1);
+    // prolong: add the bilinearly interpolated coarse correction
+    for (let j = 0; j < H; j++) {
+      const fy = clamp((j + 0.5) / 2 - 0.5, 0, ch - 1), j0 = Math.min(fy | 0, ch - 2), ty = fy - j0;
+      for (let i = 0; i < W; i++) {
+        const fx = clamp((i + 0.5) / 2 - 0.5, 0, cw - 1), i0 = Math.min(fx | 0, cw - 2), tx = fx - i0, o = i0 + j0 * cw;
+        x[i + j * W] += (cx[o] * (1 - tx) + cx[o + 1] * tx) * (1 - ty) + (cx[o + cw] * (1 - tx) + cx[o + cw + 1] * tx) * ty;
+      }
+    }
+    this._smooth(L, MG_SWEEPS, MG_OMEGA);
+  }
+
+  step(dt, P) {
+    const W = this.W, H = this.H, W1 = W + 1, abs = Math.abs;
+    const k = dt * H;                                // (heights / s) → cells per step
+    let u = this.u, v = this.v, un = this.u0, vn = this.v0;
+
+    // 1 · self-advection (third-order semi-Lagrangian) + velocity dissipation
+    const decay = Math.exp(-P.velDiss * dt), sharp = 0.5 * ADVECT_SHARP;
+    for (let j = 0; j < H; j++) {
+      un[j * W1] = 0; un[W + j * W1] = 0;
+      for (let i = 1; i < W; i++) {
+        const o = i + j * W1;
+        // second-order (midpoint) back-trace: a one-step trace makes rotating fluid spiral outwards
+        const hx = 0.5 * k * u[o], hy = 0.5 * k * 0.25 * (v[i - 1 + j * W] + v[i + j * W] + v[i - 1 + (j + 1) * W] + v[i + (j + 1) * W]);
+        const dx = k * this._sU(u, i - hx, j + 0.5 - hy), dy = k * this._sV(v, i - hx, j + 0.5 - hy);
+        let r;
+        if (sharp > 0) {
+          const fx = abs(dx) % 1, fy = abs(dy) % 1;
+          r = this._sharpU(u, i - dx, j + 0.5 - dy, sharp * fx * (1 - fx), sharp * fy * (1 - fy));
+        } else r = this._sU(u, i - dx, j + 0.5 - dy);
+        un[o] = clamp(r * decay, -40, 40);
+      }
+    }
+    for (let i = 0; i < W; i++) { vn[i] = 0; vn[i + H * W] = 0; }
+    for (let j = 1; j < H; j++) for (let i = 0; i < W; i++) {
+      const o = i + j * W;
+      const hx = 0.5 * k * 0.25 * (u[i + (j - 1) * W1] + u[i + 1 + (j - 1) * W1] + u[i + j * W1] + u[i + 1 + j * W1]), hy = 0.5 * k * v[o];
+      const dx = k * this._sU(u, i + 0.5 - hx, j - hy), dy = k * this._sV(v, i + 0.5 - hx, j - hy);
+      let r;
+      if (sharp > 0) {
+        const fx = abs(dx) % 1, fy = abs(dy) % 1;
+        r = this._sharpV(v, i + 0.5 - dx, j - dy, sharp * fx * (1 - fx), sharp * fy * (1 - fy));
+      } else r = this._sV(v, i + 0.5 - dx, j - dy);
+      vn[o] = clamp(r * decay, -40, 40);
+    }
+    this.u = un; this.u0 = u; this.v = vn; this.v0 = v;
+    u = this.u; v = this.v;
+
+    // 2 · vorticity confinement, f = ε h (N × ω) with N = ∇|ω| / |∇|ω||
+    const vortGain = Math.min(P.vorticity * dt, VORT_GAIN_MAX) * (P.vortGain == null ? 1 : P.vortGain);
+    if (vortGain > 0) {
+      this._curl();
+      const w = this.curl, wc = this.wc, fx = this.fx, fy = this.fy, tmp = this.wt;
+      // ω at cell centres through a [1 3 3 1]/8 binomial in each direction: grid-scale vorticity
+      // (which confinement would otherwise amplify into noise) is filtered out of the force.
+      for (let j = 0; j <= H; j++) for (let i = 0; i < W; i++) {
+        const o = i + j * W1;
+        tmp[i + j * W] = 0.125 * ((i > 0 ? w[o - 1] : 0) + (i < W - 1 ? w[o + 2] : 0)) + 0.375 * (w[o] + w[o + 1]);
+      }
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const o = i + j * W;
+        wc[o] = 0.125 * ((j > 0 ? tmp[o - W] : 0) + (j < H - 1 ? tmp[o + 2 * W] : 0)) + 0.375 * (tmp[o] + tmp[o + W]);
+      }
+      // only vorticity that is significant next to the flow's current rms level is confined:
+      // cores tighten and spin up, weak background ripples are left to decay
+      const ref2 = VORT_REF * (P.vortRef || 0) * (P.vortRef || 0);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const o = i + j * W, c = wc[o];
+        const ex = 0.5 * (abs(wc[i < W - 1 ? o + 1 : o]) - abs(wc[i > 0 ? o - 1 : o]));
+        const ey = 0.5 * (abs(wc[j < H - 1 ? o + W : o]) - abs(wc[j > 0 ? o - W : o]));
+        const m = vortGain * c * (c * c / (c * c + ref2 + 1e-10)) / (Math.hypot(ex, ey) + 1e-5);
+        fx[o] = m * ey; fy[o] = -m * ex;
+      }
+      for (let j = 0; j < H; j++) for (let i = 1; i < W; i++) {
+        u[i + j * W1] += clamp(0.5 * (fx[i - 1 + j * W] + fx[i + j * W]), -VORT_CLAMP, VORT_CLAMP);
+      }
+      for (let j = 1; j < H; j++) for (let i = 0; i < W; i++) {
+        v[i + j * W] += clamp(0.5 * (fy[i + (j - 1) * W] + fy[i + j * W]), -VORT_CLAMP, VORT_CLAMP);
+      }
+    }
+
+    // 3 · implicit viscosity (red-black SOR; free-slip walls mirror the tangential velocity)
+    if (P.nu > 0) {
+      const alpha = P.nu * dt * H * H, inv = 1 / (1 + 4 * alpha), { omega, sweeps } = viscPlan(alpha);
+      const bu = this.u0, bv = this.v0;
+      bu.set(u); bv.set(v);
+      for (let half = 0; half < 2 * sweeps; half++) {
+        const par = half & 1;
+        for (let j = 0; j < H; j++) {
+          const jm = j > 0 ? -W1 : 0, jp = j < H - 1 ? W1 : 0;
+          for (let i = 2 - ((j + par) & 1); i < W; i += 2) {
+            const o = i + j * W1;
+            u[o] += omega * ((bu[o] + alpha * (u[o - 1] + u[o + 1] + u[o + jm] + u[o + jp])) * inv - u[o]);
+          }
+        }
+        for (let j = 1; j < H; j++) for (let i = (j + par) & 1; i < W; i += 2) {
+          const o = i + j * W, im = i > 0 ? -1 : 0, ip = i < W - 1 ? 1 : 0;
+          v[o] += omega * ((bv[o] + alpha * (v[o + im] + v[o + ip] + v[o - W] + v[o + W])) * inv - v[o]);
+        }
+      }
+    }
+
+    // 4 · pressure projection (multigrid V-cycles, warm-started from the previous step)
+    const p = this.p;
+    this.divPre = this._divergence();
+    const cycles = Math.round(P.iterations);
+    if (cycles > 0 && P.pressure > 0) {
+      for (let i = 0; i < p.length; i++) p[i] *= PRESSURE_WARM;
+      for (let c = 0; c < cycles; c++) this._vcycle(0);
+      const g = P.pressure;
+      for (let j = 0; j < H; j++) for (let i = 1; i < W; i++) u[i + j * W1] -= g * (p[i + j * W] - p[i - 1 + j * W]);
+      for (let j = 1; j < H; j++) for (let i = 0; i < W; i++) v[i + j * W] -= g * (p[i + j * W] - p[i + (j - 1) * W]);
+    } else {
+      p.fill(0);
+    }
+
+    // 5 · dye transport + dissipation
+    const DW = this.DW, DH = this.DH, sx = W / DW, sy = H / DH;
+    const kx = dt * H / sx, ky = dt * H / sy, fade = Math.exp(-P.dyeDiss * dt);
+    const [r0, g0, b0] = this.dye, [r1, g1, b1] = this.dye0;
+    for (let j = 0; j < DH; j++) {
+      const ys = (j + 0.5) * sy;
+      for (let i = 0; i < DW; i++) {
+        const xs = (i + 0.5) * sx;
+        const mx = xs - 0.5 * k * this._sU(u, xs, ys), my = ys - 0.5 * k * this._sV(v, xs, ys);   // midpoint
+        let x = i - kx * this._sU(u, mx, my), y = j - ky * this._sV(v, mx, my);
+        if (x < 0) x = 0; else if (x > DW - 1) x = DW - 1;
+        if (y < 0) y = 0; else if (y > DH - 1) y = DH - 1;
+        let i0 = x | 0; if (i0 > DW - 2) i0 = DW - 2;
+        let j0 = y | 0; if (j0 > DH - 2) j0 = DH - 2;
+        const tx = x - i0, ty = y - j0, o = i0 + j0 * DW, q = i + j * DW;
+        const w00 = (1 - tx) * (1 - ty) * fade, w10 = tx * (1 - ty) * fade, w01 = (1 - tx) * ty * fade, w11 = tx * ty * fade;
+        r1[q] = Math.min(DYE_MAX, r0[o] * w00 + r0[o + 1] * w10 + r0[o + DW] * w01 + r0[o + DW + 1] * w11);
+        g1[q] = Math.min(DYE_MAX, g0[o] * w00 + g0[o + 1] * w10 + g0[o + DW] * w01 + g0[o + DW + 1] * w11);
+        b1[q] = Math.min(DYE_MAX, b0[o] * w00 + b0[o + 1] * w10 + b0[o + DW] * w01 + b0[o + DW + 1] * w11);
+      }
+    }
+    const t = this.dye; this.dye = this.dye0; this.dye0 = t;
+  }
+
+  /** Point probe for diagnostics: velocity (H/s) and dye at normalised (x, y), origin bottom-left. */
+  sample(x, y) {
+    const W = this.W, H = this.H, DW = this.DW, DH = this.DH;
+    const q = clamp(Math.floor(x * DW), 0, DW - 1) + clamp(Math.floor(y * DH), 0, DH - 1) * DW;
+    return { u: this._sU(this.u, x * W, y * H), v: this._sV(this.v, x * W, y * H), dye: this.dye.map(c => c[q]) };
+  }
+
+  readStats() {
+    const W = this.W, H = this.H, W1 = W + 1, u = this.u, v = this.v, p = this.p, n = W * H;
+    let s2max = 0, ke = 0, mu = 0, mv = 0, pm = 0, psq = 0, pmax = 0;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const ux = 0.5 * (u[i + j * W1] + u[i + 1 + j * W1]), vy = 0.5 * (v[i + j * W] + v[i + (j + 1) * W]);
+      const s2 = ux * ux + vy * vy;
+      if (s2 > s2max) s2max = s2;
+      ke += s2; mu += ux; mv += vy;
+      const pv = p[i + j * W]; pm += pv; psq += pv * pv;
+      if (pv > pmax) pmax = pv; else if (-pv > pmax) pmax = -pv;
+    }
+    const d = this._divergence();
+    this._curl();
+    let cmax = 0, csq = 0;
+    for (const c of this.curl) { csq += c * c; if (c > cmax) cmax = c; else if (-c > cmax) cmax = -c; }
+    const DW = this.DW, DH = this.DH, [r, g, b] = this.dye, dn = DW * DH;
+    let dr = 0, dg = 0, db = 0, dmax = 0, cx = 0, cy = 0;
+    for (let j = 0; j < DH; j++) for (let i = 0; i < DW; i++) {
+      const q = i + j * DW, m = r[q] + g[q] + b[q];
+      dr += r[q]; dg += g[q]; db += b[q]; cx += m * (i + 0.5); cy += m * (j + 0.5);
+      const mx = Math.max(r[q], g[q], b[q]); if (mx > dmax) dmax = mx;
+    }
+    const dsum = dr + dg + db, pMean = pm / n;
+    return {
+      maxSpeed: Math.sqrt(s2max), kinetic: 0.5 * ke / n, meanU: mu / n, meanV: mv / n,
+      divPreMax: this.divPre.max, divPreRms: this.divPre.rms, divMax: d.max, divRms: d.rms,
+      curlMax: cmax, curlRms: Math.sqrt(csq / this.curl.length),
+      pMean, pMax: pmax, pRms: Math.sqrt(Math.max(0, psq / n - pMean * pMean)),
+      dyeMean: dsum / (3 * dn), dyeMax: dmax, dyeRGB: [dr / dn, dg / dn, db / dn],
+      dyeCx: dsum > 0 ? cx / (dsum * DW) : 0.5, dyeCy: dsum > 0 ? cy / (dsum * DH) : 0.5,
+    };
+  }
+
+  /* ── presentation ── */
+  _paintDye() {
+    const DW = this.DW, DH = this.DH, px = this.dyeImg.data, lut = this.lut, [r, g, b] = this.dye, k = 2048 / DYE_MAX;
+    for (let j = 0; j < DH; j++) {
+      let o = 4 * (DH - 1 - j) * DW, q = j * DW;
+      for (let i = 0; i < DW; i++, o += 4, q++) {
+        px[o] = 4 + lut[(r[q] * k) | 0] * 0.984;
+        px[o + 1] = 5 + lut[(g[q] * k) | 0] * 0.98;
+        px[o + 2] = 9 + lut[(b[q] * k) | 0] * 0.965;
+        px[o + 3] = 255;
+      }
+    }
+    this.dyeCtx.putImageData(this.dyeImg, 0, 0);
+    return this.dyeCanvas;
+  }
+
+  _paintField(mode, V) {
+    const W = this.W, H = this.H, W1 = W + 1, u = this.u, v = this.v, px = this.simImg.data;
+    const colors = FIELD_COLORS[mode] || FIELD_COLORS.pressure, neg = colors[0], pos = colors[1];
+    if (mode === 'divergence') this._divergence();
+    if (mode === 'vorticity') this._curl();
+    const range = Math.max(mode === 'pressure' ? V.pRange : mode === 'divergence' ? V.divRange : mode === 'vorticity' ? V.curlRange : V.speedRange, 1e-9);
+    const off = mode === 'pressure' ? V.pOffset : 0, w = this.curl;
+    for (let j = 0; j < H; j++) {
+      let o = 4 * (H - 1 - j) * W;
+      for (let i = 0; i < W; i++, o += 4) {
+        let R, G, B;
+        if (mode === 'velocity' || mode === 'flow') {
+          const ux = 0.5 * (u[i + j * W1] + u[i + 1 + j * W1]), vy = 0.5 * (v[i + j * W] + v[i + (j + 1) * W]);
+          const t = 1 - Math.exp(-2.2 * Math.hypot(ux, vy) / range);
+          if (mode === 'velocity') {
+            const c = hsv2rgb(Math.atan2(vy, ux) / 6.2831853, 0.86 - 0.3 * t * t, 1);
+            R = c[0] * t; G = c[1] * t; B = c[2] * t;
+          } else {
+            let s = 0; while (s < RAMP_T.length - 2 && t > RAMP_T[s + 1]) s++;
+            let f = clamp((t - RAMP_T[s]) / (RAMP_T[s + 1] - RAMP_T[s]), 0, 1); f = f * f * (3 - 2 * f);
+            const a = RAMP[s], c = RAMP[s + 1];
+            R = a[0] + (c[0] - a[0]) * f; G = a[1] + (c[1] - a[1]) * f; B = a[2] + (c[2] - a[2]) * f;
+          }
+        } else {
+          let x;
+          if (mode === 'vorticity') { const c = i + j * W1; x = 0.25 * (w[c] + w[c + 1] + w[c + W1] + w[c + W1 + 1]); }
+          else x = (mode === 'pressure' ? this.p : this.div)[i + j * W] - off;
+          x /= range;
+          const t = Math.min(1, Math.abs(x)), e = Math.pow(t, 0.75), c = x < 0 ? neg : pos;
+          const hi = 0.4 * clamp((t - 0.7) / 0.3, 0, 1);
+          R = c[0] * e + hi; G = c[1] * e + hi; B = c[2] * e + hi;
+        }
+        px[o] = 4 + 251 * (R > 1 ? 1 : R); px[o + 1] = 5 + 250 * (G > 1 ? 1 : G); px[o + 2] = 9 + 246 * (B > 1 ? 1 : B); px[o + 3] = 255;
+      }
+    }
+    this.simCtx.putImageData(this.simImg, 0, 0);
+    return this.simCanvas;
+  }
+
+  _arrows(V) {
+    const ctx = this.ctx, cw = this.canvas.width, ch = this.canvas.height, W = this.W, H = this.H;
+    const cell = 28 * V.dpr, ref = Math.max(V.speedRange, 1e-3);
+    ctx.beginPath();
+    for (let cy = cell / 2; cy < ch; cy += cell) for (let cx = cell / 2; cx < cw; cx += cell) {
+      const xs = cx / cw * W, ys = (1 - cy / ch) * H;
+      const vx = this._sU(this.u, xs, ys), vy = this._sV(this.v, xs, ys), sp = Math.hypot(vx, vy);
+      const t = Math.min(1, sp / ref);
+      if (t < 0.03) { ctx.moveTo(cx, cy); ctx.lineTo(cx + 0.01, cy); continue; }
+      const len = cell * 0.45 * Math.sqrt(t), dx = vx / sp, dy = -vy / sp, hl = Math.min(len * 0.9, 5.5 * V.dpr);
+      const tx = cx + dx * len, ty = cy + dy * len;
+      ctx.moveTo(cx - dx * len, cy - dy * len); ctx.lineTo(tx, ty);
+      ctx.moveTo(tx - dx * hl - dy * hl * 0.6, ty - dy * hl + dx * hl * 0.6); ctx.lineTo(tx, ty);
+      ctx.lineTo(tx - dx * hl + dy * hl * 0.6, ty - dy * hl - dx * hl * 0.6);
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3.4 * V.dpr; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 1.4 * V.dpr; ctx.stroke();
+  }
+
+  render(mode, V) {
+    const ctx = this.ctx;
+    const src = mode === 'dye' ? this._paintDye() : this._paintField(mode, V);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(src, 0, 0, this.canvas.width, this.canvas.height);
+    // The CPU path has no line-integral convolution; the flow view shows speed + direction arrows.
+    if (V.arrows || mode === 'flow') this._arrows(V);
+  }
+}
+
+/* ════════════════════════════════ Application ════════════════════════════════ */
+
+/* Optional URL overrides, e.g. index.html?backend=cpu&sim=128&mode=velocity (also after #):
+   backend, sim, dye, speed, viscosity, vorticity, iterations, mode, quality=fixed, autostir=1,
+   paused=1, intro=0 (skip the opening strokes). */
+const QUERY = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
+
+const MODES = [
+  { id: 'dye',        label: 'Dye',        tip: 'Dye advected by the flow' },
+  { id: 'velocity',   label: 'Velocity',   tip: 'Velocity: direction as hue, speed as brightness' },
+  { id: 'flow',       label: 'Flow',       tip: 'Streamlines (line-integral convolution) coloured by speed' },
+  { id: 'pressure',   label: 'Pressure',   tip: 'Pressure field from the projection solve' },
+  { id: 'divergence', label: 'Divergence', tip: 'Residual divergence after projection (should stay near zero)' },
+  { id: 'vorticity',  label: 'Vorticity',  tip: 'Curl of velocity: local spin' },
+];
+
+/** Viscosity slider (0…1) → kinematic viscosity in domain-heights² per second. */
+const nuOf = s => 0.02 * s * s;
+
+const SLIDERS = {
+  speed:      { label: 'Simulation speed',     min: 0.1, max: 3,  step: 0.05, def: 1,    fmt: v => v.toFixed(2) + '×', tip: 'Scales the simulation timestep' },
+  iterations: { label: 'Pressure iterations',  min: 0,   max: 8,  step: 1,    def: 3,    fmt: v => v < 1 ? 'off' : `${Math.round(v)} V-cycle${v > 1 ? 's' : ''}`, tip: 'Multigrid V-cycles of the pressure solve per step (0 = no projection, the flow turns compressible)' },
+  pressure:   { label: 'Pressure strength',    min: 0,   max: 1,  step: 0.01, def: 1,    fmt: v => Math.round(v * 100) + '%', tip: 'Fraction of the pressure gradient applied (100% = incompressible)' },
+  viscosity:  { label: 'Viscosity',            min: 0,   max: 1,  step: 0.01, def: 0,    fmt: v => v <= 0 ? 'off' : 'ν ' + nuOf(v).toExponential(1).replace('e-', 'e−'), tip: 'Momentum diffusion (implicit solve)' },
+  vorticity:  { label: 'Vorticity',            min: 0,   max: 10, step: 0.1,  def: 2.5,  fmt: v => v > 0 ? v.toFixed(1) : 'off', tip: 'Vorticity confinement: tightens and spins up vortex cores (0 = plain advection)' },
+  velDiss:    { label: 'Velocity dissipation', min: 0,   max: 3,  step: 0.01, def: 0.12, fmt: v => v.toFixed(2) + ' /s', tip: 'Exponential decay rate of momentum' },
+  dyeDiss:    { label: 'Dye dissipation',      min: 0,   max: 3,  step: 0.01, def: 0.12, fmt: v => v.toFixed(2) + ' /s', tip: 'Exponential decay rate of dye' },
+  force:      { label: 'Interaction force',    min: 0,   max: 4,  step: 0.05, def: 1.2,  fmt: v => v.toFixed(2) + '×', tip: 'Fluid velocity imparted per unit of pointer velocity' },
+  radius:     { label: 'Interaction radius',   min: 0.5, max: 15, step: 0.1,  def: 3.5,  fmt: v => v.toFixed(1) + '%', tip: 'Brush radius as a percentage of the view height' },
+};
+
+const PALETTE = ['#ff3b5c', '#ff9d2e', '#ffe14d', '#3dffa2', '#2ec5ff', '#6c5cff', '#ff5ae0', '#ffffff'];
+
+const PRESETS = {
+  Classic: { speed: 1, pressure: 1, viscosity: 0,    vorticity: 2.5, velDiss: 0.12, dyeDiss: 0.12 },
+  Smoke:   { speed: 1, pressure: 1, viscosity: 0,    vorticity: 5,   velDiss: 0.35, dyeDiss: 0.7 },
+  Honey:   { speed: 1, pressure: 1, viscosity: 0.8,  vorticity: 0,   velDiss: 0.5,  dyeDiss: 0.08 },
+  Storm:   { speed: 1, pressure: 1, viscosity: 0,    vorticity: 8,   velDiss: 0.02, dyeDiss: 0.15 },
+  Marble:  { speed: 1, pressure: 1, viscosity: 0.14, vorticity: 1,   velDiss: 0.04, dyeDiss: 0 },
+};
+
+const DEFAULTS = { simRes: 256, dyeRes: 1024, brush: 'both', colorMode: 'cycle', color: '#2ec5ff',
+                   glow: true, relief: true, arrows: false, autoStir: false, autoQuality: true };
+for (const id in SLIDERS) DEFAULTS[id] = SLIDERS[id].def;
+
+/* Interaction constants. A stroke lays down a ribbon of fluid moving at (force × pointer velocity)
+   and a ribbon of dye of unit strength, independent of frame rate and of how the path is sampled. */
+const MAX_SEGS = 6;            // path segments injected per pointer per frame
+const MAX_SPEED = 12;          // pointer speed cap, domain heights / s
+const DYE_PER_LENGTH = 1.0;    // dye laid along a stroke
+const DYE_RATE = 1.6;          // extra dye per second while the pointer is held
+const SCRIPT_RADIUS = 0.035, SCRIPT_GAIN = 1.2;
+const STATS_EVERY = 10;        // frames between diagnostic read-backs
+
+/* ── state ── */
+const P = Object.assign({}, DEFAULTS, { nu: 0, vortGain: 1, vortRef: 0 });   // live parameters (+ derived values)
+const el = {};                                     // DOM references by id
+const ctl = {};                                    // parameter id → control
+const view = { left: 0, top: 0, cssW: 1, cssH: 1, pw: 1, ph: 1, dpr: 1, aspect: 1 };
+const R = { speed: 0.5, p: 1e-3, pOff: 0, div: 1e-3, curl: 1e-2, divPeak: 0 };   // display ranges
+const pointers = new Map();
+const script = [];                                 // scripted strokes (opening, splash, auto-stir)
+let backend = null, paused = false, mode = 'dye';
+let simTime = 0, steps = 0, frame = 0, lastDt = 1 / 60, lastSub = 1;
+let stepOnce = false, sizeDirty = true, stats = null, statsAt = 0;
+let lastNow = 0, lastHud = 0, lastInput = -1e9, everInteracted = false;
+let hue = 0.57, stirClock = 0.6, lastRandom = -1, toastTimer = 0, lastDpr = 0;
+
+const perf = {
+  buf: new Float32Array(120), i: 0, n: 0,
+  add(ms) { this.buf[this.i] = ms; this.i = (this.i + 1) % 120; if (this.n < 120) this.n++; },
+  at(k) { return this.buf[(this.i - 1 - k + 240) % 120]; },
+  mean(k = 30) { k = Math.min(k, this.n); if (!k) return 16.7; let s = 0; for (let j = 0; j < k; j++) s += this.at(j); return s / k; },
+};
+
+/* ── tiny DOM helper ── */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+
+function toast(msg, ms = 2600) {
+  el.toast.textContent = msg;
+  el.toast.classList.add('on');
+  clearTimeout(toastTimer);
+  if (ms > 0) toastTimer = setTimeout(() => el.toast.classList.remove('on'), ms);
+}
+
+function fatal(err) {
+  document.body.append(h('div', { id: 'fatal', role: 'alert' }, h('div', { class: 'glass' },
+    h('h1', { text: 'This browser cannot run the simulation' }),
+    h('p', { text: 'Neither WebGL nor Canvas 2D could be started. Try a current version of Chrome, Edge, Firefox or Safari, or enable hardware acceleration.' }),
+    h('p', null, h('code', { text: String((err && err.message) || err) })))));
+}
+
+/* ── back-end selection with graceful fallback: WebGL2 → WebGL1 → CPU ── */
+function freshCanvas() {
+  const old = $('#view');
+  if (!old.dataset.used) { old.dataset.used = '1'; return old; }
+  const c = h('canvas', { id: 'view' });
+  c.dataset.used = '1';
+  old.replaceWith(c);
+  return c;
+}
+
+function createBackend() {
+  const want = (QUERY.get('backend') || '').toLowerCase();
+  const order = want === 'cpu' ? ['cpu'] : (want === 'webgl1' || want === 'webgl') ? ['webgl1', 'cpu'] : ['webgl2', 'webgl1', 'cpu'];
+  const hooks = {
+    lost: () => toast('Graphics context lost — waiting for the browser to restore it…', 0),
+    restored: () => { sizeDirty = true; resetSim(false); toast('Graphics context restored — simulation restarted'); },
+    failed: err => fatal(err),
+  };
+  const errors = [];
+  for (const kind of order) {
+    try {
+      const canvas = freshCanvas();
+      const b = kind === 'cpu' ? new CpuFluid(canvas) : new GLFluid(canvas, kind === 'webgl2' ? 2 : 1, hooks);
+      b.fellBack = errors.length > 0 && kind === 'cpu' && want !== 'cpu';
+      return b;
+    } catch (err) {
+      errors.push(`${kind}: ${err.message}`);
+    }
+  }
+  throw new Error(errors.join(' · '));
+}
+
+/* ════════════════ parameters & controls ════════════════ */
+
+function syncControl(id) {
+  const c = ctl[id];
+  if (!c) return;
+  const v = P[id];
+  if (c.kind === 'range') {
+    const s = SLIDERS[id], text = s.fmt(v);
+    c.input.value = v;
+    c.input.style.setProperty('--p', ((v - s.min) / (s.max - s.min) * 100).toFixed(2) + '%');
+    c.out.textContent = text;
+    c.input.setAttribute('aria-valuetext', text);
+  } else if (c.kind === 'check') {
+    c.input.checked = !!v;
+  } else {
+    c.input.value = String(v);
+  }
+}
+
+function setParam(id, value, opts = {}) {
+  if (!(id in P)) return;
+  if (id in SLIDERS) {
+    const s = SLIDERS[id];
+    value = clamp(Number(value), s.min, s.max);
+    if (!isFinite(value)) return;
+  } else if (id === 'simRes' || id === 'dyeRes') {
+    const list = id === 'simRes' ? backend.simOptions : backend.dyeOptions;
+    value = list.reduce((best, o) => Math.abs(o - value) < Math.abs(best - value) ? o : best, list[0]);
+  } else if (typeof DEFAULTS[id] === 'boolean') {
+    value = !!value;
+  }
+  P[id] = value;
+  if (id === 'viscosity') P.nu = nuOf(value);
+  syncControl(id);
+  switch (id) {
+    case 'simRes': case 'dyeRes':
+      sizeDirty = true;
+      if (opts.user && P.autoQuality) { setParam('autoQuality', false); toast('Auto quality off — keeping your resolution'); }
+      break;
+    case 'radius': sizeBrush(); break;
+    case 'color': case 'colorMode':
+      for (const b of el.swatches) b.setAttribute('aria-pressed', String(P.colorMode === 'custom' && b.dataset.hex === String(P.color).toLowerCase()));
+      break;
+    case 'autoQuality':
+      AQ.reset();
+      if (!value && renderCap !== 2) { renderCap = 2; sizeDirty = true; }   // manual control: full render scale again
+      break;
+  }
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  for (const k in p) setParam(k, p[k]);
+  toast(`Preset: ${name}`, 1600);
+}
+
+function restoreDefaults() {
+  for (const k in DEFAULTS) setParam(k, DEFAULTS[k]);
+  toast('Parameters restored to defaults', 1800);
+}
+
+function buildPanel() {
+  const group = (title, ...kids) => h('section', { class: 'grp', 'aria-label': title }, h('h3', { text: title }), ...kids);
+  const slider = id => {
+    const s = SLIDERS[id];
+    const input = h('input', { type: 'range', id: 'c-' + id, min: s.min, max: s.max, step: s.step, title: s.tip });
+    const out = h('output', { for: 'c-' + id });
+    input.addEventListener('input', () => setParam(id, parseFloat(input.value), { user: true }));
+    input.addEventListener('dblclick', () => setParam(id, DEFAULTS[id], { user: true }));
+    ctl[id] = { input, out, kind: 'range' };
+    return h('div', { class: 'row' }, h('div', { class: 'lab' }, h('label', { for: 'c-' + id, text: s.label }), out), input);
+  };
+  const select = (id, label, options, tip) => {
+    const input = h('select', { id: 'c-' + id, title: tip });
+    for (const [value, text] of options) input.append(h('option', { value, text }));
+    input.addEventListener('change', () => setParam(id, typeof DEFAULTS[id] === 'number' ? Number(input.value) : input.value, { user: true }));
+    ctl[id] = { input, kind: 'select' };
+    return h('div', { class: 'row' }, h('div', { class: 'lab' }, h('label', { for: 'c-' + id, text: label })), input);
+  };
+  const toggle = (id, label, tip, enabled = true) => {
+    const input = h('input', { type: 'checkbox', id: 'c-' + id, disabled: !enabled });
+    input.addEventListener('change', () => setParam(id, input.checked, { user: true }));
+    ctl[id] = { input, kind: 'check' };
+    return h('label', { class: 'chip', title: enabled ? tip : tip + ' (not available with the CPU renderer)' }, input, h('span', { text: label }));
+  };
+  const chipBtn = (text, title, fn) => {
+    const b = h('button', { type: 'button', class: 'chip-btn', title, text });
+    b.addEventListener('click', fn);
+    return b;
+  };
+
+  const color = h('input', { type: 'color', id: 'c-color', 'aria-label': 'Custom dye color', title: 'Pick a custom dye color' });
+  color.addEventListener('input', () => { setParam('color', color.value, { user: true }); setParam('colorMode', 'custom', { user: true }); });
+  ctl.color = { input: color, kind: 'color' };
+  el.swatches = PALETTE.map(hex => {
+    const b = h('button', { type: 'button', class: 'sw', style: `background:${hex}`, 'aria-label': `Dye color ${hex}`, 'aria-pressed': 'false', 'data-hex': hex, title: hex });
+    b.addEventListener('click', () => { setParam('color', hex, { user: true }); setParam('colorMode', 'custom', { user: true }); });
+    return b;
+  });
+
+  const unit = backend.kind === 'cpu' ? ' cells' : '';
+  el.controls.append(
+    group('Simulation',
+      h('div', { class: 'two' },
+        select('simRes', 'Simulation resolution', backend.simOptions.map(v => [v, v + unit]), 'Grid cells along the shorter side of the view'),
+        select('dyeRes', 'Dye resolution', backend.dyeOptions.map(v => [v, v + unit]), 'Dye texture size along the shorter side (capped at the canvas size)')),
+      slider('speed'), slider('iterations'), slider('pressure'), slider('viscosity'), slider('vorticity'), slider('velDiss'), slider('dyeDiss')),
+    group('Interaction',
+      slider('force'), slider('radius'),
+      h('div', { class: 'two' },
+        select('brush', 'Brush', [['both', 'Dye + force'], ['force', 'Force only'], ['dye', 'Dye only']], 'What a drag injects'),
+        select('colorMode', 'Dye color', [['cycle', 'Rainbow'], ['random', 'Random per stroke'], ['custom', 'Custom']], 'How stroke colors are chosen')),
+      h('div', { class: 'color-row', role: 'group', 'aria-label': 'Dye color swatches' }, color, ...el.swatches)),
+    group('Display',
+      h('div', { class: 'chips' },
+        toggle('glow', 'Glow', 'Bloom around bright dye', backend.supports.glow),
+        toggle('relief', 'Relief', 'Shade the dye like a lit surface', backend.supports.relief),
+        toggle('arrows', 'Flow arrows', 'Overlay velocity arrows in any view (A)'),
+        toggle('autoStir', 'Auto-stir', 'Keep injecting random strokes'),
+        toggle('autoQuality', 'Auto quality', 'Lower resolution automatically when the frame rate drops'))),
+    group('Presets',
+      h('div', { class: 'chips' }, ...Object.keys(PRESETS).map(name => chipBtn(name, `Apply the “${name}” parameter preset`, () => applyPreset(name))))),
+    h('div', { class: 'foot' },
+      chipBtn('Restore defaults', 'Reset every parameter to its default value', restoreDefaults),
+      h('span', { class: 'lab', style: 'margin:0' }, h('output', { id: 'hRenderer', title: 'Active renderer' }))),
+    h('details', { class: 'keys' },
+      h('summary', { text: 'Keyboard shortcuts' }),
+      ...[['Space', 'pause / resume'], ['.', 'single step'], ['R', 'reset'], ['C', 'clear dye'], ['B', 'splash'], ['1–6', 'view mode'],
+          ['A', 'flow arrows'], ['P', 'parameters'], ['H', 'hide interface'], ['F', 'fullscreen']]
+        .map(([k, d]) => h('div', null, h('kbd', { text: k }), ' ' + d))));
+  $('#hRenderer').textContent = backend.label;
+}
+
+/* ════════════════ simulation actions ════════════════ */
+
+function setPaused(v) {
+  paused = !!v;
+  el.lblPause.textContent = paused ? 'Resume' : 'Pause';
+  el.icoPause.setAttribute('d', paused ? 'M8 5l11 7-11 7z' : 'M8 5v14M16 5v14');
+  el.icoPause.setAttribute('class', paused ? 'f' : '');
+  el.btnPause.title = (paused ? 'Resume' : 'Pause') + ' the simulation (Space)';
+  el.hState.textContent = paused ? 'PAUSED' : 'RUNNING';
+  el.hState.classList.toggle('paused', paused);
+  lastHud = 0;
+}
+function stepSim() { if (!paused) setPaused(true); stepOnce = true; }
+function resetSim(announce = true) {
+  backend.reset();
+  script.length = 0; simTime = 0; steps = 0; stirClock = 0.6; stats = null;
+  gov.ke = null; gov.t = 0; gov.lastStir = 0; P.vortGain = 1; P.vortRef = 0;
+  Object.assign(R, { speed: 0.5, p: 1e-3, pOff: 0, div: 1e-3, curl: 1e-2, divPeak: 0 });
+  if (QUERY.get('intro') !== '0') opening();   // ?intro=0 starts (and resets to) still, clear fluid
+  setPaused(false);
+  if (announce) toast('Simulation reset');
+}
+function clearDye() { backend.clearDye(); statsAt = 0; toast('Dye cleared — flow preserved'); }
+
+function setMode(id) {
+  if (!MODES.some(m => m.id === id)) return;
+  mode = id;
+  for (const b of el.modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === id));
+  el.hMode.textContent = MODES.find(m => m.id === id).label;
+  updateLegend(true);
+}
+
+const isNarrow = () => window.innerWidth <= 760;
+function setHudDetails(open) {
+  el.hud.classList.toggle('open', open);
+  el.hudMore.setAttribute('aria-expanded', String(open));
+  el.hudMore.textContent = open ? 'Less' : 'Details';
+  el.hudMore.setAttribute('aria-label', open ? 'Less details' : 'Details');
+}
+function setPanel(open) {
+  document.body.classList.toggle('panel-open', open);
+  el.btnPanel.setAttribute('aria-expanded', String(open));
+  if (open && isNarrow()) setHudDetails(false);          // the sheet and the expanded HUD would overlap
+}
+
+/* ════════════════ strokes: pointer input and scripted motion ════════════════ */
+
+/** Queue one path segment (a → b in view coordinates) as a splat. `speed` is in heights / s. */
+function emit(out, a, b, speed, color, radius, gain, dtShare, brush, amount = 1) {
+  const dx = (b.x - a.x) * view.aspect, dy = b.y - a.y, len = Math.hypot(dx, dy);
+  const cover = len / (len + SQRT_PI * radius);   // share of a full-strength ribbon this segment lays down
+  const s = { ax: a.x, ay: a.y, bx: b.x, by: b.y, radius, dvx: 0, dvy: 0, color: null };
+  if (brush !== 'dye' && gain > 0 && len > 1e-7) {
+    const m = gain * Math.min(speed, MAX_SPEED) * cover / len;
+    s.dvx = dx * m; s.dvy = dy * m;
+  }
+  if (brush !== 'force') {
+    const k = amount * (DYE_PER_LENGTH * cover + DYE_RATE * dtShare);
+    s.color = [color[0] * k, color[1] * k, color[2] * k];
+  }
+  if (s.color || s.dvx || s.dvy) out.push(s);
+}
+
+const toView = (x, y) => ({ x: clamp((x - view.left) / view.cssW, 0, 1), y: clamp(1 - (y - view.top) / view.cssH, 0, 1) });
+
+function brushColor(p) {
+  if (P.colorMode === 'custom') return hexToRgb(P.color);
+  if (P.colorMode === 'random') return p.fixed;
+  return hsv2rgb(p.hue + (p.travel / view.cssH) * 0.2, 0.9, 1);
+}
+
+/** Pointer speed in px / s over the last ~70 ms of movement (−1 if timestamps are unusable). */
+function pointerSpeed(p) {
+  const hst = p.hist, n = hst.length;
+  if (n < 2) return -1;
+  const last = hst[n - 1];
+  let k = n - 2;
+  while (k > 0 && last.t - hst[k].t < 70) k--;
+  const dt = Math.min(last.t - hst[k].t, 120);
+  return dt >= 1 ? (last.s - hst[k].s) / dt * 1000 : -1;
+}
+
+function drainPointers(out, dt) {
+  const radius = P.radius / 100;
+  for (const p of pointers.values()) {
+    const rgb = brushColor(p), lin = toLinear(rgb), n = p.path.length;
+    if (n === 0) {
+      if (p.down) emit(out, p.last, p.last, 0, lin, radius, 0, dt, P.brush === 'force' ? 'force' : 'dye');
+    } else {
+      let speed = pointerSpeed(p);
+      if (speed < 0) speed = p.frameTravel / dt;
+      speed /= view.cssH;
+      const stride = Math.ceil(n / MAX_SEGS), count = Math.ceil(n / stride);
+      let a = p.last;
+      for (let k = 0; k < count; k++) {
+        const b = p.path[Math.min(n - 1, (k + 1) * stride - 1)];
+        emit(out, a, b, speed, lin, radius, P.force, dt / count, P.brush);
+        a = b;
+      }
+      p.last = a; p.path.length = 0; p.frameTravel = 0;
+    }
+    if (p.down) el.brush.style.setProperty('--brush', cssRgb(rgb));
+    else pointers.delete(p.id);
+  }
+}
+
+function moveBrush(e) {
+  el.brush.style.transform = `translate(${e.clientX - view.left}px,${e.clientY - view.top}px)`;
+  el.brush.classList.add('on');
+}
+function sizeBrush() {
+  const d = Math.max(8, 2 * P.radius / 100 * view.cssH);
+  el.brush.style.width = el.brush.style.height = d + 'px';
+  el.brush.style.margin = `${-d / 2}px 0 0 ${-d / 2}px`;
+}
+
+function bindPointer() {
+  const stage = el.stage;
+  stage.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const active = document.activeElement;
+    if (active && active !== document.body && active.blur) active.blur();
+    try { stage.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ }
+    hue = (hue + 0.61803) % 1;
+    let pick = lastRandom;
+    while (pick === lastRandom) pick = (Math.random() * (PALETTE.length - 1)) | 0;
+    lastRandom = pick;
+    pointers.set(e.pointerId, {
+      id: e.pointerId, down: true, last: toView(e.clientX, e.clientY), path: [], px: e.clientX, py: e.clientY,
+      travel: 0, frameTravel: 0, hist: [{ t: e.timeStamp, s: 0 }], hue, fixed: hexToRgb(PALETTE[pick]),
+    });
+    everInteracted = true; lastInput = performance.now();
+    moveBrush(e);
+    el.brush.classList.add('down');
+    el.hint.classList.remove('on');
+  });
+  stage.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch' || pointers.has(e.pointerId)) moveBrush(e);
+    const p = pointers.get(e.pointerId);
+    if (!p || !p.down) return;
+    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+    for (const ev of (list && list.length ? list : [e])) {
+      const d = Math.hypot(ev.clientX - p.px, ev.clientY - p.py);
+      if (d < 0.01) continue;
+      p.px = ev.clientX; p.py = ev.clientY;
+      p.travel += d; p.frameTravel += d;
+      p.hist.push({ t: ev.timeStamp || e.timeStamp, s: p.travel });
+      p.path.push(toView(ev.clientX, ev.clientY));
+    }
+    if (p.hist.length > 96) p.hist.splice(0, p.hist.length - 96);
+    lastInput = performance.now();
+  });
+  const end = e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    p.down = false;                                  // flushed and removed by the next frame
+    if (![...pointers.values()].some(q => q.down)) el.brush.classList.remove('down');
+    if (e.pointerType === 'touch') el.brush.classList.remove('on');
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  stage.addEventListener('lostpointercapture', end);
+  stage.addEventListener('pointerleave', e => { if (!pointers.has(e.pointerId)) el.brush.classList.remove('on'); });
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+function addStroke(o) { script.push(Object.assign({ t: -(o.delay || 0), radius: 1, gain: 1, amount: 1 }, o)); }
+
+function strokePoint(s, t) {
+  const e = 1 - (1 - t) * (1 - t);                   // ease-out: quick start, gentle finish
+  if (!s.c) return { x: s.a.x + (s.b.x - s.a.x) * e, y: s.a.y + (s.b.y - s.a.y) * e };
+  const m = 1 - e;
+  return { x: m * m * s.a.x + 2 * m * e * s.c.x + e * e * s.b.x, y: m * m * s.a.y + 2 * m * e * s.c.y + e * e * s.b.y };
+}
+
+/** Advance scripted strokes in simulation time, so they pause and single-step with the fluid. */
+function runScript(dt, out) {
+  for (let i = script.length - 1; i >= 0; i--) {
+    const s = script[i], t0 = Math.max(s.t, 0);
+    s.t += dt;
+    if (s.t <= 0) continue;
+    const t1 = Math.min(s.t, s.dur);
+    if (t1 > t0) {
+      const a = strokePoint(s, t0 / s.dur), b = strokePoint(s, t1 / s.dur);
+      const len = Math.hypot((b.x - a.x) * view.aspect, b.y - a.y);
+      emit(out, a, b, len / (t1 - t0), s.color, SCRIPT_RADIUS * s.radius, SCRIPT_GAIN * s.gain, t1 - t0, 'both', s.amount);
+    }
+    if (s.t >= s.dur) script.splice(i, 1);
+  }
+}
+
+/** The fixed opening choreography: identical after every reset. */
+function opening() {
+  const c = hex => toLinear(hexToRgb(hex));
+  addStroke({ a: { x: 0.10, y: 0.52 }, b: { x: 0.47, y: 0.60 }, dur: 0.60, color: c('#ff3b5c'), radius: 1.5 });
+  addStroke({ a: { x: 0.90, y: 0.48 }, b: { x: 0.53, y: 0.40 }, dur: 0.60, color: c('#2ec5ff'), radius: 1.5 });
+  addStroke({ a: { x: 0.52, y: 0.05 }, b: { x: 0.43, y: 0.40 }, dur: 0.55, delay: 0.20, color: c('#ffb52e'), radius: 1.2 });
+  addStroke({ a: { x: 0.48, y: 0.95 }, b: { x: 0.57, y: 0.60 }, dur: 0.55, delay: 0.20, color: c('#6c5cff'), radius: 1.2 });
+  addStroke({ a: { x: 0.20, y: 0.20 }, c: { x: 0.34, y: 0.16 }, b: { x: 0.33, y: 0.34 }, dur: 0.50, delay: 0.55, color: c('#3dffa2') });
+  addStroke({ a: { x: 0.80, y: 0.80 }, c: { x: 0.66, y: 0.84 }, b: { x: 0.67, y: 0.66 }, dur: 0.50, delay: 0.55, color: c('#ff5ae0') });
+}
+
+function randomStroke(delay = 0) {
+  const ang = Math.random() * Math.PI * 2, len = 0.14 + Math.random() * 0.22;
+  const a = { x: 0.12 + Math.random() * 0.76, y: 0.14 + Math.random() * 0.72 };
+  const b = { x: clamp(a.x + Math.cos(ang) * len / view.aspect, 0.03, 0.97), y: clamp(a.y + Math.sin(ang) * len, 0.03, 0.97) };
+  const bend = (Math.random() - 0.5) * 0.6 * len;
+  const c = { x: (a.x + b.x) / 2 - Math.sin(ang) * bend / view.aspect, y: (a.y + b.y) / 2 + Math.cos(ang) * bend };
+  hue = (hue + 0.61803) % 1;
+  addStroke({ a, b, c, delay, dur: 0.35 + Math.random() * 0.4, radius: 0.8 + Math.random() * 0.9, color: toLinear(hsv2rgb(hue, 0.9, 1)) });
+}
+function splash() { for (let i = 0; i < 6; i++) randomStroke(i * 0.06); lastInput = performance.now(); }
+
+/* ════════════════ adaptive quality ════════════════ */
+/* When the measured frame rate stays low, step the resolution (then the effects) down one notch
+   at a time. Each change is a trial: if it brings no measurable gain it is undone and that knob is
+   left alone, so a display-limited or throttled frame rate never degrades quality for nothing. */
+let renderCap = 2;                 // highest device-pixel ratio the canvas is rendered at (auto quality may lower it)
+const AQ = {
+  t: 0, n: 0, settle: 2, trial: null, dead: {}, done: false,
+  reset() { this.t = 0; this.n = 0; this.settle = 2; this.trial = null; this.dead = {}; this.done = false; },
+  next() {
+    const down = (k, floor) => {
+      const list = k === 'simRes' ? backend.simOptions : backend.dyeOptions, i = list.indexOf(P[k]);
+      return i > 0 && list[i] > floor && !this.dead[k] ? { knob: k, from: list[i], to: list[i - 1] } : null;
+    };
+    const off = k => P[k] && backend.supports[k] && !this.dead[k] ? { knob: k, from: true, to: false } : null;
+    // hi-DPI screens: shade fewer pixels (2x → 1.5x → 1x); smooth dye hides the difference
+    const scale = () => backend.kind === 'gpu' && !backend.software && view.dpr > 1.01 && !this.dead.scale ? { knob: 'scale', from: renderCap, to: view.dpr > 1.51 ? 1.5 : 1 } : null;
+    // cheapest loss first: render scale, dye detail, then the effects; the simulation grid goes last
+    return scale() || down('dyeRes', 384) || off('relief') || down('simRes', 96) || off('glow') || down('dyeRes', 0) || down('simRes', 0);
+  },
+  apply(knob, value) {
+    if (knob === 'scale') { renderCap = value; sizeDirty = true; } else setParam(knob, value);
+  },
+  tick(dt) {
+    if (!P.autoQuality || this.done || paused || document.hidden || dt > 0.25) return;
+    this.t += dt; this.n++;
+    if (this.t < 1.25) return;
+    const fps = this.n / this.t;
+    this.t = 0; this.n = 0;
+    if (this.settle > 0) { this.settle--; return; }
+    if (this.trial) {
+      const tr = this.trial;
+      this.trial = null;
+      if (fps < tr.fps * 1.12) { this.apply(tr.knob, tr.from); this.dead[tr.knob] = true; this.settle = 1; return; }
+    }
+    if (fps >= (backend.software ? 25 : 45)) return;
+    const step = this.next();
+    if (!step) { this.done = true; return; }
+    this.trial = { fps, knob: step.knob, from: step.from };
+    this.apply(step.knob, step.to);
+    this.settle = 1;
+    const what = { scale: 'render scale', simRes: 'simulation resolution', dyeRes: 'dye resolution', relief: 'relief shading', glow: 'glow' }[step.knob];
+    toast(`Auto quality: ${typeof step.to === 'number' ? `${what} → ${step.to}${step.knob === 'scale' ? '×' : ''}` : `${what} off`} (${fps.toFixed(0)} fps)`, 2200);
+  },
+};
+
+/* ════════════════ view sizing ════════════════ */
+
+function syncSize() {
+  const r = el.stage.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return;         // minimised / hidden: keep the last size
+  sizeDirty = false;
+  lastDpr = window.devicePixelRatio || 1;
+  const cap = backend.kind === 'cpu' ? 1.5 : backend.software ? 1 : renderCap;
+  const dpr = Math.min(lastDpr, cap);
+  let pw = Math.max(2, Math.round(r.width * dpr)), ph = Math.max(2, Math.round(r.height * dpr));
+  if (backend.software && backend.kind !== 'cpu') {
+    // Software-rendered GL pays per shaded pixel: never shade a finer raster than the dye grid resolves.
+    const k = Math.min(1, Math.max(P.dyeRes, 384) / Math.min(pw, ph));
+    pw = Math.max(2, Math.round(pw * k)); ph = Math.max(2, Math.round(ph * k));
+  }
+  const c = backend.canvas;
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+  Object.assign(view, { left: r.left, top: r.top, cssW: r.width, cssH: r.height, pw, ph, dpr: pw / r.width, aspect: pw / ph });
+  backend.resize(pw, ph, P.simRes, P.dyeRes);
+  sizeBrush();
+  lastHud = 0;
+}
+
+/* ════════════════ HUD, legend, hint ════════════════ */
+
+function updateLegend(full) {
+  if (mode === 'dye') { el.legend.hidden = true; return; }
+  el.legend.hidden = false;
+  const H = backend.dims.simH;
+  const wheel = mode === 'velocity';
+  if (full) {
+    el.lgTitle.textContent = { velocity: 'Velocity', flow: 'Streamlines', pressure: 'Pressure', divergence: 'Divergence', vorticity: 'Vorticity' }[mode];
+    el.lgWheel.hidden = !wheel; el.lgBar.hidden = wheel;
+    if (wheel) {
+      el.lgWheel.style.background = 'radial-gradient(circle,#05070b 8%,transparent 72%),conic-gradient(' +
+        [90, 45, 0, 315, 270, 225, 180, 135, 90].map(d => `hsl(${d} 92% 56%)`).join(',') + ')';
+    } else if (mode === 'flow') {
+      el.lgBar.style.background = `linear-gradient(90deg,${RAMP.map((c, i) => `${cssRgb(c)} ${RAMP_T[i] * 100}%`).join(',')})`;
+    } else {
+      const [neg, pos] = FIELD_COLORS[mode];
+      el.lgBar.style.background = `linear-gradient(90deg,${cssRgb(neg)},#05070b 50%,${cssRgb(pos)})`;
+    }
+  }
+  if (wheel) {
+    el.lgMin.textContent = 'hue = direction'; el.lgMax.textContent = '';
+    el.lgNote.textContent = `brightness = speed (full ≈ ${sig(R.speed)} H/s)`;
+  } else if (mode === 'flow') {
+    el.lgMin.textContent = '0'; el.lgMax.textContent = `${sig(R.speed)} H/s`;
+    el.lgNote.textContent = backend.kind === 'cpu' ? 'speed, with direction arrows' : 'streaks follow the flow · colour = speed';
+  } else if (mode === 'pressure') {
+    el.lgMin.textContent = '−' + sig(R.p); el.lgMax.textContent = '+' + sig(R.p);
+    el.lgNote.textContent = 'low ← pressure → high (solver units)';
+  } else if (mode === 'divergence') {
+    el.lgMin.textContent = '−' + sig(R.div * H); el.lgMax.textContent = `+${sig(R.div * H)} /s`;
+    el.lgNote.textContent = 'residual ∇·u after projection (dark = incompressible)';
+  } else {
+    el.lgMin.textContent = '−' + sig(R.curl * H); el.lgMax.textContent = `+${sig(R.curl * H)} /s`;
+    el.lgNote.textContent = 'clockwise ← spin → counter-clockwise';
+  }
+}
+
+function drawSpark() {
+  const c = el.hSpark, g = el.sparkCtx, w = c.width, hh = c.height, n = Math.min(perf.n, 56), bw = w / 56;
+  g.clearRect(0, 0, w, hh);
+  for (let k = 0; k < n; k++) {
+    const ms = perf.at(k), y = Math.min(1, ms / 50) * (hh - 2);
+    g.fillStyle = ms > 34 ? '#ff6b5c' : ms > 22 ? '#ffb648' : '#c8f542';
+    g.fillRect(w - (k + 1) * bw, hh - y - 1, Math.max(1, bw - 1), y + 1);
+  }
+}
+
+function updateHud(now) {
+  const ms = perf.mean(30), fps = 1000 / ms, d = backend.dims;
+  el.hFps.textContent = fps >= 9.95 ? String(Math.round(fps)) : fps.toFixed(1);
+  el.hMs.textContent = ms.toFixed(1) + ' ms';
+  el.hSim.textContent = `${d.simW} × ${d.simH}`;
+  el.hDye.textContent = `${d.dyeW} × ${d.dyeH}`;
+  el.hTime.textContent = `${simTime.toFixed(1)} s · ${steps}`;
+  el.hDt.textContent = `${(lastDt * 1000).toFixed(1)} ms${lastSub > 1 ? ' ×' + lastSub : ''}`;
+  el.hBackend.textContent = backend.label;
+  if (stats) {
+    el.hSpeed.textContent = sig(stats.maxSpeed) + ' H/s';
+    el.hKe.textContent = sig(stats.kinetic);
+    el.hDiv.textContent = `${sig(stats.divPreMax * d.simH)} → ${sig(stats.divMax * d.simH)} /s`;
+    el.hLoad.textContent = sig(stats.dyeMean);
+  } else {
+    el.hSpeed.textContent = el.hKe.textContent = el.hDiv.textContent = el.hLoad.textContent = '–';
+  }
+  drawSpark();
+  updateLegend(false);
+  // Invite interaction shortly after the opening, and again whenever the tank has gone quiet.
+  const quiet = stats && stats.dyeMean < 0.003 && stats.maxSpeed < 0.05 && now - lastInput > 4000 && simTime > 4;
+  const invite = !everInteracted && simTime > 1.6 && simTime < 9;
+  el.hint.classList.toggle('on', !paused && pointers.size === 0 && !!(quiet || invite));
+  if ((window.devicePixelRatio || 1) !== lastDpr) sizeDirty = true;
+}
+
+/* ════════════════ main loop ════════════════ */
+
+/* Energy governor for vorticity confinement. Confinement is an energy source: left alone it makes
+   the fluid "boil" forever. Whenever nothing has been stirred since the last diagnostic sample,
+   the kinetic energy must decay at least as fast as the dissipation setting dictates; if it does
+   not, the confinement gain is cut (and restored once the flow is decaying again). */
+const gov = { ke: null, t: 0, stirred: false, lastStir: 0 };
+function govern(s) {
+  if (simTime <= gov.t && gov.ke != null) return;             // paused: nothing to judge
+  if (gov.stirred) P.vortGain = 1;
+  else if (gov.ke != null && s.kinetic > 1e-10) {
+    const expected = gov.ke * Math.exp(-(2 * P.velDiss + 0.1) * (simTime - gov.t));
+    P.vortGain = clamp(P.vortGain * Math.pow(s.kinetic / expected, -3), 0.02, 1);
+  }
+  gov.ke = s.kinetic; gov.t = simTime; gov.stirred = false;
+}
+
+function takeStats() {
+  const s = backend.readStats();
+  if (!s) {                                                   // no read-back: fade with time instead
+    P.vortGain = Math.exp(-Math.max(0, simTime - gov.lastStir) / 3);
+    return;
+  }
+  if (!isFinite(s.maxSpeed) || !isFinite(s.dyeMean) || !isFinite(s.pMax)) {
+    backend.reset(); script.length = 0; stats = null; gov.ke = null;
+    toast('Numerical blow-up detected — fields were reset');
+    return;
+  }
+  stats = s; statsAt = frame;
+  P.vortRef = s.curlRms;
+  govern(s);
+}
+
+function updateRanges(dt) {
+  if (!stats) return;
+  const k = 1 - Math.exp(-dt * 5);
+  const ease = (key, target) => { R[key] += (target - R[key]) * k; };
+  ease('speed', Math.max(stats.maxSpeed, 0.5));
+  ease('p', Math.max(3 * stats.pRms, 1e-4));
+  ease('pOff', stats.pMean);
+  ease('curl', Math.max(3.5 * stats.curlRms, 0.3 * stats.curlMax, 2e-3));
+  R.divPeak = Math.max(stats.divPreMax, R.divPeak * Math.exp(-dt * 0.8));
+  ease('div', Math.max(0.2 * R.divPeak, 2e-4));
+}
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  let dtReal = (now - lastNow) / 1000;
+  lastNow = now;
+  if (!(dtReal > 0)) dtReal = 1 / 60;
+  perf.add(dtReal * 1000);
+  if (sizeDirty) syncSize();
+  if (!backend || backend.lost) return;
+
+  const segs = [];
+  drainPointers(segs, clamp(dtReal, 1 / 240, 1 / 20));
+  const advance = !paused || stepOnce;
+  let dt = 0, sub = 1;
+  if (advance) {
+    dt = (stepOnce ? 1 / 60 : Math.min(dtReal, 1 / 30)) * P.speed;
+    sub = clamp(Math.round(P.speed), 1, 3);
+    if (P.autoStir) { stirClock -= dt; if (stirClock <= 0) { randomStroke(); stirClock = 0.55 + Math.random() * 0.7; } }
+    runScript(dt, segs);
+  }
+  for (const s of segs) {
+    backend.splat(s);
+    if (s.dvx || s.dvy) { gov.stirred = true; gov.lastStir = simTime; }
+  }
+
+  const wantStats = frame % STATS_EVERY === 0 || statsAt === 0;
+  if (advance) {
+    for (let k = 0; k < sub; k++) backend.step(dt / sub, P, wantStats && k === sub - 1);
+    simTime += dt; steps += sub; lastDt = dt / sub; lastSub = sub;
+    stepOnce = false;
+  }
+  if (wantStats) takeStats();
+  updateRanges(dtReal);
+
+  backend.render(mode, {
+    glow: P.glow, relief: P.relief, arrows: P.arrows, dpr: view.dpr,
+    speedRange: R.speed, pRange: R.p, pOffset: R.pOff, divRange: R.div, curlRange: R.curl,
+    phase: (simTime * 0.9) % 1,
+  });
+  frame++;
+  if (now - lastHud > 200) { lastHud = now; updateHud(now); }
+  AQ.tick(dtReal);
+}
+
+/* ════════════════ wiring ════════════════ */
+
+function bindUI() {
+  const click = (node, fn) => node.addEventListener('click', e => {
+    fn(e);
+    if (e.detail > 0) node.blur();                   // keep Space bound to pause after mouse clicks
+  });
+  MODES.forEach((m, i) => {
+    const b = h('button', { type: 'button', 'data-mode': m.id, 'aria-pressed': String(m.id === mode), title: `${m.tip} (${i + 1})`, text: m.label });
+    click(b, () => setMode(m.id));
+    el.modes.append(b);
+  });
+  click(el.btnPause, () => setPaused(!paused));
+  click(el.btnStep, stepSim);
+  click(el.btnReset, () => resetSim());
+  click(el.btnClear, clearDye);
+  click(el.btnSplash, splash);
+  click(el.btnPanel, () => setPanel(!document.body.classList.contains('panel-open')));
+  click(el.btnClose, () => setPanel(false));
+  click(el.hudMore, () => {
+    const open = !el.hud.classList.contains('open');
+    if (open && isNarrow()) setPanel(false);
+    setHudDetails(open);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target, tag = t && t.tagName, type = t && t.type;
+    if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && !/^(range|checkbox|color)$/.test(type))) return;
+    if (e.key === ' ' || e.key === 'Spacebar') {
+      if (tag === 'BUTTON' || tag === 'SUMMARY' || (tag === 'INPUT' && type !== 'range')) return;   // native activation
+      e.preventDefault();
+      setPaused(!paused);
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k >= '1' && k <= '9') { const m = MODES[Number(k) - 1]; if (m) setMode(m.id); return; }
+    switch (k) {
+      case 'r': resetSim(); break;
+      case 'c': clearDye(); break;
+      case 'b': splash(); break;
+      case '.': case 's': stepSim(); break;
+      case 'a': setParam('arrows', !P.arrows, { user: true }); break;
+      case 'p': setPanel(!document.body.classList.contains('panel-open')); break;
+      case 'h':
+        if (document.body.classList.toggle('ui-hidden')) toast('Interface hidden — press H to bring it back', 2200);
+        break;
+      case 'f':
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        break;
+      default: return;
+    }
+  });
+
+  const dirty = () => { sizeDirty = true; };
+  window.addEventListener('resize', dirty);
+  window.addEventListener('orientationchange', dirty);
+  if (window.ResizeObserver) {
+    new ResizeObserver(dirty).observe(el.stage);
+    new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', el.dock.offsetHeight + 'px')).observe(el.dock);
+  }
+  document.addEventListener('visibilitychange', () => { lastNow = performance.now(); AQ.t = 0; AQ.n = 0; });
+}
+
+function init() {
+  for (const id of ['stage', 'brush', 'hint', 'hud', 'hState', 'hFps', 'hMs', 'hSpark', 'hSim', 'hDye', 'hMode', 'hTime', 'hDt', 'hSpeed',
+                    'hKe', 'hDiv', 'hLoad', 'hBackend', 'hudMore', 'legend', 'lgTitle', 'lgWheel', 'lgBar', 'lgMin', 'lgMax', 'lgNote',
+                    'dock', 'modes', 'btnPause', 'icoPause', 'lblPause', 'btnStep', 'btnReset', 'btnClear', 'btnSplash', 'btnPanel',
+                    'btnClose', 'panel', 'controls', 'toast']) el[id] = $('#' + id);
+  el.sparkCtx = el.hSpark.getContext('2d');
+
+  try { backend = createBackend(); }
+  catch (err) { fatal(err); return; }
+  document.documentElement.classList.toggle('fx', backend.kind === 'gpu' && !backend.software);
+
+  // Sensible starting resolution for the renderer we ended up with.
+  const phone = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+  if (backend.kind === 'cpu') { DEFAULTS.simRes = 64; DEFAULTS.dyeRes = 128; DEFAULTS.iterations = 2; }
+  else if (backend.software || phone) { DEFAULTS.simRes = 128; DEFAULTS.dyeRes = 512; DEFAULTS.iterations = 2; }
+  if (!backend.supports.glow) DEFAULTS.glow = false;
+  if (!backend.supports.relief) DEFAULTS.relief = false;
+  Object.assign(P, DEFAULTS);
+
+  buildPanel();
+  bindUI();
+  bindPointer();
+  for (const id in ctl) setParam(id, P[id]);
+  for (const [key, id] of [['sim', 'simRes'], ['dye', 'dyeRes'], ['speed', 'speed'], ['viscosity', 'viscosity'], ['vorticity', 'vorticity'], ['iterations', 'iterations']]) {
+    if (QUERY.has(key) && isFinite(Number(QUERY.get(key)))) setParam(id, Number(QUERY.get(key)), { user: true });
+  }
+  if (QUERY.get('quality') === 'fixed') setParam('autoQuality', false);
+  if (QUERY.get('autostir') === '1') setParam('autoStir', true);
+  if (QUERY.has('mode')) setMode(QUERY.get('mode'));
+  if (window.innerWidth <= 760) setPanel(false);
+
+  syncSize();
+  resetSim(false);
+  if (QUERY.get('paused') === '1') setPaused(true);
+  if (backend.fellBack) toast('WebGL is unavailable — running the CPU solver at reduced resolution', 5200);
+
+  /* Small scripting / diagnostics surface (used for testing; everything is also reachable from the UI). */
+  window.eddy = {
+    state() {
+      return {
+        backend: backend.name, label: backend.label, renderer: backend.renderer, software: !!backend.software,
+        paused, mode, time: simTime, steps, frame, fps: 1000 / perf.mean(30), dt: lastDt, substeps: lastSub,
+        grid: backend.dims, canvas: { width: view.pw, height: view.ph, dpr: view.dpr },
+        params: Object.assign({}, P), vortGain: P.vortGain, ranges: Object.assign({}, R), stats, pointers: [...pointers.values()].filter(q => q.down).length, scripted: script.length,
+      };
+    },
+    probe() { takeStats(); return this.state(); },   // fresh statistics right now
+    sample(clientX, clientY) { const q = toView(clientX, clientY); return backend.sample(q.x, q.y); },   // point probe
+    set(id, value) { setParam(id, value, { user: true }); return P[id]; },
+    setMode, pause: () => setPaused(true), resume: () => setPaused(false), step: stepSim,
+    reset: () => resetSim(), clearDye, splash, preset: applyPreset,
+  };
+
+  requestAnimationFrame(t => { lastNow = t; requestAnimationFrame(tick); });
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+})();
+</script>
+</body>
+</html>

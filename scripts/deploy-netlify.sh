@@ -56,7 +56,8 @@ fi
 export CI=true NETLIFY_TELEMETRY_DISABLED=1
 if [ -n "$site_name" ]; then unset NETLIFY_SITE_ID; fi
 status_exit=0
-status=$(netlify status --json) || status_exit=$?
+# Scope the status check to the requested project, even in an unlinked checkout.
+status=$(NETLIFY_SITE_ID="$site_id" netlify status --json) || status_exit=$?
 printf '%s' "$status" | "$python_bin" -c '
 import json,sys
 status=json.load(sys.stdin)
@@ -79,20 +80,34 @@ print(origin or "")
 if [ -n "$artifact_origin" ]; then
     [ -n "$site_id" ] || { printf '%s\n' 'Split deployments require an existing site. Create and link the site first, then configure artifactOrigin and pass --site-id or use netlify link.' >&2; exit 1; }
     sites=$(netlify sites:list --json)
-    target_name=$(printf '%s' "$sites" | "$python_bin" -c '
+    artifact_target=$(printf '%s' "$sites" | "$python_bin" -c '
 import json,sys
 sites=json.load(sys.stdin)
 targets=[site for site in sites if site.get("id") == sys.argv[1]]
 if len(targets) != 1 or not targets[0].get("name"):
     sys.exit("Could not resolve the existing site name. Verify --site-id and configure artifactOrigin for that site.")
 name=targets[0]["name"]
-expected="https://builds--"+name+".netlify.app"
-if sys.argv[2].rstrip("/") != expected:
-    sys.exit("appsettings.artifactOrigin must match the target site: "+expected)
-print(name)
+origin=sys.argv[2].rstrip("/")
+companion=name+"-builds"
+if origin == "https://"+companion+".netlify.app":
+    builds=[site for site in sites if site.get("name") == companion]
+    if len(builds) != 1 or not builds[0].get("id") or builds[0]["id"] == sys.argv[1]:
+        sys.exit("Could not resolve a separate Netlify site for artifactOrigin: "+companion)
+    print(companion+":"+builds[0]["id"])
+elif origin == "https://builds--"+name+".netlify.app":
+    print(name+":"+sys.argv[1])
+else:
+    sys.exit("appsettings.artifactOrigin must name the companion site or the builds alias for "+name)
 ' "$site_id" "$artifact_origin")
-    if [ "$production" = true ]; then artifact_alias=builds; else artifact_alias=builds-preview; fi
-    artifact_origin="https://$artifact_alias--$target_name.netlify.app"
+    artifact_name=${artifact_target%:*}
+    artifact_id=${artifact_target##*:}
+    artifact_alias=''
+    if [ "$production" = false ]; then
+        artifact_alias=builds-preview
+        artifact_origin="https://$artifact_alias--$artifact_name.netlify.app"
+    elif [ "$artifact_id" = "$site_id" ]; then
+        artifact_alias=builds
+    fi
     PYTHON=$python_bin sh scripts/build-site.sh --screenshots "$screenshots" --artifact-origin "$artifact_origin"
     # The CLI loads build.publish headers before --dir; isolate its configuration.
     artifact_source_root=$(pwd)
@@ -118,7 +133,9 @@ shutil.copytree("dist/artifacts", stage / "public")
 (stage / "netlify.toml").write_text('[build]\n  publish = "public"\n', encoding="utf-8")
 PY
         cd "$artifact_stage"
-        netlify deploy --dir public --no-build --json --timeout 600 --site "$site_id" --alias "$artifact_alias"
+        set -- deploy --dir public --no-build --json --timeout 600 --site "$artifact_id"
+        if [ -n "$artifact_alias" ]; then set -- "$@" --alias "$artifact_alias"; else set -- "$@" --prod; fi
+        netlify "$@"
     )
 else
     PYTHON=$python_bin sh scripts/build-site.sh --screenshots "$screenshots"

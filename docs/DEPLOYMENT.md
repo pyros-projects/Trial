@@ -1,8 +1,13 @@
 # Deploy Trial to Netlify
 
-The deployment scripts build the gallery in `dist/site` and its apps in `dist/artifacts`, then upload both through Netlify CLI to separate origins on the same project. A draft deploy is the default. Production requires an explicit flag.
+The deployment scripts export the gallery to `dist/site` and runnable HTML to `dist/artifacts`. They upload the apps first, then the gallery. The default is a draft. Pass `--prod` on POSIX or `-Production` in PowerShell to publish.
 
-The published showcase is [trial-by-pyro.netlify.app](https://trial-by-pyro.netlify.app/). Its Netlify project ID is `80ef3988-ce08-4df7-b6ea-713e2f9ac354`.
+| Project | Host | Netlify project ID |
+|---|---|---|
+| Gallery | [trial-by-pyro.netlify.app](https://trial-by-pyro.netlify.app/) | `80ef3988-ce08-4df7-b6ea-713e2f9ac354` |
+| Apps and downloads | `trial-by-pyro-builds.netlify.app` | `9e359830-9595-4d0c-abbf-5144832797c8` |
+
+Pass the **gallery** project ID to the wrapper. It resolves the companion project from the active Netlify account.
 
 ## Requirements
 
@@ -62,13 +67,20 @@ sh scripts/deploy-netlify.sh --site-id YOUR_SITE_ID
 
 Alternatively, set `NETLIFY_SITE_ID` or link this directory once with `netlify link`, then run the deployment script without a site argument. Explicit site IDs take precedence over the environment and the local link. If no target is selected, the script stops before deployment.
 
-Set `artifactOrigin` in `gallery/static/appsettings.json` to `https://builds--YOUR_SITE_NAME.netlify.app`. The scripts verify that this matches the selected existing project before uploading. They copy the exact `dist/artifacts` export into an isolated temporary CLI directory, deploy it with `--alias builds`, clean up that directory, then deploy `dist/site` with `--prod`. Isolation prevents Netlify CLI from merging the gallery's headers into the app upload. The artifact upload never uses `--prod`. Drafts use a separate `builds-preview` alias and an origin override, leaving the production apps unchanged. If the artifact upload fails, the gallery upload does not run. Do not use either alias as a Git branch name.
+Set `artifactOrigin` in `gallery/static/appsettings.json` to `https://YOUR_SITE_NAME-builds.netlify.app`. Both projects must be visible to the authenticated CLI. The scripts check the selected gallery project and resolve the exact companion name before building. An unknown target stops the upload.
 
-Both returned JSON records contain their deploy URLs. The scripts set `CI=true` so missing information causes an error instead of an interactive prompt. Publish through these scripts: uploading only `dist/site` does not update the apps.
+| Mode | App destination | Gallery destination |
+|---|---|---|
+| Draft | `builds-preview--YOUR_SITE_NAME-builds.netlify.app` | Unique draft URL |
+| Production | `YOUR_SITE_NAME-builds.netlify.app` | `YOUR_SITE_NAME.netlify.app` |
+
+Drafts share the same app preview alias. A later draft replaces that alias. Production stays unchanged. For installations using one Netlify project, the wrappers still support the older `https://builds--YOUR_SITE_NAME.netlify.app` configuration. In that case the production app upload uses the `builds` alias on the gallery project. Reserve these alias names when naming Git branches.
+
+The scripts copy the exact artifact export into a temporary CLI directory so the gallery headers cannot leak into app responses. They clean up that directory after deployment. If the artifact upload fails, the gallery upload stops. Both returned JSON records contain the deploy URLs. The scripts set `CI=true` to surface missing configuration as an error. Uploading only `dist/site` leaves the apps unchanged.
 
 ## Create a site explicitly
 
-The split export requires an existing project. For a new installation, create the Netlify project and then set `siteUrl` and `artifactOrigin` to its actual names before deploying. The legacy single-origin mode, with `artifactOrigin` omitted, also supports explicit creation through the wrappers:
+The split export requires an existing project. For a new two-project installation, create the gallery project and its companion ending in `-builds`, then configure `siteUrl` and `artifactOrigin` with their full origins. The legacy single-origin mode, with `artifactOrigin` omitted, also supports explicit creation through the wrappers:
 
 ```powershell
 .\scripts\deploy-netlify.ps1 -SiteName 'trial-by-pyro'
@@ -100,7 +112,7 @@ The deployment scripts also accept the Python and screenshot options described a
 
 | Included | Excluded |
 | --- | --- |
-| Gallery HTML, CSS, JavaScript, model presentation settings, favicon, logo and supplied Deep-SWE reference snapshot | Source code for the gallery server and build scripts |
+| Gallery HTML, CSS, JavaScript, model settings, local Geist fonts, SVG icons, licenses, favicon, logo and supplied Deep-SWE reference snapshot | Source code for the gallery server and build scripts |
 | Public prompt catalog, prompt and acceptance Markdown | Prompt fixtures, private evaluator material and extra documents |
 | One top-level HTML result per run; legacy custom catalog demos only at `project/gallery/index.html` | The rest of each project, project archives, dependencies and extra HTML variants |
 | A small share page per implementation, reusing its existing screenshot | Duplicate HTML builds or screenshot copies for link previews |
@@ -110,7 +122,7 @@ The deployment scripts also accept the Python and screenshot options described a
 | Minimal public JSON and CSV | Run `metadata.json`, `report.json`, notes, environments, metrics, manifests and check details |
 | Selected provider, harness, setting, runtime, quantization, and homepage fields from model-level `model.toml`, in public JSON | Raw TOML files and unrecognized profile fields |
 
-Model keys and run labels come from folder names. Public model display labels, order and colors are supplied by `/appsettings.json`, which is copied byte-for-byte from `gallery/static/appsettings.json`, including with `--screenshots none`. Unlisted configuration files remain excluded. Tasks are inferred from catalog IDs in run-folder names. All current catalog tasks use `index.html`, `result.html`, or `app.html`, in that precedence. Compatibility support for an explicitly declared `real-apps` task in a custom catalog uses only `project/gallery/index.html`, with no top-level HTML fallback. The current catalog has no such entries. HTML bytes are copied unchanged; the public SHA-256 identifies the exact published bytes.
+Model keys and run labels come from folder names. Public model display labels, release dates and colors are supplied by `/appsettings.json`, which is copied byte-for-byte from `gallery/static/appsettings.json`, including with `--screenshots none`. Unlisted configuration files remain excluded. Tasks are inferred from catalog IDs in run-folder names. All current catalog tasks use `index.html`, `result.html`, or `app.html`, in that precedence. Compatibility support for an explicitly declared `real-apps` task in a custom catalog uses only `project/gallery/index.html`, with no top-level HTML fallback. The current catalog has no such entries. HTML bytes are copied unchanged; the public SHA-256 identifies the exact published bytes.
 
 The supplied reference image is explicitly included as `/deep-swe-snapshot.png` with its original bytes. It is independent of run screenshots and remains included when `--screenshots none` is selected.
 
@@ -130,13 +142,17 @@ The public data declares `mode: "public"` and a generation timestamp. Scores are
 
 ## Public routes and previews
 
+The home page includes the current inventory totals in its social metadata. It reuses the first available prompt comparison JPEG. If the export has no comparison images, it uses a summary card.
+
+**Share selection** uses `/#compare-models/shared/<key>/<key>` or `/#compare-models/all/<key>/<key>` with two or more URL-encoded model keys. These links open the gallery with a specific comparison. They share the home page's link preview and require no extra generated pages.
+
 Legacy custom-catalog demos use `/demos/<model>/<run>/index.html`, with attachment downloads under `/demo-sources/`. Their response CSP applies both inside the viewer and to direct visits: opaque-origin sandbox, no scripted network connections, external resources, nested frames, or form submissions. Scripts/styles must be inline and assets embedded. The viewer adds **Reset demo**, which replaces the entire frame; in-memory work is discarded. See [Gallery demos](GALLERY_DEMOS.md) for the complete contract. A static demonstration does not establish full-app backend acceptance results.
 
 The exporter rejects `netlify` and `data-netlify` attributes in **all** submitted HTML, because those could provision a Forms endpoint at deploy time. It never uploads application servers, functions, database files, or submitted deployment configuration. Keep Netlify form detection disabled as well; the current showcase has `processing_settings.ignore_html_forms: true` and no registered forms. This is a static publication boundary, not a general-purpose malware or secret scanner.
 
 `/api/data` rewrites to `/api/data.json`; `/api/export.csv` downloads the public inventory. Prompt documents use `/prompts/<task-id>/prompt.md` and `/prompts/<task-id>/acceptance.md`.
 
-Public app URLs live below `/artifacts/` on `https://builds--trial-by-pyro.netlify.app`. These HTML apps have no iframe or HTTP CSP sandbox. Forms, browser storage, import/export, popups, and other normal browser capabilities are available subject to the browser's own permissions. The browser's same-origin policy keeps app scripts from accessing the gallery's document or storage. Apps share their own origin with each other; this is not per-app storage isolation. Saved data remains in the visitor's browser, with no application server or database deployed. **Open app** opens a separate tab if a browser restricts an embedded feature.
+Public app URLs live below `/artifacts/` on `https://trial-by-pyro-builds.netlify.app`. These HTML apps have no iframe or HTTP CSP sandbox. Forms, browser storage, import/export, popups, and other normal browser capabilities are available subject to the browser's own permissions. The browser's same-origin policy keeps app scripts from accessing the gallery's document or storage. Apps share their own origin with each other; this is not per-app storage isolation. Saved data remains in the visitor's browser, with no application server or database deployed. **Open app** opens a separate tab if a browser restricts an embedded feature.
 
 Only the app HTML and its serving rules go into `dist/artifacts`; thumbnails stay in `dist/site`. If `artifactOrigin` is omitted, the exporter retains the older single-origin layout and its opaque sandbox, now allowing form submission. The viewer also keeps this safe fallback for same-origin runtime URLs. Legacy custom-catalog demos retain their existing disposable-demo policy.
 
@@ -146,7 +162,7 @@ Set the top-level `siteUrl` in `gallery/static/appsettings.json` to the site's p
 
 A real browser runs a tiny `location.replace` into the existing `/#play/<model>/<run>` viewer. Crawlers receive metadata in the initial HTML without executing JavaScript; there is no HTTP or meta-refresh redirect. A plain link remains available when JavaScript is disabled. The local Python gallery continues to copy `#play` links, and older public `#play` links still work.
 
-**Copy link** beside a prompt shares `/compare/<task-id>/`. Each populated catalog prompt gets its own page with the prompt title, model and build counts, canonical URL, and Open Graph / Twitter metadata. The public data exposes these paths in `comparison_urls`. With Pillow and published screenshots available, the exporter creates one 1200 × 630 JPEG from up to three distinct models' thumbnails in the configured order. Without Pillow, it reuses the first available published screenshot; without screenshots, it emits a text-only summary card.
+**Copy link** beside a prompt shares `/compare/<task-id>/`. Each populated catalog prompt gets its own page with the prompt title, model and build counts, canonical URL, and Open Graph / Twitter metadata. The public data exposes these paths in `comparison_urls`. With Pillow and published screenshots available, the exporter creates one 1200 × 630 JPEG from up to three distinct models' thumbnails in release order. Without Pillow, it reuses the first available published screenshot; without screenshots, it emits a text-only summary card.
 
 Comparison pages use the same crawler-friendly HTML pattern and send browsers to `/#compare/<task-id>`. That route opens the expanded category with every model, regardless of saved gallery filters. The local gallery copies this hash route directly. Closing the comparison clears its hash; opening and then closing an app returns to the comparison beneath it. Task IDs keep category links stable when titles or model order change.
 
