@@ -4,13 +4,17 @@ These checks cover packaging, navigation and delivery. A benchmark score require
 
 ## Mistral 5 Nano • Flux Lab · 2026-12-18
 
-The exported [Flux Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/) HTML matches the original 54,353-byte file (SHA-256 `93d17ed5fd8b968ece236f225753d929a1b63d20362ca69c7a286f6e309b6351`). The 1280 × 800 preview uses the supplied `final-desktop.png`, which shows dye stirred into two vortices. All 283 earlier entries and four films are unchanged.
+The [Flux Lab download](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/) matches the original 54,353-byte HTML file (SHA-256 `93d17ed5fd8b968ece236f225753d929a1b63d20362ca69c7a286f6e309b6351`). The 1280 × 800 preview uses the supplied `final-desktop.png`, which shows dye stirred into two vortices. All 283 earlier entries and four films are unchanged.
 
 The export was compared with the published inventory before upload. The 283 earlier entries agree in every field and keep their order, and eight sampled thumbnails are byte-identical. The inventory lists 284 builds from 15 models and exports the Mistral profile with Pi at `high`, a local runtime and the quantization.
 
-In a local Netlify preview, Chromium showed fifteen submissions for prompt 01 with Mistral 5 Nano first and the Mistral mark beside it. Flux Lab ran at 60 frames per second in the live viewer.
+All 14 production URL checks passed. They cover the share page, the model collection, the prompt 01 comparison, the thumbnails, the settings and icons, the app and its download, and two earlier builds whose hashes still match.
+
+In a local Netlify preview, Chromium showed fifteen submissions for prompt 01 with Mistral 5 Nano first and the Mistral mark beside it. Flux Lab ran at 60 frames per second in the live viewer, in that preview and on the draft upload.
 
 `python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 fail on the previous commit on that machine.
+
+Netlify published gallery `6b25400aef1ea52b6f8e9acd` and apps `6b25400434cc14b014f9e78e`.
 
 ## Gemini Carbon • Chronoforge · 2026-12-13
 
