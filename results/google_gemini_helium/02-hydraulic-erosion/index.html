@@ -1,0 +1,4272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D Hydraulic Erosion Laboratory</title>
+<style>
+  :root {
+    --bg: #0b1017;
+    --panel: rgba(12, 18, 26, 0.84);
+    --panel-strong: rgba(10, 15, 22, 0.93);
+    --border: rgba(168, 202, 232, 0.16);
+    --border-bright: rgba(125, 211, 252, 0.42);
+    --text: #e6eef7;
+    --muted: #8ea4bc;
+    --dim: #647990;
+    --accent: #38bdf8;
+    --accent-2: #2dd4bf;
+    --amber: #f59e0b;
+    --danger: #f87171;
+    --ok: #34d399;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    --radius: 10px;
+    --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 1.35;
+    user-select: none;
+  }
+
+  #gl-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+  #gl-canvas.tool-edit { cursor: crosshair; }
+  #gl-canvas.tool-inspect { cursor: help; }
+  #gl-canvas.dragging { cursor: grabbing; }
+
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  /* Top header bar */
+  #topbar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    flex-wrap: nowrap;
+    min-height: 42px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 10px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #0ea5e9 0%, #14b8a6 52%, #f59e0b 100%);
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+  }
+  .brand-mark::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: 0;
+    height: 11px;
+    background: linear-gradient(180deg, rgba(11,16,23,0.15), rgba(11,16,23,0.75));
+    clip-path: polygon(0 100%, 0 58%, 22% 28%, 45% 65%, 68% 18%, 100% 60%, 100% 100%);
+  }
+  .brand-title {
+    font-weight: 700;
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .brand-sub {
+    display: block;
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .top-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .top-spacer { flex: 1 1 auto; min-width: 4px; }
+
+  button, select, input[type="number"] {
+    font-family: inherit;
+    font-size: 11.5px;
+    color: var(--text);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.08s;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .btn:hover {
+    background: rgba(125, 211, 252, 0.12);
+    border-color: rgba(125, 211, 252, 0.36);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .btn.active, .btn.primary {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  .btn.paused {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: var(--amber);
+    color: #fef3c7;
+  }
+  .btn.warn:hover {
+    background: rgba(248, 113, 113, 0.18);
+    border-color: rgba(248, 113, 113, 0.45);
+  }
+  .btn-icon { width: 28px; padding: 0; }
+  .btn svg, .tool-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  select, input[type="number"] {
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: rgba(8, 13, 20, 0.88);
+    color: var(--text);
+  }
+  select option { background: #0f172a; color: var(--text); }
+
+  /* Left tool rail */
+  #toolrail {
+    position: fixed;
+    top: 62px;
+    left: 10px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    border-radius: var(--radius);
+    width: 78px;
+  }
+  .rail-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--dim);
+    text-align: center;
+    padding: 2px 0 3px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+  }
+  .tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 5px 6px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 10.5px;
+    font-weight: 500;
+    text-align: left;
+    transition: all 0.12s;
+  }
+  .tool-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .tool-btn.active {
+    color: #fff;
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--border-bright);
+  }
+  .tool-btn[data-tool="raise"].active { background: rgba(52, 211, 153, 0.2); border-color: rgba(52, 211, 153, 0.55); }
+  .tool-btn[data-tool="lower"].active { background: rgba(248, 113, 113, 0.2); border-color: rgba(248, 113, 113, 0.55); }
+  .tool-btn[data-tool="water"].active { background: rgba(56, 189, 248, 0.24); border-color: rgba(56, 189, 248, 0.65); }
+  .tool-btn[data-tool="sediment"].active { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.6); }
+  .tool-btn[data-tool="smooth"].active { background: rgba(45, 212, 191, 0.22); border-color: rgba(45, 212, 191, 0.55); }
+  .tool-btn[data-tool="flatten"].active { background: rgba(167, 139, 250, 0.22); border-color: rgba(167, 139, 250, 0.55); }
+  .tool-btn[data-tool="dry"].active { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.45); }
+
+  /* Right inspector panel */
+  #inspector {
+    position: fixed;
+    top: 62px;
+    right: 10px;
+    bottom: 62px;
+    width: 288px;
+    z-index: 25;
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  #inspector.collapsed {
+    transform: translateX(calc(100% + 16px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 4px 0;
+    gap: 3px;
+    flex-shrink: 0;
+    background: rgba(6, 10, 16, 0.45);
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 7px 6px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: color 0.14s, border-color 0.14s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 10px 11px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+  .tab-body::-webkit-scrollbar { width: 5px; }
+  .tab-body::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 99px;
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .section {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(168, 202, 232, 0.1);
+  }
+  .section:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+  .section-title {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--accent-2);
+    margin: 0 0 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .ctrl-row {
+    margin-bottom: 7px;
+  }
+  .ctrl-row:last-child { margin-bottom: 0; }
+  .ctrl-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+    font-size: 11px;
+  }
+  .ctrl-head label { color: #cbd8e6; }
+  .ctrl-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    color: var(--accent);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 16px;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.25);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-top: -4px;
+    border: 2px solid #0b1017;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.22);
+    transition: transform 0.1s;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.25);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #0b1017;
+  }
+
+  .inline-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .inline-row > * { flex: 1; }
+  .inline-row > .fit { flex: 0 0 auto; }
+
+  .toggle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .toggle-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .toggle-pill input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .toggle-pill.checked { color: var(--text); border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.09); }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .preset-chip {
+    padding: 6px 7px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    color: #cbd8e6;
+    font-size: 10.5px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.14s;
+  }
+  .preset-chip:hover { border-color: var(--border-bright); background: rgba(56,189,248,0.1); }
+  .preset-chip.active { border-color: var(--accent); background: rgba(56,189,248,0.2); color: #fff; }
+  .preset-chip small { display: block; color: var(--dim); font-size: 9px; margin-top: 1px; }
+  .preset-chip.active small { color: #bae6fd; }
+
+  .io-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+  .io-card p {
+    margin: 0 0 7px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .io-msg {
+    font-size: 10.5px;
+    margin-top: 6px;
+    padding: 5px 7px;
+    border-radius: 6px;
+    display: none;
+    word-break: break-word;
+  }
+  .io-msg.ok { display: block; color: #a7f3d0; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(52, 211, 153, 0.35); }
+  .io-msg.err { display: block; color: #fecaca; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(248, 113, 113, 0.35); }
+
+  /* Bottom-left status + probe HUD */
+  #hud {
+    position: fixed;
+    left: 10px;
+    bottom: 10px;
+    z-index: 24;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 340px;
+    pointer-events: auto;
+  }
+  .hud-card {
+    border-radius: var(--radius);
+    padding: 7px 9px;
+  }
+  .hud-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px 8px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-k {
+    font-size: 8.5px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-family: var(--font-ui);
+  }
+  .metric-v {
+    font-size: 11px;
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .hud-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(168, 202, 232, 0.12);
+    font-size: 9.5px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .badge.run { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+  .badge.pause { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .badge.warn { background: rgba(248, 113, 113, 0.2); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.45); }
+  .badge.mode { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  #probe-card {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+  }
+  .probe-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-ui);
+    font-size: 9.5px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .probe-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 8px;
+  }
+  .probe-item span { color: var(--dim); font-size: 9px; margin-right: 3px; }
+
+  /* Bottom-center mode strip + legend */
+  #modebar {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 23;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    max-width: calc(100vw - 380px);
+  }
+  #legend-wrap {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+  #legend-wrap.visible { display: flex; }
+  #legend-bar {
+    width: 130px;
+    height: 7px;
+    border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .mode-pills {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    border-radius: var(--radius);
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .mode-pills::-webkit-scrollbar { display: none; }
+  .mode-btn {
+    padding: 5px 9px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.13s;
+  }
+  .mode-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .mode-btn.active {
+    color: #fff;
+    background: rgba(56, 189, 248, 0.24);
+    border-color: var(--border-bright);
+  }
+
+  /* Quick brush bar (visible when edit tool selected) */
+  #brushbar {
+    position: fixed;
+    top: 62px;
+    left: 96px;
+    z-index: 22;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 11px;
+    border-radius: var(--radius);
+    font-size: 10.5px;
+  }
+  #brushbar.visible { display: flex; }
+  .brush-mini {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brush-mini input[type="range"] { width: 82px; }
+  .brush-mini .ctrl-val { min-width: 32px; text-align: right; }
+
+  /* Toast notification */
+  #toast {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-12px);
+    z-index: 60;
+    padding: 7px 14px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    color: var(--text);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Drop zone highlight */
+  #drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(11, 16, 23, 0.78);
+    backdrop-filter: blur(6px);
+    border: 3px dashed var(--accent);
+    margin: 12px;
+    border-radius: 14px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  #drop-overlay.show { display: flex; }
+
+  /* Fatal WebGL error fallback */
+  #webgl-error {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    padding: 24px;
+    text-align: center;
+  }
+  #webgl-error.show { display: flex; }
+  #webgl-error .card {
+    max-width: 460px;
+    padding: 24px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--panel-strong);
+  }
+
+  /* Narrow / mobile responsive layout */
+  @media (max-width: 960px) {
+    #modebar {
+      max-width: calc(100vw - 20px);
+      bottom: 8px;
+    }
+    #hud {
+      bottom: 54px;
+      left: 8px;
+      max-width: calc(100vw - 16px);
+    }
+    #hud.probe-hidden #probe-card { display: none; }
+    .brand-sub { display: none; }
+  }
+
+  @media (max-width: 680px) {
+    #topbar {
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      padding: 5px 6px;
+      gap: 4px;
+      overflow-x: hidden;
+    }
+    .brand { padding-right: 4px; border-right: 0; }
+    .brand-title { display: none; }
+    .brand-mark { width: 22px; height: 22px; }
+    .hide-sm { display: none !important; }
+    .btn { height: 28px; padding: 0 6px; font-size: 10.5px; }
+    .btn-icon { width: 28px; padding: 0; }
+    #preset-select { max-width: 118px; min-width: 84px; font-size: 10.5px; padding: 0 4px; }
+    .top-spacer { flex: 1 1 0; min-width: 0; }
+
+    #toolrail {
+      top: 52px;
+      left: 6px;
+      width: auto;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: calc(100vw - 12px);
+      padding: 4px;
+      gap: 2px;
+      scrollbar-width: none;
+    }
+    #toolrail::-webkit-scrollbar { display: none; }
+    .rail-label { display: none; }
+    .tool-btn {
+      width: auto;
+      padding: 5px 7px;
+      font-size: 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tool-btn span { display: inline; }
+
+    #brushbar {
+      top: 94px;
+      left: 6px;
+      right: 6px;
+      justify-content: space-between;
+      padding: 5px 9px;
+      gap: 8px;
+    }
+    .brush-mini input[type="range"] { width: 64px; }
+
+    #inspector {
+      top: auto;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      width: auto;
+      max-height: 58vh;
+      height: 58vh;
+      z-index: 40;
+    }
+    #inspector.collapsed {
+      transform: translateY(calc(100% + 16px));
+    }
+
+    #hud {
+      left: 6px;
+      right: 6px;
+      bottom: 50px;
+      max-width: none;
+      gap: 4px;
+    }
+    .hud-card { padding: 5px 7px; }
+    .hud-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px 6px; }
+    .metric-v { font-size: 10px; }
+    .probe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    #modebar {
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      transform: none;
+      max-width: none;
+      align-items: stretch;
+    }
+    #legend-wrap { align-self: center; }
+    .mode-pills { padding: 3px; }
+    .mode-btn { padding: 5px 8px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl-canvas" aria-label="3D Hydraulic Erosion Terrain Viewport"></canvas>
+
+<!-- Top Bar -->
+<header id="topbar" class="glass" role="toolbar" aria-label="Simulation controls">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true"></div>
+    <div>
+      <span class="brand-title">Terrafluvia</span>
+      <span class="brand-sub">3D Erosion Lab</span>
+    </div>
+  </div>
+
+  <div class="top-group">
+    <select id="preset-select" aria-label="Terrain preset">
+      <option value="mountain">Mountain Drainage</option>
+      <option value="canyon">Canyon Formation</option>
+      <option value="island">Island Rainfall</option>
+      <option value="river">River Valley</option>
+      <option value="stress">Aggressive Stress</option>
+    </select>
+  </div>
+
+  <div class="top-group">
+    <button id="btn-play" class="btn primary" type="button" title="Pause / Resume (Space)" aria-label="Pause simulation">
+      <svg id="icon-play" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      <span id="lbl-play" class="hide-sm">Pause</span>
+    </button>
+    <button id="btn-step" class="btn" type="button" title="Single simulation step (S)" aria-label="Single step">
+      <svg viewBox="0 0 24 24"><polygon points="5,4 15,12 5,20"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      <span class="hide-sm">Step</span>
+    </button>
+    <button id="btn-reset" class="btn" type="button" title="Reset current terrain (R)" aria-label="Reset terrain">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+      <span class="hide-sm">Reset</span>
+    </button>
+    <button id="btn-regen" class="btn" type="button" title="Regenerate terrain with new seed" aria-label="Regenerate terrain">
+      <svg viewBox="0 0 24 24"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15.5-6.4L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15.5 6.4L3 16"/></svg>
+      <span class="hide-sm">Regen</span>
+    </button>
+  </div>
+
+  <div class="top-spacer"></div>
+
+  <div class="top-group">
+    <button id="btn-cam-reset" class="btn btn-icon hide-sm" type="button" title="Frame camera (F)" aria-label="Reset camera view">
+      <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+    </button>
+    <button id="btn-toggle-panel" class="btn active" type="button" aria-expanded="true" aria-controls="inspector" aria-label="Toggle controls panel">
+      <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="#0b1017"/><circle cx="15" cy="12" r="2" fill="#0b1017"/><circle cx="11" cy="17" r="2" fill="#0b1017"/></svg>
+      <span class="hide-sm">Controls</span>
+    </button>
+  </div>
+</header>
+
+<!-- Left Tool Rail -->
+<nav id="toolrail" class="glass" aria-label="Terrain editing tools">
+  <div class="rail-label">Tools</div>
+  <button class="tool-btn active" data-tool="orbit" type="button" title="Orbit camera (1)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-24 12 12)"/></svg>
+    <span>Orbit</span>
+  </button>
+  <button class="tool-btn" data-tool="inspect" type="button" title="Inspect & pin probe (2)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+    <span>Probe</span>
+  </button>
+  <button class="tool-btn" data-tool="raise" type="button" title="Raise terrain (3)">
+    <svg viewBox="0 0 24 24"><path d="M3 19l6-10 4 6 3-4 5 8Z"/><line x1="12" y1="3" x2="12" y2="8"/><polyline points="9 5.5 12 2.5 15 5.5"/></svg>
+    <span>Raise</span>
+  </button>
+  <button class="tool-btn" data-tool="lower" type="button" title="Lower terrain (4)">
+    <svg viewBox="0 0 24 24"><path d="M3 14c4 0 5 6 9 6s5-6 9-6"/><line x1="12" y1="4" x2="12" y2="14"/><polyline points="9 11 12 14 15 11"/></svg>
+    <span>Lower</span>
+  </button>
+  <button class="tool-btn" data-tool="smooth" type="button" title="Smooth terrain (5)">
+    <svg viewBox="0 0 24 24"><path d="M2 15c4-7 6 7 10 0s6 7 10 0"/></svg>
+    <span>Smooth</span>
+  </button>
+  <button class="tool-btn" data-tool="flatten" type="button" title="Flatten to start elevation (6)">
+    <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="7 7 12 12 17 7"/><line x1="12" y1="4" x2="12" y2="12"/></svg>
+    <span>Flatten</span>
+  </button>
+  <button class="tool-btn" data-tool="water" type="button" title="Add water (7)">
+    <svg viewBox="0 0 24 24"><path d="M12 2.5S5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-12.5-7-12.5Z"/></svg>
+    <span>+Water</span>
+  </button>
+  <button class="tool-btn" data-tool="sediment" type="button" title="Add sediment (8)">
+    <svg viewBox="0 0 24 24"><circle cx="7" cy="17" r="2"/><circle cx="13" cy="17" r="2"/><circle cx="18" cy="17" r="1.6"/><circle cx="10" cy="12" r="1.8"/><circle cx="15.5" cy="11.5" r="1.5"/><circle cx="12.5" cy="6.5" r="1.4"/></svg>
+    <span>+Silt</span>
+  </button>
+  <button class="tool-btn" data-tool="dry" type="button" title="Dry water area (9)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7.1" y2="7.1"/><line x1="16.9" y1="16.9" x2="19.1" y2="19.1"/></svg>
+    <span>Dry</span>
+  </button>
+</nav>
+
+<!-- Active brush quick-bar -->
+<div id="brushbar" class="glass" aria-label="Active brush parameters">
+  <span id="brush-tool-name" style="color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Raise</span>
+  <div class="brush-mini">
+    <label for="quick-brush-radius">Rad</label>
+    <input id="quick-brush-radius" type="range" min="0.03" max="0.32" step="0.005" value="0.11">
+    <span id="quick-brush-radius-val" class="ctrl-val">0.11</span>
+  </div>
+  <div class="brush-mini">
+    <label for="quick-brush-strength">Str</label>
+    <input id="quick-brush-strength" type="range" min="0.05" max="1.0" step="0.02" value="0.55">
+    <span id="quick-brush-strength-val" class="ctrl-val">0.55</span>
+  </div>
+</div>
+
+<!-- Right Inspector Drawer -->
+<aside id="inspector" class="glass" aria-label="Parameters and visualization inspector">
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="sim" type="button">Physics</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="view" type="button">Display</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="terrain" type="button">Terrain</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="io" type="button">I/O</button>
+  </div>
+
+  <div class="tab-body">
+    <!-- Physics Tab -->
+    <div class="tab-pane active" data-pane="sim">
+      <div class="section">
+        <div class="section-title">Presets</div>
+        <div class="preset-grid" id="preset-cards">
+          <button class="preset-chip active" data-preset="mountain" type="button">Mountain Drainage<small>Alpine ridges &amp; tarns</small></button>
+          <button class="preset-chip" data-preset="canyon" type="button">Canyon Formation<small>Layered sandstone gorge</small></button>
+          <button class="preset-chip" data-preset="island" type="button">Island Rainfall<small>Volcanic coast &amp; deltas</small></button>
+          <button class="preset-chip" data-preset="river" type="button">River Valley<small>Broad braiding plain</small></button>
+          <button class="preset-chip" data-preset="stress" type="button" style="grid-column:span 2;">Aggressive Stress Test<small>Extreme monsoon, high flow &amp; erosion bounds test</small></button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Solver Timing</div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="sel-resolution">Simulation Resolution</label><span class="ctrl-val" id="val-resolution">128×128</span></div>
+          <select id="sel-resolution" style="width:100%;">
+            <option value="64">64 × 64 (Ultra Fast)</option>
+            <option value="96">96 × 96 (Fast)</option>
+            <option value="128" selected>128 × 128 (Balanced)</option>
+            <option value="192">192 × 192 (High Detail)</option>
+            <option value="256">256 × 256 (Maximum)</option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-speed">Simulation Speed</label><span class="ctrl-val" id="val-speed">1.00×</span></div>
+          <input id="rng-speed" type="range" min="0.1" max="3.5" step="0.05" value="1.0">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-substeps">Substeps / Tick</label><span class="ctrl-val" id="val-substeps">3</span></div>
+          <input id="rng-substeps" type="range" min="1" max="8" step="1" value="3">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Hydrology &amp; Erosion</div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-rain">Rainfall Rate</label><span class="ctrl-val" id="val-rain">1.00</span></div>
+          <input id="rng-rain" type="range" min="0.0" max="4.0" step="0.05" value="1.0">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-evap">Evaporation Rate</label><span class="ctrl-val" id="val-evap">0.45</span></div>
+          <input id="rng-evap" type="range" min="0.0" max="4.0" step="0.05" value="0.45">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-flow">Flow Strength</label><span class="ctrl-val" id="val-flow">1.25</span></div>
+          <input id="rng-flow" type="range" min="0.1" max="4.0" step="0.05" value="1.25">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-erosion">Erosion Rate</label><span class="ctrl-val" id="val-erosion">1.35</span></div>
+          <input id="rng-erosion" type="range" min="0.0" max="5.0" step="0.05" value="1.35">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-deposition">Deposition Rate</label><span class="ctrl-val" id="val-deposition">0.95</span></div>
+          <input id="rng-deposition" type="range" min="0.0" max="5.0" step="0.05" value="0.95">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-capacity">Sediment Capacity</label><span class="ctrl-val" id="val-capacity">1.40</span></div>
+          <input id="rng-capacity" type="range" min="0.1" max="5.0" step="0.05" value="1.40">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-thermal">Thermal Erosion</label><span class="ctrl-val" id="val-thermal">0.35</span></div>
+          <input id="rng-thermal" type="range" min="0.0" max="3.0" step="0.05" value="0.35">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Brush Defaults</div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-brush-radius">Brush Radius</label><span class="ctrl-val" id="val-brush-radius">0.11</span></div>
+          <input id="rng-brush-radius" type="range" min="0.03" max="0.32" step="0.005" value="0.11">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-brush-strength">Brush Strength</label><span class="ctrl-val" id="val-brush-strength">0.55</span></div>
+          <input id="rng-brush-strength" type="range" min="0.05" max="1.0" step="0.02" value="0.55">
+        </div>
+      </div>
+    </div>
+
+    <!-- Display Tab -->
+    <div class="tab-pane" data-pane="view">
+      <div class="section">
+        <div class="section-title">Visualization Mode</div>
+        <select id="sel-mode" aria-label="Visualization mode" style="width:100%;">
+          <option value="0">Final Shaded Terrain</option>
+          <option value="1">Elevation (Hypsometric)</option>
+          <option value="2">Water Depth</option>
+          <option value="3">Sediment Concentration</option>
+          <option value="4">Erosion / Deposition Delta</option>
+          <option value="5">Slope Angle</option>
+          <option value="6">Flow Direction / Velocity</option>
+        </select>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Surface &amp; Water</div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-vexag">Vertical Exaggeration</label><span class="ctrl-val" id="val-vexag">1.05×</span></div>
+          <input id="rng-vexag" type="range" min="0.25" max="2.5" step="0.05" value="1.05">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-water-opacity">Water Opacity</label><span class="ctrl-val" id="val-water-opacity">0.92</span></div>
+          <input id="rng-water-opacity" type="range" min="0.0" max="1.0" step="0.02" value="0.92">
+        </div>
+        <div class="toggle-grid" style="margin-top:8px;">
+          <label class="toggle-pill checked"><input id="chk-water" type="checkbox" checked>Water Surface</label>
+          <label class="toggle-pill"><input id="chk-contours" type="checkbox">Contours</label>
+          <label class="toggle-pill"><input id="chk-grid" type="checkbox">World Grid</label>
+          <label class="toggle-pill"><input id="chk-vectors" type="checkbox">Flow Arrows</label>
+          <label class="toggle-pill checked"><input id="chk-shadows" type="checkbox" checked>Cast Shadows</label>
+          <label class="toggle-pill checked"><input id="chk-skirt" type="checkbox" checked>Cut-Away Block</label>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Lighting Direction</div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-sun-az">Sun Azimuth</label><span class="ctrl-val" id="val-sun-az">132°</span></div>
+          <input id="rng-sun-az" type="range" min="0" max="360" step="1" value="132">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-sun-el">Sun Elevation</label><span class="ctrl-val" id="val-sun-el">32°</span></div>
+          <input id="rng-sun-el" type="range" min="8" max="85" step="1" value="32">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Shortcuts</div>
+        <div style="font-size:10px;color:var(--muted);display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;">
+          <span><b>Space</b> Pause/Run</span>
+          <span><b>S</b> Single Step</span>
+          <span><b>R</b> Reset Terrain</span>
+          <span><b>F</b> Frame Camera</span>
+          <span><b>M</b> Cycle View Mode</span>
+          <span><b>1–9</b> Select Tool</span>
+          <span><b>Right/Shift Drag</b> Pan</span>
+          <span><b>Alt Drag</b> Orbit in Edit</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Terrain Generation Tab -->
+    <div class="tab-pane" data-pane="terrain">
+      <div class="section">
+        <div class="section-title">Deterministic Seed</div>
+        <div class="inline-row">
+          <input id="inp-seed" type="number" min="0" max="999999999" step="1" value="42107" aria-label="Terrain generation seed">
+          <button id="btn-rand-seed" class="btn fit" type="button">Random</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Generator Parameters</div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-gen-relief">Relief Amplitude</label><span class="ctrl-val" id="val-gen-relief">0.82</span></div>
+          <input id="rng-gen-relief" type="range" min="0.2" max="1.2" step="0.02" value="0.82">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-gen-freq">Base Frequency</label><span class="ctrl-val" id="val-gen-freq">2.30</span></div>
+          <input id="rng-gen-freq" type="range" min="0.8" max="6.0" step="0.1" value="2.30">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-gen-ridge">Ridgedness</label><span class="ctrl-val" id="val-gen-ridge">0.68</span></div>
+          <input id="rng-gen-ridge" type="range" min="0.0" max="1.0" step="0.02" value="0.68">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-gen-terrace">Terrace / Strata</label><span class="ctrl-val" id="val-gen-terrace">0.10</span></div>
+          <input id="rng-gen-terrace" type="range" min="0.0" max="1.0" step="0.02" value="0.10">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-gen-valley">Valley Carve Bias</label><span class="ctrl-val" id="val-gen-valley">0.42</span></div>
+          <input id="rng-gen-valley" type="range" min="0.0" max="1.0" step="0.02" value="0.42">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-gen-sea">Sea / Basin Level</label><span class="ctrl-val" id="val-gen-sea">0.00</span></div>
+          <input id="rng-gen-sea" type="range" min="0.0" max="0.45" step="0.01" value="0.00">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="rng-init-rain">Initial Water Film</label><span class="ctrl-val" id="val-init-rain">0.006</span></div>
+          <input id="rng-init-rain" type="range" min="0.0" max="0.04" step="0.001" value="0.006">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head"><label for="sel-boundary">Boundary Mode</label></div>
+          <select id="sel-boundary" style="width:100%;">
+            <option value="open" selected>Open Drainage (Runoff)</option>
+            <option value="sea">Coastal Sea Level</option>
+            <option value="closed">Closed Basin (Reflective)</option>
+          </select>
+        </div>
+        <button id="btn-apply-terrain" class="btn primary" type="button" style="width:100%;margin-top:8px;">Generate From Parameters</button>
+      </div>
+    </div>
+
+    <!-- Import / Export Tab -->
+    <div class="tab-pane" data-pane="io">
+      <div class="io-card">
+        <div class="section-title" style="margin-bottom:4px;">Heightfield Grayscale PNG</div>
+        <p>Exports the current mutable terrain elevation field normalized to 8-bit grayscale PNG (<span id="io-png-dim">128×128</span>).</p>
+        <button id="btn-export-png" class="btn primary" type="button" style="width:100%;">Export Heightfield PNG</button>
+      </div>
+
+      <div class="io-card">
+        <div class="section-title" style="margin-bottom:4px;">Simulation State JSON</div>
+        <p>Lossless Base64 Float32 export/import of terrain, water, sediment, fluxes, delta, seed, parameters, and camera.</p>
+        <div class="inline-row" style="margin-bottom:6px;">
+          <button id="btn-export-json" class="btn primary" type="button">Export JSON</button>
+          <button id="btn-import-json" class="btn" type="button">Import JSON</button>
+        </div>
+        <input id="file-import-json" type="file" accept=".json,application/json" style="display:none;">
+        <p style="margin-bottom:0;font-size:9.5px;color:var(--dim);">Tip: you can also drag &amp; drop a saved JSON file directly onto the 3D viewport.</p>
+        <div id="io-msg" class="io-msg" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="io-card">
+        <div class="section-title" style="margin-bottom:4px;">Quick Checkpoint</div>
+        <p>Save an in-memory snapshot for fast before/after comparison while tuning parameters.</p>
+        <div class="inline-row">
+          <button id="btn-snap-save" class="btn" type="button">Save Snapshot</button>
+          <button id="btn-snap-load" class="btn" type="button" disabled>Restore Snapshot</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Bottom-Left Live Status & Probe HUD -->
+<section id="hud" aria-label="Simulation telemetry and terrain probe">
+  <div id="status-card" class="hud-card glass">
+    <div class="hud-status-row">
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        <span id="badge-run" class="badge run"><span class="dot"></span>RUNNING</span>
+        <span id="badge-mode" class="badge mode">SHADED</span>
+        <span id="badge-stab" class="badge run">STABLE</span>
+      </div>
+      <span id="lbl-dims" style="font-family:var(--font-mono);font-size:9.5px;color:var(--muted);">128×128</span>
+    </div>
+    <div class="hud-metrics">
+      <div><div class="metric-k">FPS</div><div class="metric-v" id="stat-fps">--</div></div>
+      <div><div class="metric-k">Sim Time</div><div class="metric-v" id="stat-time">0.00s</div></div>
+      <div><div class="metric-k">Water Vol</div><div class="metric-v" id="stat-water">0.00</div></div>
+      <div><div class="metric-k">Sediment</div><div class="metric-v" id="stat-sed">0.00</div></div>
+      <div><div class="metric-k">Steps</div><div class="metric-v" id="stat-steps">0</div></div>
+      <div><div class="metric-k">Eroded</div><div class="metric-v" id="stat-eroded" style="color:#fca5a5;">0.00</div></div>
+      <div><div class="metric-k">Deposited</div><div class="metric-v" id="stat-dep" style="color:#5eead4;">0.00</div></div>
+      <div><div class="metric-k">Max Speed</div><div class="metric-v" id="stat-vel">0.00</div></div>
+    </div>
+  </div>
+
+  <div id="probe-card" class="hud-card glass">
+    <div class="probe-head">
+      <span id="probe-title">Probe · Valley sample (hover to move)</span>
+      <button id="btn-unpin" class="btn" type="button" style="height:18px;padding:0 5px;font-size:9px;display:none;">Unpin</button>
+    </div>
+    <div class="probe-grid">
+      <div class="probe-item"><span>XZ</span><b id="pr-xz">—</b></div>
+      <div class="probe-item"><span>H</span><b id="pr-h">—</b></div>
+      <div class="probe-item"><span>Depth</span><b id="pr-d">—</b></div>
+      <div class="probe-item"><span>Sed</span><b id="pr-s">—</b></div>
+      <div class="probe-item"><span>Conc</span><b id="pr-c">—</b></div>
+      <div class="probe-item"><span>ΔH</span><b id="pr-dh">—</b></div>
+      <div class="probe-item"><span>Slope</span><b id="pr-sl">—</b></div>
+      <div class="probe-item"><span>|V|</span><b id="pr-v">—</b></div>
+      <div class="probe-item"><span>Wet</span><b id="pr-w">—</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- Bottom-Center Visualization Mode Bar & Color Legend -->
+<div id="modebar">
+  <div id="legend-wrap" class="glass">
+    <span id="legend-min">0</span>
+    <div id="legend-bar"></div>
+    <span id="legend-max">1</span>
+    <span id="legend-unit" style="color:var(--dim);"></span>
+  </div>
+  <div class="mode-pills glass" role="radiogroup" aria-label="Visualization mode selector">
+    <button class="mode-btn active" data-mode="0" type="button">Shaded</button>
+    <button class="mode-btn" data-mode="1" type="button">Elevation</button>
+    <button class="mode-btn" data-mode="2" type="button">Water</button>
+    <button class="mode-btn" data-mode="3" type="button">Sediment</button>
+    <button class="mode-btn" data-mode="4" type="button">Erosion Δ</button>
+    <button class="mode-btn" data-mode="5" type="button">Slope</button>
+    <button class="mode-btn" data-mode="6" type="button">Flow Vel</button>
+  </div>
+</div>
+
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+<div id="drop-overlay">Drop Simulation State JSON to Load</div>
+<div id="webgl-error">
+  <div class="card">
+    <h2 style="margin-top:0;color:var(--danger);">WebGL2 Renderer Unavailable</h2>
+    <p style="color:var(--muted);">This 3D Hydraulic Erosion Laboratory could not initialize its WebGL2 real-time heightfield renderer.</p>
+    <p id="webgl-error-detail" style="font-family:var(--font-mono);font-size:11px;color:var(--dim);"></p>
+  </div>
+</div>
+
+<script>
+"use strict";
+(() => {
+  /* =========================================================================
+   *  CONSTANTS & PRESET DEFINITIONS
+   * ========================================================================= */
+  const WORLD_SIZE = 2.0;          // Terrain spans [-1, 1] in X and Z
+  const BASE_Y = -0.22;            // Cut-away geological block floor
+  const HEIGHT_SLOPE_SCALE = 36.0; // Physical vertical-to-horizontal ratio for slope math
+  const MAX_TERRAIN = 2.0;
+  const MIN_TERRAIN = 0.0;
+  const MAX_WATER = 2.8;
+  const MAX_SEDIMENT = 2.5;
+  const MAX_VEL = 5.5;
+  const MAX_FLUX = 6.0;
+  const DT_BASE_TICK = 0.04;       // Deterministic sim-seconds per tick at speed=1
+
+  const MODE_META = [
+    { id: "shaded",    name: "Final Shaded", short: "SHADED",    legend: null },
+    { id: "elevation", name: "Elevation",    short: "ELEVATION", legend: { min: "0.0", max: "1.0", unit: "m-norm", grad: "linear-gradient(90deg,#1a4b40,#4d8a55,#c8b36b,#a66a3c,#784b44,#f1f5f9)" } },
+    { id: "water",     name: "Water Depth",  short: "WATER",     legend: { min: "0.00", max: "0.14+", unit: "depth", grad: "linear-gradient(90deg,#1d2632,#22d3ee,#0ea5e9,#2563eb,#312e81)" } },
+    { id: "sediment",  name: "Sediment Conc.", short: "SEDIMENT", legend: { min: "0.00", max: "0.60+", unit: "c = s/d", grad: "linear-gradient(90deg,#1e293b,#0d9488,#eab308,#ea580c,#7c2d12)" } },
+    { id: "delta",     name: "Erosion / Dep.", short: "DELTA ΔH", legend: { min: "-0.08", max: "+0.08", unit: "erode / dep", grad: "linear-gradient(90deg,#dc2626,#f97316,#334155,#2dd4bf,#06b6d4)" } },
+    { id: "slope",     name: "Slope Angle",  short: "SLOPE",     legend: { min: "0°", max: "70°", unit: "deg", grad: "linear-gradient(90deg,#0f172a,#0e7490,#84cc16,#facc15,#f97316,#e11d48)" } },
+    { id: "flow",      name: "Flow Velocity", short: "FLOW VEL", legend: { min: "0.0", max: "3.0+", unit: "|v|", grad: "linear-gradient(90deg,#0f172a,#1d4ed8,#06b6d4,#a3e635,#facc15,#f43f5e)" } }
+  ];
+
+  const PRESETS = {
+    mountain: {
+      label: "Mountain Drainage",
+      seed: 42107,
+      boundary: "open",
+      sim: { speed: 1.0, substeps: 3, rain: 1.15, evap: 0.34, flow: 1.40, erosion: 1.35, deposition: 1.15, capacity: 1.45, thermal: 0.45 },
+      terrain: { shape: "mountain", relief: 0.80, freq: 2.15, ridge: 0.62, terrace: 0.10, valley: 0.50, seaLevel: 0.0, initWater: 0.008 },
+      view: { vExag: 1.06, sunAz: 128, sunEl: 30, camAz: 0.66, camEl: 0.58, camDist: 3.65, camTy: 0.16, camTx: 0.14 }
+    },
+    canyon: {
+      label: "Canyon Formation",
+      seed: 88314,
+      boundary: "open",
+      sim: { speed: 1.15, substeps: 3, rain: 1.15, evap: 0.42, flow: 1.65, erosion: 1.65, deposition: 1.10, capacity: 1.75, thermal: 0.65 },
+      terrain: { shape: "canyon", relief: 0.74, freq: 1.95, ridge: 0.28, terrace: 0.68, valley: 0.80, seaLevel: 0.0, initWater: 0.004 },
+      view: { vExag: 1.14, sunAz: 112, sunEl: 26, camAz: 0.42, camEl: 0.54, camDist: 3.60, camTy: 0.20, camTx: 0.14 }
+    },
+    island: {
+      label: "Island Rainfall",
+      seed: 17593,
+      boundary: "sea",
+      sim: { speed: 1.05, substeps: 3, rain: 1.40, evap: 0.30, flow: 1.45, erosion: 1.35, deposition: 1.45, capacity: 1.50, thermal: 0.40 },
+      terrain: { shape: "island", relief: 0.84, freq: 2.40, ridge: 0.54, terrace: 0.06, valley: 0.34, seaLevel: 0.22, initWater: 0.006 },
+      view: { vExag: 1.10, sunAz: 146, sunEl: 34, camAz: 0.76, camEl: 0.60, camDist: 3.65, camTy: 0.14, camTx: 0.14 }
+    },
+    river: {
+      label: "River Valley",
+      seed: 60421,
+      boundary: "open",
+      sim: { speed: 1.1, substeps: 3, rain: 1.50, evap: 0.22, flow: 1.55, erosion: 1.30, deposition: 1.35, capacity: 1.65, thermal: 0.35 },
+      terrain: { shape: "river", relief: 0.72, freq: 2.05, ridge: 0.40, terrace: 0.14, valley: 0.88, seaLevel: 0.0, initWater: 0.014 },
+      view: { vExag: 1.04, sunAz: 118, sunEl: 28, camAz: 0.22, camEl: 0.52, camDist: 3.55, camTy: 0.16, camTx: 0.14 }
+    },
+    stress: {
+      label: "Aggressive Stress Test",
+      seed: 99123,
+      boundary: "open",
+      sim: { speed: 2.5, substeps: 5, rain: 3.60, evap: 0.18, flow: 3.60, erosion: 4.50, deposition: 2.80, capacity: 4.20, thermal: 2.20 },
+      terrain: { shape: "stress", relief: 0.94, freq: 3.6, ridge: 0.86, terrace: 0.20, valley: 0.35, seaLevel: 0.0, initWater: 0.025 },
+      view: { vExag: 1.12, sunAz: 138, sunEl: 30, camAz: 0.64, camEl: 0.56, camDist: 3.65, camTy: 0.20, camTx: 0.14 }
+    }
+  };
+
+  /* =========================================================================
+   *  DETERMINISTIC PRNG & PROCEDURAL 2D NOISE
+   * ========================================================================= */
+  function mulberry32(seed) {
+    let a = (seed >>> 0) || 1;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function createNoise2D(seed) {
+    const rng = mulberry32(seed);
+    const perm = new Uint8Array(512);
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+
+    const gradX = [1, -1, 1, -1, 1, -1, 0, 0];
+    const gradY = [1, 1, -1, -1, 0, 0, 1, -1];
+    const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+    const lerp = (a, b, t) => a + t * (b - a);
+
+    return function noise(x, y) {
+      const xi = Math.floor(x) & 255;
+      const yi = Math.floor(y) & 255;
+      const xf = x - Math.floor(x);
+      const yf = y - Math.floor(y);
+      const u = fade(xf);
+      const v = fade(yf);
+
+      const h00 = perm[perm[xi] + yi] & 7;
+      const h10 = perm[perm[xi + 1] + yi] & 7;
+      const h01 = perm[perm[xi] + yi + 1] & 7;
+      const h11 = perm[perm[xi + 1] + yi + 1] & 7;
+
+      const d00 = gradX[h00] * xf + gradY[h00] * yf;
+      const d10 = gradX[h10] * (xf - 1) + gradY[h10] * yf;
+      const d01 = gradX[h01] * xf + gradY[h01] * (yf - 1);
+      const d11 = gradX[h11] * (xf - 1) + gradY[h11] * (yf - 1);
+
+      return lerp(lerp(d00, d10, u), lerp(d01, d11, u), v);
+    };
+  }
+
+  function fbm(noise, x, y, octaves, ridge) {
+    let sum = 0, amp = 0.5, freq = 1.0, norm = 0;
+    for (let o = 0; o < octaves; o++) {
+      let n = noise(x * freq, y * freq);
+      if (ridge > 0) {
+        const rn = 1.0 - Math.abs(n) * 1.45;
+        const shaped = Math.max(0, rn) * Math.max(0, rn);
+        n = n * (1.0 - ridge) + (shaped * 2.0 - 0.85) * ridge;
+      }
+      sum += n * amp;
+      norm += amp;
+      freq *= 2.06;
+      amp *= 0.49;
+    }
+    return sum / (norm || 1);
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0 || 1e-6), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  /* =========================================================================
+   *  EROSION SIMULATION ENGINE (COUPLED VIRTUAL-PIPES + THERMAL TALUS)
+   * ========================================================================= */
+  class ErosionSim {
+    constructor(n = 128) {
+      this.n = n;
+      this.boundary = "open";
+      this.seaLevel = 0.0;
+      this.seed = 42107;
+      this.presetId = "mountain";
+      this.simTime = 0;
+      this.stepCount = 0;
+      this.clampEvents = 0;
+      this.recoveredNaNs = 0;
+      this.lastMaxSpeed = 0;
+      this.lastStepMs = 0;
+      this.totalWater = 0;
+      this.totalSediment = 0;
+      this.totalEroded = 0;
+      this.totalDeposited = 0;
+      this.minH = 0;
+      this.maxH = 1;
+      this.maxWater = 0;
+      this.maxConc = 0;
+      this.maxAbsDelta = 0.01;
+      this.terrainDirty = true;
+      this.simParams = { ...PRESETS.mountain.sim };
+      this.terrainParams = { ...PRESETS.mountain.terrain };
+      this.initialSnapshot = null;
+      this.allocate(n);
+    }
+
+    allocate(n) {
+      this.n = n;
+      const sz = n * n;
+      this.terrain = new Float32Array(sz);
+      this.initTerrain = new Float32Array(sz);
+      this.water = new Float32Array(sz);
+      this.initWater = new Float32Array(sz);
+      this.sediment = new Float32Array(sz);
+      this.fluxL = new Float32Array(sz);
+      this.fluxR = new Float32Array(sz);
+      this.fluxT = new Float32Array(sz);
+      this.fluxB = new Float32Array(sz);
+      this.velX = new Float32Array(sz);
+      this.velZ = new Float32Array(sz);
+      this.wetness = new Float32Array(sz);
+      this.delta = new Float32Array(sz);
+      this.hardness = new Float32Array(sz);
+      this.tempSed = new Float32Array(sz);
+      this.tempTherm = new Float32Array(sz);
+      this.prevWater = new Float32Array(sz);
+      this.fieldA = new Float32Array(sz * 4);
+      this.fieldB = new Float32Array(sz * 4);
+      this.terrainDirty = true;
+    }
+
+    generate(seed = this.seed, terrainParams = this.terrainParams, boundary = this.boundary) {
+      this.seed = (seed >>> 0) || 1;
+      this.terrainParams = { ...terrainParams };
+      this.boundary = boundary;
+      this.seaLevel = clamp(terrainParams.seaLevel || 0, 0, 0.45);
+
+      const n = this.n;
+      const noiseA = createNoise2D(this.seed);
+      const noiseB = createNoise2D(this.seed ^ 0x9E3779B9);
+      const noiseC = createNoise2D(this.seed ^ 0x85EBCA6B);
+      const { shape, relief, freq, ridge, terrace, valley, initWater } = this.terrainParams;
+
+      let minVal = Infinity, maxVal = -Infinity;
+      const raw = this.tempSed;
+
+      for (let z = 0; z < n; z++) {
+        const v = z / (n - 1);
+        const cz = (v - 0.5) * 2.0; // [-1, 1]
+        for (let x = 0; x < n; x++) {
+          const u = x / (n - 1);
+          const cx = (u - 0.5) * 2.0; // [-1, 1]
+          const r = Math.hypot(cx, cz);
+
+          // Domain warping for natural ridges & winding valleys
+          const wx = fbm(noiseB, u * freq * 0.8 + 1.7, v * freq * 0.8 + 3.1, 3, 0) * 0.24;
+          const wz = fbm(noiseC, u * freq * 0.8 + 5.2, v * freq * 0.8 + 1.3, 3, 0) * 0.24;
+
+          const baseFbm = fbm(noiseA, (u + wx) * freq, (v + wz) * freq, 6, ridge);
+          const detail = fbm(noiseC, u * freq * 2.6 + 8.0, v * freq * 2.6 + 4.0, 3, 0.2) * 0.14;
+
+          let h = 0.48 + baseFbm * 0.46 + detail;
+
+          if (shape === "mountain") {
+            const peakMask = Math.exp(-r * r * 1.65);
+            const twin = Math.exp(-((cx + 0.34) ** 2 + (cz + 0.28) ** 2) * 4.5) * 0.28
+                       + Math.exp(-((cx - 0.30) ** 2 + (cz + 0.16) ** 2) * 5.2) * 0.22;
+            const channel = Math.abs(cx - Math.sin(v * 4.2) * 0.16);
+            const valleyCut = valley * Math.exp(-(channel * channel) * 22.0) * smoothstep(0.15, 0.88, v);
+            h = h * (0.42 + 0.72 * peakMask) + twin - valleyCut * 0.42;
+            h *= (1.0 - 0.26 * smoothstep(0.76, 1.32, r));
+          } else if (shape === "canyon") {
+            // High stepped plateau with winding S-channel gorge down center
+            const meander = Math.sin((v - 0.1) * 5.0 + wx * 2.5) * 0.20;
+            const distC = Math.abs(cx - meander);
+            const plateau = 0.76 + fbm(noiseA, (u + wx * 0.5) * freq * 0.8, (v + wz * 0.5) * freq * 0.8, 4, 0.1) * 0.20;
+            const gorge = valley * (1.0 - smoothstep(0.06, 0.30, distC)) * (0.65 + 0.35 * v);
+            const sideGully = Math.max(0, Math.sin(v * 14.0 + cx * 3.0)) * (1.0 - smoothstep(0.10, 0.52, distC)) * 0.10;
+            const tilt = (1.0 - v) * 0.14;
+            h = plateau + tilt - gorge * 0.58 - sideGully * valley + detail * 0.4;
+          } else if (shape === "island") {
+            const islandMask = smoothstep(1.06, 0.22, r + wx * 0.45);
+            const volcano = Math.exp(-r * r * 5.5) * 0.58;
+            const crater = Math.exp(-r * r * 42.0) * 0.18;
+            const ridgeRadial = Math.cos(Math.atan2(cz, cx) * 5.0 + wx * 4.0) * 0.06 * smoothstep(0.1, 0.45, r) * islandMask;
+            h = 0.06 + islandMask * (0.28 + Math.max(-0.1, baseFbm) * 0.38 + detail * 0.6) + volcano - crater + ridgeRadial;
+          } else if (shape === "river") {
+            // U-shaped sloping valley from high headwall to flat deltaic basin
+            const meander = Math.sin(v * 4.8 + 0.5) * 0.17;
+            const dc = Math.abs(cx - meander);
+            const slopeZ = Math.pow(1.0 - v, 1.15) * 0.54;
+            const walls = Math.pow(Math.min(1.0, dc * 1.18), 1.45) * (0.48 + 0.35 * valley);
+            const headwall = smoothstep(0.32, 0.0, v) * 0.18;
+            const trough = Math.exp(-dc * dc * 38.0) * 0.18 * valley;
+            h = 0.12 + slopeZ + walls + headwall - trough + baseFbm * 0.24 + detail * 0.65;
+          } else if (shape === "stress") {
+            const spikes = Math.pow(Math.max(0, 1.0 - Math.abs(baseFbm) * 1.2), 1.2);
+            h = 0.20 + spikes * 0.72 + Math.exp(-r * r * 1.8) * 0.28 + detail * 1.4;
+          }
+
+          if (terrace > 0.001) {
+            const steps = 6.0 + (1.0 - terrace) * 10.0;
+            const tVal = Math.floor(h * steps) / steps;
+            const frac = (h * steps) - Math.floor(h * steps);
+            const smoothStep = smoothstep(0.15, 0.85, frac) / steps;
+            h = h * (1.0 - terrace) + (tVal + smoothStep) * terrace;
+          }
+
+          const idx = z * n + x;
+          raw[idx] = h;
+          if (h < minVal) minVal = h;
+          if (h > maxVal) maxVal = h;
+        }
+      }
+
+      const span = Math.max(1e-4, maxVal - minVal);
+      const baseFloor = shape === "island" ? 0.04 : 0.07;
+
+      for (let i = 0; i < n * n; i++) {
+        let hNorm = (raw[i] - minVal) / span;
+        hNorm = clamp(baseFloor + hNorm * relief, 0.02, 1.18);
+        this.terrain[i] = hNorm;
+        this.initTerrain[i] = hNorm;
+
+        // Subtle sedimentary rock hardness layers create natural ledges & cliff steps
+        const strata = 0.5 + 0.5 * Math.sin(hNorm * 38.0);
+        this.hardness[i] = clamp(0.68 + 0.36 * strata, 0.45, 1.15);
+
+        let w = initWater;
+        if (this.boundary === "sea" && hNorm < this.seaLevel) {
+          w = Math.max(w, this.seaLevel - hNorm);
+        }
+        this.water[i] = w;
+        this.initWater[i] = w;
+        this.sediment[i] = 0;
+        this.fluxL[i] = 0;
+        this.fluxR[i] = 0;
+        this.fluxT[i] = 0;
+        this.fluxB[i] = 0;
+        this.velX[i] = 0;
+        this.velZ[i] = 0;
+        this.wetness[i] = w > 0.002 ? clamp(w * 20.0, 0.15, 1.0) : 0.0;
+        this.delta[i] = 0;
+      }
+
+      this.simTime = 0;
+      this.stepCount = 0;
+      this.clampEvents = 0;
+      this.recoveredNaNs = 0;
+      this.lastMaxSpeed = 0;
+      this.maxAbsDelta = 0.01;
+      this.recomputeStats();
+      this.packTextures();
+      this.terrainDirty = true;
+    }
+
+    reset() {
+      const len = this.n * this.n;
+      for (let i = 0; i < len; i++) {
+        this.terrain[i] = this.initTerrain[i];
+        this.water[i] = this.initWater[i];
+        this.sediment[i] = 0;
+        this.fluxL[i] = 0;
+        this.fluxR[i] = 0;
+        this.fluxT[i] = 0;
+        this.fluxB[i] = 0;
+        this.velX[i] = 0;
+        this.velZ[i] = 0;
+        this.wetness[i] = this.water[i] > 0.002 ? clamp(this.water[i] * 20.0, 0.15, 1.0) : 0.0;
+        this.delta[i] = 0;
+      }
+      this.simTime = 0;
+      this.stepCount = 0;
+      this.clampEvents = 0;
+      this.recoveredNaNs = 0;
+      this.lastMaxSpeed = 0;
+      this.maxAbsDelta = 0.01;
+      this.recomputeStats();
+      this.packTextures();
+      this.terrainDirty = true;
+    }
+
+    stepOnce(speedOverride = null) {
+      const t0 = performance.now();
+      const n = this.n;
+      const sz = n * n;
+      const p = this.simParams;
+      const speed = clamp(speedOverride !== null ? speedOverride : p.speed, 0.05, 5.0);
+      const substeps = clamp(Math.round(p.substeps), 1, 8);
+      const dtTotal = DT_BASE_TICK * speed;
+      const dt = Math.min(0.032, dtTotal / substeps);
+      const effDtTotal = dt * substeps;
+
+      const rainRate = clamp(p.rain, 0, 5);
+      const evapRate = clamp(p.evap, 0, 5);
+      const flowStrength = clamp(p.flow, 0.05, 5);
+      const erosionRate = clamp(p.erosion, 0, 6);
+      const depRate = clamp(p.deposition, 0, 6);
+      const capParam = clamp(p.capacity, 0.05, 6);
+      const thermalRate = clamp(p.thermal, 0, 4);
+
+      const cellScale = 128.0 / n;
+      const pipeAccel = flowStrength * 16.0 * (1.0 / cellScale);
+      const fluxDamp = Math.max(0.65, 1.0 - 0.9 * dt);
+      const slopeScale = HEIGHT_SLOPE_SCALE / (2.0 * cellScale);
+      const talusLimit = 0.62 * cellScale / (HEIGHT_SLOPE_SCALE * 0.52);
+
+      const b = this.terrain;
+      const d = this.water;
+      const s = this.sediment;
+      const fL = this.fluxL, fR = this.fluxR, fT = this.fluxT, fB = this.fluxB;
+      const vx = this.velX, vz = this.velZ;
+      const wet = this.wetness;
+      const del = this.delta;
+      const hard = this.hardness;
+      const prevD = this.prevWater;
+      const sTmp = this.tempSed;
+      const thTmp = this.tempTherm;
+      const boundary = this.boundary;
+      const seaLevel = this.seaLevel;
+
+      let clamps = 0;
+      let nans = 0;
+      let maxSpd = 0;
+
+      for (let sub = 0; sub < substeps; sub++) {
+        // 1. Rainfall injection + save previous water depth for conservative advection
+        const rainAdd = rainRate * 0.0024 * dt;
+        for (let i = 0; i < sz; i++) {
+          let di = d[i] + rainAdd;
+          if (boundary === "sea") {
+            const x = i % n;
+            const z = (i - x) / n;
+            if (x === 0 || x === n - 1 || z === 0 || z === n - 1) {
+              di = Math.max(0, seaLevel - b[i]);
+            }
+          }
+          if (!Number.isFinite(di) || di < 0) { di = 0; nans++; }
+          if (di > MAX_WATER) { di = MAX_WATER; clamps++; }
+          d[i] = di;
+          prevD[i] = di;
+        }
+
+        // 2. Virtual-pipes hydrostatic flux update + CFL conservation clamp
+        for (let z = 0; z < n; z++) {
+          const row = z * n;
+          for (let x = 0; x < n; x++) {
+            const i = row + x;
+            const di = d[i];
+            if (di <= 1e-6) {
+              fL[i] = 0; fR[i] = 0; fT[i] = 0; fB[i] = 0;
+              continue;
+            }
+            const hi = b[i] + di;
+
+            let fl = 0, fr = 0, ft = 0, fb = 0;
+            if (x > 0) {
+              fl = Math.max(0, fL[i] * fluxDamp + dt * pipeAccel * (hi - (b[i - 1] + d[i - 1])));
+            } else if (boundary === "open") {
+              fl = Math.max(0, fL[i] * fluxDamp + dt * pipeAccel * Math.max(0, di * 0.16));
+            }
+
+            if (x < n - 1) {
+              fr = Math.max(0, fR[i] * fluxDamp + dt * pipeAccel * (hi - (b[i + 1] + d[i + 1])));
+            } else if (boundary === "open") {
+              fr = Math.max(0, fR[i] * fluxDamp + dt * pipeAccel * Math.max(0, di * 0.16));
+            }
+
+            if (z > 0) {
+              ft = Math.max(0, fT[i] * fluxDamp + dt * pipeAccel * (hi - (b[i - n] + d[i - n])));
+            } else if (boundary === "open") {
+              ft = Math.max(0, fT[i] * fluxDamp + dt * pipeAccel * Math.max(0, di * 0.16));
+            }
+
+            if (z < n - 1) {
+              fb = Math.max(0, fB[i] * fluxDamp + dt * pipeAccel * (hi - (b[i + n] + d[i + n])));
+            } else if (boundary === "open") {
+              fb = Math.max(0, fB[i] * fluxDamp + dt * pipeAccel * Math.max(0, di * 0.16));
+            }
+
+            let sum = fl + fr + ft + fb;
+            if (sum > MAX_FLUX * 4.0) {
+              const sClamp = (MAX_FLUX * 4.0) / sum;
+              fl *= sClamp; fr *= sClamp; ft *= sClamp; fb *= sClamp;
+              sum *= sClamp;
+              clamps++;
+            }
+            if (sum > 1e-12) {
+              const k = Math.min(1.0, (di * 0.992) / (sum * dt));
+              fl *= k; fr *= k; ft *= k; fb *= k;
+            }
+            fL[i] = fl; fR[i] = fr; fT[i] = ft; fB[i] = fb;
+          }
+        }
+
+        // 3. Water depth update + flow velocity field
+        for (let z = 0; z < n; z++) {
+          const row = z * n;
+          for (let x = 0; x < n; x++) {
+            const i = row + x;
+            const inL = x > 0 ? fR[i - 1] : 0;
+            const inR = x < n - 1 ? fL[i + 1] : 0;
+            const inT = z > 0 ? fB[i - n] : 0;
+            const inB = z < n - 1 ? fT[i + n] : 0;
+
+            const outSum = fL[i] + fR[i] + fT[i] + fB[i];
+            const inSum = inL + inR + inT + inB;
+
+            const dOld = prevD[i];
+            let dNew = dOld + dt * (inSum - outSum);
+            if (!Number.isFinite(dNew) || dNew < 0) { if (!Number.isFinite(dNew)) nans++; dNew = 0; }
+            if (dNew > MAX_WATER) { dNew = MAX_WATER; clamps++; }
+            if (boundary === "sea" && (x === 0 || x === n - 1 || z === 0 || z === n - 1)) {
+              dNew = Math.max(0, seaLevel - b[i]);
+            }
+            d[i] = dNew;
+
+            const dAvg = Math.max(0.5 * (dOld + dNew), 0.011);
+            const dwx = 0.5 * (inL - fL[i] + fR[i] - inR);
+            const dwz = 0.5 * (inT - fT[i] + fB[i] - inB);
+            let ux = (dwx / dAvg) * 0.095;
+            let uz = (dwz / dAvg) * 0.095;
+            const spd = Math.hypot(ux, uz);
+            if (!Number.isFinite(spd)) {
+              ux = 0; uz = 0; nans++;
+            } else if (spd > MAX_VEL) {
+              const sc = MAX_VEL / spd;
+              ux *= sc; uz *= sc;
+              clamps++;
+            }
+            vx[i] = ux;
+            vz[i] = uz;
+            const finalSpd = Math.hypot(ux, uz);
+            if (finalSpd > maxSpd) maxSpd = finalSpd;
+          }
+        }
+
+        // 4. Flux-based mass-conservative sediment transport (advection)
+        sTmp.fill(0);
+        for (let z = 0; z < n; z++) {
+          const row = z * n;
+          for (let x = 0; x < n; x++) {
+            const i = row + x;
+            const si = s[i];
+            const di = prevD[i];
+            if (si <= 1e-9) continue;
+            if (di <= 1e-6) {
+              sTmp[i] += si;
+              continue;
+            }
+            const conc = si / di;
+            const outL = fL[i] * dt * conc;
+            const outR = fR[i] * dt * conc;
+            const outT = fT[i] * dt * conc;
+            const outB = fB[i] * dt * conc;
+            let outTot = outL + outR + outT + outB;
+            let scale = 1.0;
+            if (outTot > si) { scale = si / outTot; outTot = si; }
+
+            sTmp[i] += si - outTot;
+            if (x > 0) sTmp[i - 1] += outL * scale;
+            if (x < n - 1) sTmp[i + 1] += outR * scale;
+            if (z > 0) sTmp[i - n] += outT * scale;
+            if (z < n - 1) sTmp[i + n] += outB * scale;
+          }
+        }
+        for (let i = 0; i < sz; i++) {
+          let sv = sTmp[i];
+          if (!Number.isFinite(sv) || sv < 0) { if (!Number.isFinite(sv)) nans++; sv = 0; }
+          if (sv > MAX_SEDIMENT) { sv = MAX_SEDIMENT; clamps++; }
+          s[i] = sv;
+        }
+
+        // 5. Hydraulic Erosion & Deposition (5-tap smooth kernel + realistic turbidity cap)
+        const maxErodeStep = Math.min(0.0042, 0.24 * dt);
+        for (let z = 1; z < n - 1; z++) {
+          const row = z * n;
+          const edgeZ = (z === 1 || z === n - 2) ? 0.55 : 1.0;
+          for (let x = 1; x < n - 1; x++) {
+            const i = row + x;
+            const di = d[i];
+            if (di <= 0.00045) continue;
+
+            const edgeFactor = ((x === 1 || x === n - 2) ? 0.55 : 1.0) * edgeZ;
+            const gx = (b[i + 1] - b[i - 1]) * slopeScale;
+            const gz = (b[i + n] - b[i - n]) * slopeScale;
+            const sinAlpha = Math.max(0.05, Math.hypot(gx, gz) / Math.sqrt(1.0 + gx * gx + gz * gz));
+            const spd = Math.hypot(vx[i], vz[i]);
+            const depthWeight = smoothstep(0.00045, 0.016, di);
+
+            // Physical sediment concentration ceiling (keeps turbidity realistic, avoids solid mud)
+            const rawCap = capParam * 0.014 * sinAlpha * spd * depthWeight;
+            const cap = Math.min(rawCap, di * 0.72);
+            const si = s[i];
+            const diff = cap - si;
+
+            if (diff > 0) {
+              if (erosionRate <= 0) continue;
+              const rockResist = 1.0 / hard[i];
+              let erodeAmt = diff * erosionRate * 2.1 * dt * rockResist * edgeFactor;
+              if (erodeAmt > maxErodeStep) erodeAmt = maxErodeStep;
+              // Distribute cut smoothly across a tiny 5-tap fluvial kernel to eliminate 1px sawtooth slots
+              const wC = 0.56, wN = 0.11;
+              const availC = Math.max(0, b[i] - 0.008);
+              const eC = Math.min(availC, erodeAmt * wC);
+              const availL = Math.max(0, b[i - 1] - 0.008), eL = Math.min(availL, erodeAmt * wN);
+              const availR = Math.max(0, b[i + 1] - 0.008), eR = Math.min(availR, erodeAmt * wN);
+              const availT = Math.max(0, b[i - n] - 0.008), eT = Math.min(availT, erodeAmt * wN);
+              const availB = Math.max(0, b[i + n] - 0.008), eB = Math.min(availB, erodeAmt * wN);
+              b[i] -= eC;     del[i] -= eC;
+              b[i - 1] -= eL; del[i - 1] -= eL;
+              b[i + 1] -= eR; del[i + 1] -= eR;
+              b[i - n] -= eT; del[i - n] -= eT;
+              b[i + n] -= eB; del[i + n] -= eB;
+              s[i] = Math.min(MAX_SEDIMENT, si + eC + eL + eR + eT + eB);
+            } else {
+              if (depRate <= 0) continue;
+              let depAmt = (-diff) * depRate * 3.1 * dt;
+              if (depAmt > si) depAmt = si;
+              if (depAmt > 0.009) depAmt = 0.009;
+              const wC = 0.56, wN = 0.11;
+              const dC = depAmt * wC;
+              const dN = depAmt * wN;
+              b[i] = Math.min(MAX_TERRAIN, b[i] + dC);         del[i] += dC;
+              b[i - 1] = Math.min(MAX_TERRAIN, b[i - 1] + dN); del[i - 1] += dN;
+              b[i + 1] = Math.min(MAX_TERRAIN, b[i + 1] + dN); del[i + 1] += dN;
+              b[i - n] = Math.min(MAX_TERRAIN, b[i - n] + dN); del[i - n] += dN;
+              b[i + n] = Math.min(MAX_TERRAIN, b[i + n] + dN); del[i + n] += dN;
+              s[i] = Math.max(0, si - depAmt);
+            }
+          }
+        }
+
+        // 6. Symmetric Mass-Conserving Thermal / Talus Erosion
+        if (thermalRate > 0.001) {
+          thTmp.fill(0);
+          const thCoeff = Math.min(0.45, thermalRate * 1.45 * dt);
+          for (let z = 0; z < n; z++) {
+            const row = z * n;
+            for (let x = 0; x < n; x++) {
+              const i = row + x;
+              const bi = b[i];
+              const localTalus = talusLimit * (1.0 - 0.32 * wet[i]);
+              if (x < n - 1) {
+                const j = i + 1;
+                const diff = bi - b[j];
+                if (diff > localTalus) {
+                  const m = Math.min(0.004, (diff - localTalus) * 0.25 * thCoeff);
+                  thTmp[i] -= m; thTmp[j] += m;
+                } else if (-diff > localTalus) {
+                  const m = Math.min(0.004, (-diff - localTalus) * 0.25 * thCoeff);
+                  thTmp[i] += m; thTmp[j] -= m;
+                }
+              }
+              if (z < n - 1) {
+                const j = i + n;
+                const diff = bi - b[j];
+                if (diff > localTalus) {
+                  const m = Math.min(0.004, (diff - localTalus) * 0.25 * thCoeff);
+                  thTmp[i] -= m; thTmp[j] += m;
+                } else if (-diff > localTalus) {
+                  const m = Math.min(0.004, (-diff - localTalus) * 0.25 * thCoeff);
+                  thTmp[i] += m; thTmp[j] -= m;
+                }
+              }
+            }
+          }
+          for (let i = 0; i < sz; i++) {
+            const mv = thTmp[i];
+            if (mv !== 0) {
+              b[i] = clamp(b[i] + mv, MIN_TERRAIN, MAX_TERRAIN);
+              del[i] += mv;
+            }
+          }
+        }
+
+        // 7. Evaporation, dry-bed sediment settling, wetness memory
+        const evapMul = Math.max(0.02, 1.0 - Math.min(0.95, evapRate * 0.36 * dt));
+        const evapFloor = evapRate * 0.00018 * dt;
+        const wetGain = Math.min(1.0, dt * 8.5);
+        const wetDecay = Math.max(0.0, 1.0 - dt * 0.24);
+        for (let i = 0; i < sz; i++) {
+          let di = d[i];
+          if (boundary === "sea") {
+            const x = i % n;
+            const z = (i - x) / n;
+            if (x === 0 || x === n - 1 || z === 0 || z === n - 1) {
+              di = Math.max(0, seaLevel - b[i]);
+            } else {
+              di = di * evapMul - evapFloor;
+            }
+          } else {
+            di = di * evapMul - evapFloor;
+          }
+          if (di < 1e-6) {
+            di = 0;
+            // Deposit suspended silt onto bed when puddle dries completely
+            if (s[i] > 0) {
+              const dep = s[i];
+              b[i] = Math.min(MAX_TERRAIN, b[i] + dep);
+              del[i] += dep;
+              s[i] = 0;
+            }
+          }
+          d[i] = di;
+          wet[i] = di > 0.00035
+            ? wet[i] + (1.0 - wet[i]) * wetGain
+            : wet[i] * wetDecay;
+        }
+      }
+
+      this.simTime += effDtTotal;
+      this.stepCount += 1;
+      this.clampEvents += clamps;
+      this.recoveredNaNs += nans;
+      this.lastMaxSpeed = maxSpd;
+      this.lastStepMs = performance.now() - t0;
+
+      this.recomputeStats();
+      this.packTextures();
+      this.terrainDirty = true;
+    }
+
+    recomputeStats() {
+      const sz = this.n * this.n;
+      const cellArea = (WORLD_SIZE / this.n) ** 2;
+      let sumW = 0, sumS = 0, sumE = 0, sumD = 0;
+      let minH = Infinity, maxH = -Infinity, maxW = 0, maxC = 0, maxAD = 0.01;
+      const b = this.terrain, d = this.water, s = this.sediment, del = this.delta;
+      for (let i = 0; i < sz; i++) {
+        const hi = b[i], di = d[i], si = s[i], dl = del[i];
+        sumW += di;
+        sumS += si;
+        if (dl < 0) sumE -= dl;
+        else sumD += dl;
+        if (hi < minH) minH = hi;
+        if (hi > maxH) maxH = hi;
+        if (di > maxW) maxW = di;
+        if (di > 0.001) {
+          const c = si / di;
+          if (c > maxC) maxC = c;
+        }
+        const ad = Math.abs(dl);
+        if (ad > maxAD) maxAD = ad;
+      }
+      this.totalWater = sumW * cellArea * 100.0;
+      this.totalSediment = sumS * cellArea * 100.0;
+      this.totalEroded = sumE * cellArea * 100.0;
+      this.totalDeposited = sumD * cellArea * 100.0;
+      this.minH = minH;
+      this.maxH = maxH;
+      this.maxWater = maxW;
+      this.maxConc = maxC;
+      this.maxAbsDelta = maxAD;
+    }
+
+    packTextures() {
+      const sz = this.n * this.n;
+      const b = this.terrain, d = this.water, s = this.sediment, wet = this.wetness;
+      const del = this.delta, vx = this.velX, vz = this.velZ, hard = this.hardness;
+      const a = this.fieldA, fB = this.fieldB;
+      for (let i = 0; i < sz; i++) {
+        const o = i * 4;
+        const di = d[i];
+        a[o]     = b[i];
+        a[o + 1] = di;
+        a[o + 2] = di > 0.0005 ? Math.min(4.0, s[i] / di) : 0.0;
+        a[o + 3] = wet[i];
+
+        fB[o]     = del[i];
+        fB[o + 1] = vx[i];
+        fB[o + 2] = vz[i];
+        fB[o + 3] = hard[i];
+      }
+    }
+
+    sampleBilinear(u, v) {
+      const n = this.n;
+      const fx = clamp(u, 0, 1) * (n - 1);
+      const fz = clamp(v, 0, 1) * (n - 1);
+      const x0 = Math.min(n - 2, Math.floor(fx));
+      const z0 = Math.min(n - 2, Math.floor(fz));
+      const tx = fx - x0;
+      const tz = fz - z0;
+      const i00 = z0 * n + x0;
+      const i10 = i00 + 1;
+      const i01 = i00 + n;
+      const i11 = i01 + 1;
+      const bilerp = arr => {
+        const a0 = arr[i00] + (arr[i10] - arr[i00]) * tx;
+        const a1 = arr[i01] + (arr[i11] - arr[i01]) * tx;
+        return a0 + (a1 - a0) * tz;
+      };
+      const h = bilerp(this.terrain);
+      const d = bilerp(this.water);
+      const s = bilerp(this.sediment);
+      const del = bilerp(this.delta);
+      const vx = bilerp(this.velX);
+      const vz = bilerp(this.velZ);
+      const w = bilerp(this.wetness);
+      const cellScale = 128.0 / n;
+      const xL = Math.max(0, x0 - 1), xR = Math.min(n - 1, x0 + 1);
+      const zT = Math.max(0, z0 - 1), zB = Math.min(n - 1, z0 + 1);
+      const gx = (this.terrain[z0 * n + xR] - this.terrain[z0 * n + xL]) * HEIGHT_SLOPE_SCALE / (Math.max(1, xR - xL) * cellScale);
+      const gz = (this.terrain[zB * n + x0] - this.terrain[zT * n + x0]) * HEIGHT_SLOPE_SCALE / (Math.max(1, zB - zT) * cellScale);
+      const slopeDeg = Math.atan(Math.hypot(gx, gz)) * (180 / Math.PI);
+      return {
+        u: clamp(u, 0, 1),
+        v: clamp(v, 0, 1),
+        x: (clamp(u, 0, 1) - 0.5) * WORLD_SIZE,
+        z: (clamp(v, 0, 1) - 0.5) * WORLD_SIZE,
+        h, d, s,
+        c: d > 0.0005 ? s / d : 0,
+        delta: del,
+        vx, vz,
+        speed: Math.hypot(vx, vz),
+        slopeDeg,
+        wet: w
+      };
+    }
+
+    applyBrush(tool, u, v, radius, strength, flattenTarget = null) {
+      const n = this.n;
+      const rCells = Math.max(1.5, radius * (n - 1));
+      const cx = clamp(u, 0, 1) * (n - 1);
+      const cz = clamp(v, 0, 1) * (n - 1);
+      const x0 = Math.max(0, Math.floor(cx - rCells));
+      const x1 = Math.min(n - 1, Math.ceil(cx + rCells));
+      const z0 = Math.max(0, Math.floor(cz - rCells));
+      const z1 = Math.min(n - 1, Math.ceil(cz + rCells));
+
+      const b = this.terrain, d = this.water, s = this.sediment, wet = this.wetness;
+      const fL = this.fluxL, fR = this.fluxR, fT = this.fluxT, fB = this.fluxB;
+
+      let smoothSnap = null;
+      if (tool === "smooth") {
+        smoothSnap = this.tempTherm;
+        for (let z = z0; z <= z1; z++) {
+          for (let x = x0; x <= x1; x++) {
+            const idx = z * n + x;
+            let sum = 0, cnt = 0;
+            for (let dz = -1; dz <= 1; dz++) {
+              const nz = z + dz;
+              if (nz < 0 || nz >= n) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const nx = x + dx;
+                if (nx < 0 || nx >= n) continue;
+                sum += b[nz * n + nx];
+                cnt++;
+              }
+            }
+            smoothSnap[idx] = sum / cnt;
+          }
+        }
+      }
+
+      const targetH = flattenTarget !== null ? flattenTarget : b[Math.round(cz) * n + Math.round(cx)];
+
+      for (let z = z0; z <= z1; z++) {
+        for (let x = x0; x <= x1; x++) {
+          const dist = Math.hypot(x - cx, z - cz) / rCells;
+          if (dist >= 1.0) continue;
+          const falloff = (1.0 - dist * dist) ** 2;
+          const idx = z * n + x;
+          const w = falloff * strength;
+
+          if (tool === "raise") {
+            b[idx] = clamp(b[idx] + w * 0.048, MIN_TERRAIN, MAX_TERRAIN);
+          } else if (tool === "lower") {
+            b[idx] = clamp(b[idx] - w * 0.048, MIN_TERRAIN, MAX_TERRAIN);
+          } else if (tool === "smooth") {
+            b[idx] = b[idx] + (smoothSnap[idx] - b[idx]) * Math.min(0.85, w * 0.72);
+          } else if (tool === "flatten") {
+            b[idx] = b[idx] + (targetH - b[idx]) * Math.min(0.85, w * 0.55);
+          } else if (tool === "water") {
+            d[idx] = clamp(d[idx] + w * 0.036, 0, MAX_WATER);
+            wet[idx] = Math.min(1.0, wet[idx] + falloff * 0.8);
+          } else if (tool === "sediment") {
+            if (d[idx] > 0.004) {
+              s[idx] = clamp(s[idx] + w * 0.024, 0, MAX_SEDIMENT);
+            } else {
+              // Dry ground receives deposited silt mound plus slight suspended seed
+              b[idx] = clamp(b[idx] + w * 0.018, MIN_TERRAIN, MAX_TERRAIN);
+              this.delta[idx] += w * 0.018;
+              s[idx] = clamp(s[idx] + w * 0.005, 0, MAX_SEDIMENT);
+            }
+          } else if (tool === "dry") {
+            const cut = Math.min(d[idx], d[idx] * Math.min(1, w * 0.85) + w * 0.018);
+            d[idx] = Math.max(0, d[idx] - cut);
+            if (d[idx] < 1e-4) {
+              d[idx] = 0;
+              b[idx] = clamp(b[idx] + s[idx], MIN_TERRAIN, MAX_TERRAIN);
+              this.delta[idx] += s[idx];
+              s[idx] = 0;
+            }
+            wet[idx] *= (1.0 - Math.min(0.8, falloff * 0.45));
+            fL[idx] *= 0.5; fR[idx] *= 0.5; fT[idx] *= 0.5; fB[idx] *= 0.5;
+          }
+        }
+      }
+      this.recomputeStats();
+      this.packTextures();
+      this.terrainDirty = true;
+    }
+
+    /* Base64 IEEE-754 Float32 Serialization */
+    static encodeF32(arr) {
+      const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+      let bin = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(bin);
+    }
+
+    static decodeF32(obj, expectedLen) {
+      if (Array.isArray(obj)) {
+        if (obj.length !== expectedLen) throw new Error("Array length mismatch");
+        const out = new Float32Array(expectedLen);
+        for (let i = 0; i < expectedLen; i++) {
+          const v = Number(obj[i]);
+          if (!Number.isFinite(v)) throw new Error("Non-finite number in array");
+          out[i] = v;
+        }
+        return out;
+      }
+      if (!obj || obj.encoding !== "float32-base64" || typeof obj.data !== "string") {
+        throw new Error("Unsupported typed array encoding");
+      }
+      const bin = atob(obj.data);
+      if (bin.length !== expectedLen * 4) throw new Error("Decoded byte length mismatch");
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const out = new Float32Array(bytes.buffer.slice(0));
+      for (let i = 0; i < out.length; i++) {
+        if (!Number.isFinite(out[i])) throw new Error("Non-finite float in imported state");
+      }
+      return out;
+    }
+
+    exportState(extra = {}) {
+      const wrap = arr => ({ encoding: "float32-base64", length: arr.length, data: ErosionSim.encodeF32(arr) });
+      return {
+        format: "terrafluvia-erosion-state",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        n: this.n,
+        seed: this.seed,
+        presetId: this.presetId,
+        boundary: this.boundary,
+        seaLevel: this.seaLevel,
+        simTime: this.simTime,
+        stepCount: this.stepCount,
+        simParams: { ...this.simParams },
+        terrainParams: { ...this.terrainParams },
+        ...extra,
+        arrays: {
+          terrain: wrap(this.terrain),
+          initTerrain: wrap(this.initTerrain),
+          water: wrap(this.water),
+          initWater: wrap(this.initWater),
+          sediment: wrap(this.sediment),
+          delta: wrap(this.delta),
+          wetness: wrap(this.wetness),
+          hardness: wrap(this.hardness),
+          fluxL: wrap(this.fluxL),
+          fluxR: wrap(this.fluxR),
+          fluxT: wrap(this.fluxT),
+          fluxB: wrap(this.fluxB),
+          velX: wrap(this.velX),
+          velZ: wrap(this.velZ)
+        }
+      };
+    }
+
+    importState(obj) {
+      if (!obj || obj.format !== "terrafluvia-erosion-state" || obj.version !== 1) {
+        throw new Error("Invalid file format (expected terrafluvia-erosion-state v1)");
+      }
+      const n = Number(obj.n);
+      if (!Number.isInteger(n) || n < 32 || n > 256) {
+        throw new Error("Invalid grid resolution in state file");
+      }
+      const expected = n * n;
+      const arrs = obj.arrays;
+      if (!arrs || !arrs.terrain || !arrs.water || !arrs.sediment) {
+        throw new Error("Missing required simulation arrays");
+      }
+
+      const terrain = ErosionSim.decodeF32(arrs.terrain, expected);
+      const water = ErosionSim.decodeF32(arrs.water, expected);
+      const sediment = ErosionSim.decodeF32(arrs.sediment, expected);
+      const initTerrain = arrs.initTerrain ? ErosionSim.decodeF32(arrs.initTerrain, expected) : new Float32Array(terrain);
+      const initWater = arrs.initWater ? ErosionSim.decodeF32(arrs.initWater, expected) : new Float32Array(water);
+      const delta = arrs.delta ? ErosionSim.decodeF32(arrs.delta, expected) : new Float32Array(expected);
+      const wetness = arrs.wetness ? ErosionSim.decodeF32(arrs.wetness, expected) : new Float32Array(expected);
+      const hardness = arrs.hardness ? ErosionSim.decodeF32(arrs.hardness, expected) : new Float32Array(expected).fill(1.0);
+      const fluxL = arrs.fluxL ? ErosionSim.decodeF32(arrs.fluxL, expected) : new Float32Array(expected);
+      const fluxR = arrs.fluxR ? ErosionSim.decodeF32(arrs.fluxR, expected) : new Float32Array(expected);
+      const fluxT = arrs.fluxT ? ErosionSim.decodeF32(arrs.fluxT, expected) : new Float32Array(expected);
+      const fluxB = arrs.fluxB ? ErosionSim.decodeF32(arrs.fluxB, expected) : new Float32Array(expected);
+      const velX = arrs.velX ? ErosionSim.decodeF32(arrs.velX, expected) : new Float32Array(expected);
+      const velZ = arrs.velZ ? ErosionSim.decodeF32(arrs.velZ, expected) : new Float32Array(expected);
+
+      this.allocate(n);
+      this.terrain.set(terrain);
+      this.initTerrain.set(initTerrain);
+      this.water.set(water);
+      this.initWater.set(initWater);
+      this.sediment.set(sediment);
+      this.delta.set(delta);
+      this.wetness.set(wetness);
+      this.hardness.set(hardness);
+      this.fluxL.set(fluxL);
+      this.fluxR.set(fluxR);
+      this.fluxT.set(fluxT);
+      this.fluxB.set(fluxB);
+      this.velX.set(velX);
+      this.velZ.set(velZ);
+
+      this.seed = (Number(obj.seed) >>> 0) || 1;
+      this.presetId = typeof obj.presetId === "string" && PRESETS[obj.presetId] ? obj.presetId : "mountain";
+      this.boundary = ["open", "sea", "closed"].includes(obj.boundary) ? obj.boundary : "open";
+      this.seaLevel = clamp(Number(obj.seaLevel) || 0, 0, 0.45);
+      this.simTime = Math.max(0, Number(obj.simTime) || 0);
+      this.stepCount = Math.max(0, Math.floor(Number(obj.stepCount) || 0));
+      if (obj.simParams) Object.assign(this.simParams, obj.simParams);
+      if (obj.terrainParams) Object.assign(this.terrainParams, obj.terrainParams);
+      this.recomputeStats();
+      this.packTextures();
+      this.terrainDirty = true;
+    }
+
+    cloneSnapshot() {
+      return {
+        n: this.n,
+        simTime: this.simTime,
+        stepCount: this.stepCount,
+        terrain: new Float32Array(this.terrain),
+        water: new Float32Array(this.water),
+        sediment: new Float32Array(this.sediment),
+        delta: new Float32Array(this.delta),
+        wetness: new Float32Array(this.wetness),
+        fluxL: new Float32Array(this.fluxL),
+        fluxR: new Float32Array(this.fluxR),
+        fluxT: new Float32Array(this.fluxT),
+        fluxB: new Float32Array(this.fluxB),
+        velX: new Float32Array(this.velX),
+        velZ: new Float32Array(this.velZ)
+      };
+    }
+
+    restoreSnapshot(snap) {
+      if (!snap || snap.n !== this.n) return false;
+      this.terrain.set(snap.terrain);
+      this.water.set(snap.water);
+      this.sediment.set(snap.sediment);
+      this.delta.set(snap.delta);
+      this.wetness.set(snap.wetness);
+      this.fluxL.set(snap.fluxL);
+      this.fluxR.set(snap.fluxR);
+      this.fluxT.set(snap.fluxT);
+      this.fluxB.set(snap.fluxB);
+      this.velX.set(snap.velX);
+      this.velZ.set(snap.velZ);
+      this.simTime = snap.simTime;
+      this.stepCount = snap.stepCount;
+      this.recomputeStats();
+      this.packTextures();
+      this.terrainDirty = true;
+      return true;
+    }
+  }
+
+  /* =========================================================================
+   *  WEBGL2 SHADERS
+   * ========================================================================= */
+  const SKY_VS = `#version 300 es
+  out vec2 vNdc;
+  void main() {
+    vec2 pos = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+    vNdc = pos;
+    gl_Position = vec4(pos, 0.9999, 1.0);
+  }`;
+
+  const SKY_FS = `#version 300 es
+  precision highp float;
+  in vec2 vNdc;
+  out vec4 fragColor;
+  uniform vec3 uCamRight, uCamUp, uCamFwd;
+  uniform float uTanHalfFov, uAspect;
+  uniform vec3 uSunDir;
+
+  void main() {
+    vec3 rd = normalize(uCamFwd + uCamRight * (vNdc.x * uAspect * uTanHalfFov) + uCamUp * (vNdc.y * uTanHalfFov));
+    float elev = clamp(rd.y, -0.35, 1.0);
+    float sunH = clamp(uSunDir.y, 0.05, 1.0);
+
+    // Atmospheric studio cyclorama dome (rich deep alpine slate for high terrain contrast)
+    vec3 zenith  = mix(vec3(0.020, 0.035, 0.068), vec3(0.026, 0.048, 0.090), sunH);
+    vec3 midSky  = mix(vec3(0.040, 0.062, 0.100), vec3(0.055, 0.088, 0.135), sunH);
+    vec3 horizon = mix(vec3(0.095, 0.105, 0.135), vec3(0.115, 0.150, 0.195), smoothstep(0.08, 0.55, sunH));
+    vec3 ground  = vec3(0.018, 0.026, 0.042);
+
+    float sElev = elev + 0.24;
+    vec3 col = sElev >= 0.0
+      ? mix(mix(horizon, midSky, smoothstep(0.0, 0.28, sElev)), zenith, smoothstep(0.22, 0.85, sElev))
+      : mix(horizon * 0.84, ground, smoothstep(0.0, -0.35, sElev));
+
+    // Soft radial atmospheric lift behind center viewport
+    float radial = 1.0 - smoothstep(0.08, 1.30, length(vNdc * vec2(0.85, 1.1)));
+    col += vec3(0.022, 0.036, 0.058) * radial;
+
+    float sunDot = max(dot(rd, normalize(uSunDir)), 0.0);
+    col += mix(vec3(1.0, 0.58, 0.30), vec3(1.0, 0.90, 0.74), sunH) * pow(sunDot, 10.0) * 0.16;
+    col += vec3(1.0, 0.95, 0.82) * pow(sunDot, 180.0) * 0.55;
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  const FIELD_SAMPLE_GLSL = `
+  uniform sampler2D uFieldA; // (h, d, conc, wet)
+  uniform sampler2D uFieldB; // (delta, vx, vz, hardness)
+  uniform float uGridSize;
+  uniform float uVExag;
+
+  vec4 fetchClamped(sampler2D tex, ivec2 p) {
+    int m = int(uGridSize) - 1;
+    p = clamp(p, ivec2(0), ivec2(m));
+    return texelFetch(tex, p, 0);
+  }
+
+  vec4 sampleBilerp(sampler2D tex, vec2 uv) {
+    vec2 g = clamp(uv, 0.0, 1.0) * (uGridSize - 1.0);
+    ivec2 i0 = ivec2(floor(g));
+    vec2 f = fract(g);
+    vec4 a = fetchClamped(tex, i0);
+    vec4 b = fetchClamped(tex, i0 + ivec2(1, 0));
+    vec4 c = fetchClamped(tex, i0 + ivec2(0, 1));
+    vec4 d = fetchClamped(tex, i0 + ivec2(1, 1));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  vec3 terrainNormal(vec2 uv) {
+    float texel = 1.0 / (uGridSize - 1.0);
+    float hL = sampleBilerp(uFieldA, uv - vec2(texel, 0.0)).x;
+    float hR = sampleBilerp(uFieldA, uv + vec2(texel, 0.0)).x;
+    float hT = sampleBilerp(uFieldA, uv - vec2(0.0, texel)).x;
+    float hB = sampleBilerp(uFieldA, uv + vec2(0.0, texel)).x;
+    float stepWorld = 2.0 * texel * 2.0; // 2 * texel * WORLD_SIZE
+    float dx = (hR - hL) * uVExag / stepWorld;
+    float dz = (hB - hT) * uVExag / stepWorld;
+    return normalize(vec3(-dx, 1.0, -dz));
+  }
+  `;
+
+  const TERRAIN_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec2 aUv;
+  uniform mat4 uViewProj;
+  out vec2 vUv;
+  out vec3 vWorldPos;
+  ` + FIELD_SAMPLE_GLSL + `
+  void main() {
+    vec4 fa = sampleBilerp(uFieldA, aUv);
+    vec3 wp = vec3((aUv.x - 0.5) * 2.0, fa.x * uVExag, (aUv.y - 0.5) * 2.0);
+    vUv = aUv;
+    vWorldPos = wp;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`;
+
+  const TERRAIN_FS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  in vec2 vUv;
+  in vec3 vWorldPos;
+  out vec4 fragColor;
+
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform int uMode;
+  uniform int uShowContours;
+  uniform int uShowGrid;
+  uniform int uShowShadows;
+  uniform int uPresetStyle; // 0=mountain, 1=canyon, 2=island, 3=river, 4=stress
+  uniform float uTime;
+  uniform float uSeaLevel;
+  uniform float uDeltaScale;
+
+  ` + FIELD_SAMPLE_GLSL + `
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  float terrainShadow(vec2 uv, float h0) {
+    vec3 sDir = normalize(uSunDir);
+    if (sDir.y <= 0.02) return 0.35;
+    vec2 uvStepDir = normalize(sDir.xz + vec2(1e-6));
+    float texel = 1.0 / (uGridSize - 1.0);
+    float dist = texel * 1.15;
+    float shadow = 1.0;
+    for (int i = 0; i < 20; i++) {
+      vec2 suv = uv + uvStepDir * dist;
+      if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) break;
+      float sh = sampleBilerp(uFieldA, suv).x * uVExag;
+      float worldDist = dist * 2.0;
+      float rayH = h0 * uVExag + worldDist * (sDir.y / max(0.08, length(sDir.xz)));
+      float diff = sh - rayH;
+      if (diff > 0.001) {
+        shadow = min(shadow, clamp(1.0 - diff * 18.0 / (0.65 + worldDist * 3.0), 0.24, 1.0));
+      }
+      dist += texel * (1.25 + float(i) * 0.28);
+    }
+    return shadow;
+  }
+
+  vec3 rampElev(float t) {
+    t = clamp(t, 0.0, 1.0);
+    vec3 c0 = vec3(0.10, 0.29, 0.25);
+    vec3 c1 = vec3(0.30, 0.54, 0.33);
+    vec3 c2 = vec3(0.78, 0.70, 0.42);
+    vec3 c3 = vec3(0.65, 0.42, 0.24);
+    vec3 c4 = vec3(0.47, 0.29, 0.27);
+    vec3 c5 = vec3(0.95, 0.96, 0.98);
+    if (t < 0.20) return mix(c0, c1, t / 0.20);
+    if (t < 0.42) return mix(c1, c2, (t - 0.20) / 0.22);
+    if (t < 0.64) return mix(c2, c3, (t - 0.42) / 0.22);
+    if (t < 0.84) return mix(c3, c4, (t - 0.64) / 0.20);
+    return mix(c4, c5, (t - 0.84) / 0.16);
+  }
+
+  vec3 rampWater(float t) {
+    t = clamp(t, 0.0, 1.0);
+    vec3 c0 = vec3(0.11, 0.15, 0.20);
+    vec3 c1 = vec3(0.13, 0.83, 0.93);
+    vec3 c2 = vec3(0.05, 0.65, 0.91);
+    vec3 c3 = vec3(0.15, 0.39, 0.92);
+    vec3 c4 = vec3(0.19, 0.18, 0.51);
+    if (t < 0.18) return mix(c0, c1, t / 0.18);
+    if (t < 0.42) return mix(c1, c2, (t - 0.18) / 0.24);
+    if (t < 0.72) return mix(c2, c3, (t - 0.42) / 0.30);
+    return mix(c3, c4, (t - 0.72) / 0.28);
+  }
+
+  vec3 rampSediment(float t) {
+    t = clamp(t, 0.0, 1.0);
+    vec3 c0 = vec3(0.12, 0.16, 0.22);
+    vec3 c1 = vec3(0.05, 0.58, 0.53);
+    vec3 c2 = vec3(0.92, 0.70, 0.03);
+    vec3 c3 = vec3(0.92, 0.35, 0.05);
+    vec3 c4 = vec3(0.49, 0.18, 0.07);
+    if (t < 0.25) return mix(c0, c1, t / 0.25);
+    if (t < 0.55) return mix(c1, c2, (t - 0.25) / 0.30);
+    if (t < 0.80) return mix(c2, c3, (t - 0.55) / 0.25);
+    return mix(c3, c4, (t - 0.80) / 0.20);
+  }
+
+  vec3 rampSlope(float t) {
+    t = clamp(t, 0.0, 1.0);
+    vec3 c0 = vec3(0.06, 0.10, 0.18);
+    vec3 c1 = vec3(0.05, 0.45, 0.56);
+    vec3 c2 = vec3(0.52, 0.80, 0.09);
+    vec3 c3 = vec3(0.98, 0.80, 0.08);
+    vec3 c4 = vec3(0.98, 0.45, 0.09);
+    vec3 c5 = vec3(0.88, 0.11, 0.28);
+    if (t < 0.2) return mix(c0, c1, t / 0.2);
+    if (t < 0.4) return mix(c1, c2, (t - 0.2) / 0.2);
+    if (t < 0.6) return mix(c2, c3, (t - 0.4) / 0.2);
+    if (t < 0.8) return mix(c3, c4, (t - 0.6) / 0.2);
+    return mix(c4, c5, (t - 0.8) / 0.2);
+  }
+
+  vec3 rampSpeed(float t) {
+    t = clamp(t, 0.0, 1.0);
+    vec3 c0 = vec3(0.07, 0.10, 0.16);
+    vec3 c1 = vec3(0.11, 0.31, 0.85);
+    vec3 c2 = vec3(0.02, 0.71, 0.83);
+    vec3 c3 = vec3(0.64, 0.90, 0.21);
+    vec3 c4 = vec3(0.98, 0.80, 0.08);
+    vec3 c5 = vec3(0.96, 0.25, 0.37);
+    if (t < 0.22) return mix(c0, c1, t / 0.22);
+    if (t < 0.45) return mix(c1, c2, (t - 0.22) / 0.23);
+    if (t < 0.68) return mix(c2, c3, (t - 0.45) / 0.23);
+    if (t < 0.86) return mix(c3, c4, (t - 0.68) / 0.18);
+    return mix(c4, c5, (t - 0.86) / 0.14);
+  }
+
+  void main() {
+    vec4 fa = sampleBilerp(uFieldA, vUv);
+    vec4 fb = sampleBilerp(uFieldB, vUv);
+    float h = fa.x;
+    float d = fa.y;
+    float conc = fa.z;
+    float wet = fa.w;
+    float delta = fb.x;
+    vec2 vel = fb.yz;
+    float spd = length(vel);
+
+    vec3 N = terrainNormal(vUv);
+    float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+    float slopeDeg = acos(clamp(N.y, 0.0, 1.0)) * 57.29578;
+
+    // Micro grain & sedimentary rock strata
+    float nLo = vnoise(vUv * 18.0);
+    float nHi = vnoise(vUv * 64.0);
+    float texel = 1.0 / (uGridSize - 1.0);
+
+    // Local concavity AO (darkens carved ravines & valleys)
+    float hAvg = 0.25 * (
+      sampleBilerp(uFieldA, vUv + vec2(texel * 2.0, 0.0)).x +
+      sampleBilerp(uFieldA, vUv - vec2(texel * 2.0, 0.0)).x +
+      sampleBilerp(uFieldA, vUv + vec2(0.0, texel * 2.0)).x +
+      sampleBilerp(uFieldA, vUv - vec2(0.0, texel * 2.0)).x
+    );
+    float ao = clamp(1.0 + (h - hAvg) * 10.5, 0.46, 1.08);
+
+    // Material palette (Final Shaded)
+    vec3 meadow = uPresetStyle == 1 ? vec3(0.55, 0.37, 0.22) : (uPresetStyle == 2 ? vec3(0.18, 0.38, 0.16) : vec3(0.22, 0.35, 0.18));
+    vec3 dirt   = uPresetStyle == 1 ? vec3(0.70, 0.35, 0.18) : vec3(0.42, 0.33, 0.24);
+    vec3 rockA  = uPresetStyle == 1 ? vec3(0.62, 0.28, 0.16) : vec3(0.32, 0.33, 0.36);
+    vec3 rockB  = uPresetStyle == 1 ? vec3(0.38, 0.18, 0.12) : vec3(0.19, 0.21, 0.24);
+    vec3 sand   = vec3(0.76, 0.65, 0.45);
+    vec3 snow   = vec3(0.92, 0.95, 0.98);
+
+    float strataWave = 0.5 + 0.5 * sin(h * 56.0 + nLo * 2.8);
+    vec3 rockCol = mix(rockB, rockA, strataWave) * (0.88 + 0.20 * nHi);
+
+    vec3 baseCol = mix(meadow, dirt, smoothstep(0.22, 0.72, h) * 0.62 + nLo * 0.22);
+    if (uPresetStyle == 2) {
+      float beach = smoothstep(uSeaLevel + 0.085, uSeaLevel - 0.01, h);
+      baseCol = mix(baseCol, sand, beach * 0.92);
+    }
+    baseCol = mix(baseCol, rockCol, smoothstep(0.08, 0.30, slope));
+
+    // Snow line on gentle high alpine slopes
+    if (uPresetStyle == 0 || uPresetStyle == 3 || uPresetStyle == 4) {
+      float snowMask = smoothstep(0.68, 0.87, h + (nLo - 0.5) * 0.09) * smoothstep(0.28, 0.08, slope);
+      baseCol = mix(baseCol, snow, snowMask * 0.86);
+    }
+
+    // Eroded cut exposes fresh raw mineral rock; deposited delta adds warm alluvial silt
+    float erodeMask = smoothstep(-0.002, -0.036, delta);
+    float depMask = smoothstep(0.0015, 0.024, delta);
+    vec3 scarCol = uPresetStyle == 1 ? vec3(0.78, 0.42, 0.22) : vec3(0.46, 0.39, 0.32);
+    baseCol = mix(baseCol, scarCol, erodeMask * 0.48);
+    baseCol = mix(baseCol, sand * 0.94, depMask * 0.72);
+
+    // Subtle wetness darkening & riverbed gravel sheen
+    float wetEff = clamp(wet + smoothstep(0.0005, 0.006, d) * 0.55, 0.0, 1.0);
+    baseCol = mix(baseCol, baseCol * vec3(0.52, 0.56, 0.60), wetEff * 0.70);
+
+    // Lighting
+    vec3 L = normalize(uSunDir);
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 H = normalize(L + V);
+    float ndl = max(dot(N, L), 0.0);
+    float sh = uShowShadows == 1 ? terrainShadow(vUv, h) : 1.0;
+
+    float rough = mix(0.86, 0.32, wetEff);
+    float specPow = mix(10.0, 72.0, 1.0 - rough);
+    float spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.04, 0.28, wetEff) * ndl * sh;
+
+    vec3 sunCol = mix(vec3(1.0, 0.72, 0.48), vec3(1.0, 0.96, 0.89), smoothstep(0.08, 0.55, L.y));
+    vec3 skyFill = vec3(0.32, 0.44, 0.60) * (0.45 + 0.55 * N.y);
+    vec3 groundBounce = vec3(0.20, 0.17, 0.14) * max(0.0, -N.y * 0.5 + 0.5) * 0.4;
+
+    vec3 shaded = baseCol * (skyFill * 0.68 * ao + groundBounce + sunCol * ndl * sh * 1.18) + sunCol * spec;
+
+    // Select visualization mode
+    vec3 outCol = shaded;
+    if (uMode == 1) {
+      vec3 eCol = rampElev(clamp(h / 0.96, 0.0, 1.0));
+      outCol = eCol * (0.38 * ao + 0.78 * ndl * mix(0.5, 1.0, sh));
+    } else if (uMode == 2) {
+      float lum = dot(shaded, vec3(0.299, 0.587, 0.114));
+      vec3 baseGray = vec3(lum * 0.52 + 0.05);
+      float wNorm = smoothstep(0.0, 0.14, d);
+      outCol = d > 0.0004 ? mix(baseGray, rampWater(wNorm), 0.86) : baseGray;
+    } else if (uMode == 3) {
+      float lum = dot(shaded, vec3(0.299, 0.587, 0.114));
+      vec3 baseGray = vec3(lum * 0.48 + 0.05);
+      float cNorm = smoothstep(0.0, 0.60, conc);
+      outCol = d > 0.0005 ? mix(baseGray, rampSediment(cNorm), 0.88) : mix(baseGray, vec3(0.68, 0.52, 0.30), depMask * 0.35);
+    } else if (uMode == 4) {
+      float scale = max(0.025, min(0.08, uDeltaScale * 0.85));
+      float dNorm = clamp(delta / scale, -1.0, 1.0);
+      vec3 neutral = vec3(0.14, 0.18, 0.23) * (0.55 * ao + 0.78 * ndl);
+      vec3 erodeCol = mix(vec3(0.98, 0.42, 0.08), vec3(0.88, 0.08, 0.12), abs(dNorm));
+      vec3 depCol   = mix(vec3(0.14, 0.85, 0.74), vec3(0.02, 0.72, 0.96), dNorm);
+      if (dNorm < 0.0) outCol = mix(neutral, erodeCol, smoothstep(0.02, 0.85, abs(dNorm)));
+      else outCol = mix(neutral, depCol, smoothstep(0.02, 0.85, dNorm));
+    } else if (uMode == 5) {
+      vec3 sCol = rampSlope(clamp(slopeDeg / 68.0, 0.0, 1.0));
+      outCol = sCol * (0.48 * ao + 0.68 * ndl * mix(0.55, 1.0, sh));
+    } else if (uMode == 6) {
+      float lum = dot(shaded, vec3(0.299, 0.587, 0.114));
+      vec3 baseGray = vec3(lum * 0.42 + 0.05);
+      // 5-tap smoothed velocity eliminates per-cell speckle
+      vec2 vSum = vel
+        + sampleBilerp(uFieldB, vUv + vec2(texel * 1.5, 0.0)).yz
+        + sampleBilerp(uFieldB, vUv - vec2(texel * 1.5, 0.0)).yz
+        + sampleBilerp(uFieldB, vUv + vec2(0.0, texel * 1.5)).yz
+        + sampleBilerp(uFieldB, vUv - vec2(0.0, texel * 1.5)).yz;
+      vec2 smVel = vSum * 0.2;
+      float smSpd = length(smVel);
+      float sNorm = clamp(smSpd / 2.0, 0.0, 1.0);
+      vec3 flowCol = rampSpeed(sNorm);
+      if (smSpd > 0.08) {
+        vec2 dir = smVel / smSpd;
+        float wave = 0.5 + 0.5 * sin(dot(vUv * 42.0, dir) - uTime * (3.2 + smSpd * 3.0));
+        float band = smoothstep(0.72, 0.98, wave) * smoothstep(0.08, 0.45, smSpd);
+        flowCol = mix(flowCol, vec3(0.95, 1.0, 1.0), band * 0.36);
+      }
+      outCol = d > 0.0005 ? mix(baseGray, flowCol, smoothstep(0.0005, 0.006, d) * 0.90) : baseGray;
+    }
+
+    // Crisp anti-aliased contour lines
+    if (uShowContours == 1) {
+      float minorF = h * 25.0;
+      float majorF = h * 5.0;
+      float minorD = abs(fract(minorF - 0.5) - 0.5) / max(1e-4, fwidth(minorF));
+      float majorD = abs(fract(majorF - 0.5) - 0.5) / max(1e-4, fwidth(majorF));
+      float cMinor = 1.0 - smoothstep(0.0, 1.25, minorD);
+      float cMajor = 1.0 - smoothstep(0.0, 1.45, majorD);
+      vec3 cColor = uMode == 0 ? vec3(0.05, 0.07, 0.10) : vec3(0.95, 0.98, 1.0);
+      outCol = mix(outCol, cColor, cMinor * 0.24 + cMajor * 0.46);
+    }
+
+    // World grid overlay
+    if (uShowGrid == 1) {
+      vec2 gp = vUv * 16.0;
+      vec2 gd = abs(fract(gp - 0.5) - 0.5) / max(vec2(1e-4), fwidth(gp));
+      float line = 1.0 - min(1.0, min(gd.x, gd.y));
+      outCol = mix(outCol, vec3(0.65, 0.85, 1.0), line * 0.30);
+    }
+
+    // Subtle atmospheric horizon fog matching sky
+    float fogDist = length(uCamPos - vWorldPos);
+    float fog = smoothstep(3.8, 11.5, fogDist);
+    vec3 fogCol = mix(vec3(0.42, 0.38, 0.35), vec3(0.55, 0.64, 0.74), smoothstep(0.08, 0.55, L.y));
+    outCol = mix(outCol, fogCol, fog * 0.52);
+
+    // Filmic tone mapping & gamma
+    outCol = (outCol * (2.51 * outCol + 0.03)) / (outCol * (2.43 * outCol + 0.59) + 0.14);
+    outCol = pow(clamp(outCol, 0.0, 1.0), vec3(1.0 / 2.2));
+    fragColor = vec4(outCol, 1.0);
+  }`;
+
+  const WATER_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec2 aUv;
+  uniform mat4 uViewProj;
+  out vec2 vUv;
+  out vec3 vWorldPos;
+  out float vDepth;
+  ` + FIELD_SAMPLE_GLSL + `
+  void main() {
+    vec4 fa = sampleBilerp(uFieldA, aUv);
+    float surf = (fa.x + fa.y) * uVExag + (fa.y > 0.0003 ? 0.0007 : -0.001);
+    vec3 wp = vec3((aUv.x - 0.5) * 2.0, surf, (aUv.y - 0.5) * 2.0);
+    vUv = aUv;
+    vWorldPos = wp;
+    vDepth = fa.y;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`;
+
+  const WATER_FS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  in vec2 vUv;
+  in vec3 vWorldPos;
+  in float vDepth;
+  out vec4 fragColor;
+
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform float uWaterOpacity;
+  uniform int uMode;
+  ` + FIELD_SAMPLE_GLSL + `
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.5);
+    return fract(p.x * p.y);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  void main() {
+    vec4 fa = sampleBilerp(uFieldA, vUv);
+    vec4 fb = sampleBilerp(uFieldB, vUv);
+    float d = fa.y;
+    if (d < 0.0012 || uWaterOpacity <= 0.005) discard;
+
+    float conc = fa.z;
+    vec2 vel = fb.yz;
+    float spd = length(vel);
+
+    // Water surface normal from total head (h + d)
+    float texel = 1.0 / (uGridSize - 1.0);
+    vec4 fL = sampleBilerp(uFieldA, vUv - vec2(texel, 0.0));
+    vec4 fR = sampleBilerp(uFieldA, vUv + vec2(texel, 0.0));
+    vec4 fT = sampleBilerp(uFieldA, vUv - vec2(0.0, texel));
+    vec4 fB = sampleBilerp(uFieldA, vUv + vec2(0.0, texel));
+    float stepWorld = 4.0 * texel;
+    float dx = ((fR.x + fR.y) - (fL.x + fL.y)) * uVExag / stepWorld;
+    float dz = ((fB.x + fB.y) - (fT.x + fT.y)) * uVExag / stepWorld;
+
+    // Procedural advected capillary ripples
+    vec2 adv = vUv * 36.0 - vel * uTime * 1.4;
+    float r1 = vnoise(adv + vec2(uTime * 0.35, -uTime * 0.25)) - 0.5;
+    float r2 = vnoise(adv * 1.9 + vec2(-uTime * 0.42, uTime * 0.31)) - 0.5;
+    float ripAmt = mix(0.03, 0.14, smoothstep(0.05, 1.2, spd));
+    vec3 N = normalize(vec3(-dx + r1 * ripAmt, 1.0, -dz + r2 * ripAmt));
+
+    vec3 L = normalize(uSunDir);
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 H = normalize(L + V);
+    float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+
+    // Beer-Lambert depth absorption + sediment turbidity shift
+    vec3 shallowCol = vec3(0.08, 0.56, 0.74);
+    vec3 deepCol    = vec3(0.015, 0.12, 0.32);
+    vec3 siltCol    = vec3(0.46, 0.42, 0.28);
+    float depthAbs  = 1.0 - exp(-d * 24.0);
+    vec3 waterBody  = mix(shallowCol, deepCol, depthAbs);
+    float turb = smoothstep(0.12, 0.72, conc);
+    waterBody = mix(waterBody, siltCol, turb * 0.62);
+
+    vec3 skyRefl = mix(vec3(0.46, 0.60, 0.76), vec3(0.12, 0.28, 0.54), clamp(reflect(-V, N).y, 0.0, 1.0));
+    float spec = pow(max(dot(N, H), 0.0), 180.0) * 2.1;
+    vec3 sunCol = mix(vec3(1.0, 0.78, 0.54), vec3(1.0, 0.97, 0.92), smoothstep(0.08, 0.5, L.y));
+
+    vec3 col = mix(waterBody * (0.48 + 0.78 * max(dot(N, L), 0.0)), skyRefl, fresnel * 0.62) + sunCol * spec;
+
+    // Whitewater foam on rapid cascades & steep edges
+    float foam = smoothstep(0.85, 2.3, spd) * (0.55 + 0.45 * vnoise(adv * 2.5));
+    float shoreFoam = smoothstep(0.0055, 0.0007, d) * smoothstep(0.25, 1.0, spd) * 0.42;
+    col = mix(col, vec3(0.90, 0.95, 0.98), clamp(foam * 0.72 + shoreFoam, 0.0, 0.80));
+
+    float edgeAlpha = smoothstep(0.0012, 0.011, d);
+    float bodyAlpha = clamp(mix(0.42, 0.92, depthAbs + turb * 0.35), 0.0, 0.94);
+
+    // Subtle transparency adjustment in diagnostic modes so heatmap colors stay crystal clear
+    float modeScale = 1.0;
+    if (uMode == 1 || uMode == 4 || uMode == 5) modeScale = 0.24;
+    else if (uMode == 2 || uMode == 3 || uMode == 6) modeScale = 0.14;
+
+    float alpha = edgeAlpha * bodyAlpha * uWaterOpacity * modeScale;
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+    fragColor = vec4(col, alpha);
+  }`;
+
+  const SKIRT_VS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  layout(location = 0) in vec2 aUv;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in float aTop;
+  uniform mat4 uViewProj;
+  uniform float uBaseY;
+  uniform int uIsWater;
+  out vec2 vUv;
+  out vec3 vNormal;
+  out float vY;
+  out float vWaterD;
+  ` + FIELD_SAMPLE_GLSL + `
+  void main() {
+    vec4 fa = sampleBilerp(uFieldA, aUv);
+    float topY = uIsWater == 1 ? (fa.x + fa.y) * uVExag : fa.x * uVExag;
+    float botY = uIsWater == 1 ? fa.x * uVExag : uBaseY;
+    float y = mix(botY, topY, aTop);
+    vUv = aUv;
+    vNormal = aNormal;
+    vY = y;
+    vWaterD = fa.y;
+    gl_Position = uViewProj * vec4((aUv.x - 0.5) * 2.0, y, (aUv.y - 0.5) * 2.0, 1.0);
+  }`;
+
+  const SKIRT_FS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  in vec2 vUv;
+  in vec3 vNormal;
+  in float vY;
+  in float vWaterD;
+  out vec4 fragColor;
+  uniform vec3 uSunDir;
+  uniform int uIsWater;
+  uniform float uWaterOpacity;
+
+  void main() {
+    if (uIsWater == 1) {
+      if (vWaterD < 0.001 || uWaterOpacity <= 0.02) discard;
+      vec3 wCol = vec3(0.04, 0.30, 0.48) * (0.55 + 0.55 * max(dot(vNormal, normalize(uSunDir)), 0.0));
+      fragColor = vec4(pow(clamp(wCol, 0.0, 1.0), vec3(1.0 / 2.2)), 0.58 * uWaterOpacity);
+      return;
+    }
+    float s1 = sin(vY * 36.0 + (vUv.x + vUv.y) * 5.0);
+    float s2 = sin(vY * 92.0 - (vUv.x - vUv.y) * 9.0);
+    vec3 bedrock = vec3(0.11, 0.13, 0.16);
+    vec3 shale   = vec3(0.19, 0.20, 0.22);
+    vec3 strata  = vec3(0.28, 0.25, 0.21);
+    vec3 col = mix(bedrock, shale, smoothstep(-0.20, 0.18, vY));
+    col = mix(col, strata, (0.5 + 0.5 * s1) * 0.45 * smoothstep(-0.10, 0.55, vY));
+    col *= (0.9 + 0.1 * s2);
+    float ndl = max(dot(normalize(vNormal), normalize(uSunDir)), 0.0);
+    col *= (0.45 + 0.72 * ndl);
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  const LINE_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec4 aCol;
+  uniform mat4 uViewProj;
+  out vec4 vCol;
+  void main() {
+    vCol = aCol;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }`;
+
+  const LINE_FS = `#version 300 es
+  precision highp float;
+  in vec4 vCol;
+  out vec4 fragColor;
+  void main() { fragColor = vCol; }`;
+
+  /* =========================================================================
+   *  MINIMAL MATRIX & VECTOR HELPERS (ZERO DEPENDENCIES)
+   * ========================================================================= */
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad * 0.5);
+    const nf = 1.0 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, (2 * far * near) * nf, 0
+    ]);
+  }
+
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  /* =========================================================================
+   *  WEBGL2 RENDERER
+   * ========================================================================= */
+  class Renderer {
+    constructor(canvas, sim) {
+      this.canvas = canvas;
+      this.sim = sim;
+      const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, preserveDrawingBuffer: false });
+      if (!gl) throw new Error("canvas.getContext('webgl2') returned null.");
+      this.gl = gl;
+
+      this.cam = {
+        az: PRESETS.mountain.view.camAz,
+        el: PRESETS.mountain.view.camEl,
+        dist: window.innerWidth <= 680 ? 5.2 : PRESETS.mountain.view.camDist,
+        tx: window.innerWidth > 900 ? (PRESETS.mountain.view.camTx || 0) : 0,
+        ty: PRESETS.mountain.view.camTy,
+        tz: 0
+      };
+      this.view = {
+        mode: 0,
+        vExag: PRESETS.mountain.view.vExag,
+        waterVisible: true,
+        waterOpacity: 0.92,
+        contours: false,
+        grid: false,
+        vectors: false,
+        shadows: true,
+        skirt: true,
+        sunAz: PRESETS.mountain.view.sunAz,
+        sunEl: PRESETS.mountain.view.sunEl
+      };
+      this.cursor = { active: false, u: 0.5, v: 0.5, radius: 0.11, color: [0.22, 0.74, 0.97, 0.95] };
+      this.pinnedProbe = null;
+      this.gridRes = 0;
+      this.indexType = gl.UNSIGNED_INT;
+      this.indexCount = 0;
+      this.skirtCount = 0;
+
+      this.initPrograms();
+      this.initTextures();
+      this.initOverlayBuffers();
+      this.rebuildMeshes(sim.n);
+    }
+
+    compile(type, src, label) {
+      const gl = this.gl;
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(s);
+        throw new Error(`Shader error (${label}): ${log}`);
+      }
+      return s;
+    }
+
+    link(vsSrc, fsSrc, name) {
+      const gl = this.gl;
+      const prog = gl.createProgram();
+      gl.attachShader(prog, this.compile(gl.VERTEX_SHADER, vsSrc, name + " VS"));
+      gl.attachShader(prog, this.compile(gl.FRAGMENT_SHADER, fsSrc, name + " FS"));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(`Program link error (${name}): ${gl.getProgramInfoLog(prog)}`);
+      }
+      const uniforms = {};
+      const cnt = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < cnt; i++) {
+        const info = gl.getActiveUniform(prog, i);
+        uniforms[info.name] = gl.getUniformLocation(prog, info.name);
+      }
+      return { prog, u: uniforms };
+    }
+
+    initPrograms() {
+      this.skyProg = this.link(SKY_VS, SKY_FS, "sky");
+      this.terrainProg = this.link(TERRAIN_VS, TERRAIN_FS, "terrain");
+      this.waterProg = this.link(WATER_VS, WATER_FS, "water");
+      this.skirtProg = this.link(SKIRT_VS, SKIRT_FS, "skirt");
+      this.lineProg = this.link(LINE_VS, LINE_FS, "line");
+      this.emptyVao = this.gl.createVertexArray();
+    }
+
+    createDataTex() {
+      const gl = this.gl;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    }
+
+    initTextures() {
+      this.texA = this.createDataTex();
+      this.texB = this.createDataTex();
+    }
+
+    initOverlayBuffers() {
+      const gl = this.gl;
+      this.lineVao = gl.createVertexArray();
+      this.lineVbo = gl.createBuffer();
+      this.lineScratch = new Float32Array(25000 * 7); // pos(3)+col(4)
+      gl.bindVertexArray(this.lineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.lineVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.lineScratch.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+      gl.bindVertexArray(null);
+    }
+
+    rebuildMeshes(n) {
+      const gl = this.gl;
+      this.gridRes = n;
+
+      // Grid mesh (u, v)
+      const uvs = new Float32Array(n * n * 2);
+      let k = 0;
+      for (let z = 0; z < n; z++) {
+        const v = z / (n - 1);
+        for (let x = 0; x < n; x++) {
+          uvs[k++] = x / (n - 1);
+          uvs[k++] = v;
+        }
+      }
+      const indices = new Uint32Array((n - 1) * (n - 1) * 6);
+      let idx = 0;
+      for (let z = 0; z < n - 1; z++) {
+        for (let x = 0; x < n - 1; x++) {
+          const i0 = z * n + x;
+          const i1 = i0 + 1;
+          const i2 = i0 + n;
+          const i3 = i2 + 1;
+          indices[idx++] = i0; indices[idx++] = i2; indices[idx++] = i1;
+          indices[idx++] = i1; indices[idx++] = i2; indices[idx++] = i3;
+        }
+      }
+      this.indexCount = indices.length;
+
+      if (!this.gridVao) {
+        this.gridVao = gl.createVertexArray();
+        this.gridVbo = gl.createBuffer();
+        this.gridIbo = gl.createBuffer();
+      }
+      gl.bindVertexArray(this.gridVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.gridVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.gridIbo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+
+      // Skirt mesh (4 perimeter walls: u, v, nx, ny, nz, topFlag)
+      const segs = n - 1;
+      const vertsPerEdge = segs * 6;
+      const skirtData = new Float32Array(vertsPerEdge * 4 * 6);
+      let sOff = 0;
+      const pushVert = (u, v, nx, nz, top) => {
+        skirtData[sOff++] = u; skirtData[sOff++] = v;
+        skirtData[sOff++] = nx; skirtData[sOff++] = 0; skirtData[sOff++] = nz;
+        skirtData[sOff++] = top;
+      };
+      const addWall = (getUv, nx, nz) => {
+        for (let i = 0; i < segs; i++) {
+          const [u0, v0] = getUv(i / segs);
+          const [u1, v1] = getUv((i + 1) / segs);
+          pushVert(u0, v0, nx, nz, 1); pushVert(u0, v0, nx, nz, 0); pushVert(u1, v1, nx, nz, 1);
+          pushVert(u1, v1, nx, nz, 1); pushVert(u0, v0, nx, nz, 0); pushVert(u1, v1, nx, nz, 0);
+        }
+      };
+      addWall(t => [t, 1], 0, 1);          // Front (+Z)
+      addWall(t => [1 - t, 0], 0, -1);     // Back (-Z)
+      addWall(t => [1, 1 - t], 1, 0);      // Right (+X)
+      addWall(t => [0, t], -1, 0);         // Left (-X)
+      this.skirtCount = sOff / 6;
+
+      if (!this.skirtVao) {
+        this.skirtVao = gl.createVertexArray();
+        this.skirtVbo = gl.createBuffer();
+      }
+      gl.bindVertexArray(this.skirtVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.skirtVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, skirtData, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 8);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 24, 20);
+      gl.bindVertexArray(null);
+
+      // Re-allocate textures for new grid resolution
+      gl.bindTexture(gl.TEXTURE_2D, this.texA);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, n, n, 0, gl.RGBA, gl.FLOAT, null);
+      gl.bindTexture(gl.TEXTURE_2D, this.texB);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, n, n, 0, gl.RGBA, gl.FLOAT, null);
+    }
+
+    uploadFields() {
+      const gl = this.gl;
+      const n = this.sim.n;
+      if (n !== this.gridRes) this.rebuildMeshes(n);
+      gl.bindTexture(gl.TEXTURE_2D, this.texA);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RGBA, gl.FLOAT, this.sim.fieldA);
+      gl.bindTexture(gl.TEXTURE_2D, this.texB);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RGBA, gl.FLOAT, this.sim.fieldB);
+      this.sim.terrainDirty = false;
+    }
+
+    getCameraBasis() {
+      const { az, el, dist, tx, ty, tz } = this.cam;
+      const ce = Math.cos(el);
+      const eye = [tx + dist * ce * Math.sin(az), ty + dist * Math.sin(el), tz + dist * ce * Math.cos(az)];
+      const fwd = [tx - eye[0], ty - eye[1], tz - eye[2]];
+      const fl = Math.hypot(...fwd) || 1;
+      fwd[0] /= fl; fwd[1] /= fl; fwd[2] /= fl;
+      const upRef = [0, 1, 0];
+      const right = [
+        fwd[1] * upRef[2] - fwd[2] * upRef[1],
+        fwd[2] * upRef[0] - fwd[0] * upRef[2],
+        fwd[0] * upRef[1] - fwd[1] * upRef[0]
+      ];
+      const rl = Math.hypot(...right) || 1;
+      right[0] /= rl; right[1] /= rl; right[2] /= rl;
+      const up = [
+        right[1] * fwd[2] - right[2] * fwd[1],
+        right[2] * fwd[0] - right[0] * fwd[2],
+        right[0] * fwd[1] - right[1] * fwd[0]
+      ];
+      return { eye, target: [tx, ty, tz], fwd, right, up };
+    }
+
+    getSunDir() {
+      const az = this.view.sunAz * Math.PI / 180;
+      const el = this.view.sunEl * Math.PI / 180;
+      return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
+    }
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w;
+        this.canvas.height = h;
+      }
+      this.gl.viewport(0, 0, w, h);
+    }
+
+    screenToTerrainUv(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+      const aspect = rect.width / Math.max(1, rect.height);
+      const tanHalfFov = Math.tan((42 * Math.PI / 180) * 0.5);
+      const { eye, fwd, right, up } = this.getCameraBasis();
+
+      const dx = fwd[0] + right[0] * nx * aspect * tanHalfFov + up[0] * ny * tanHalfFov;
+      const dy = fwd[1] + right[1] * nx * aspect * tanHalfFov + up[1] * ny * tanHalfFov;
+      const dz = fwd[2] + right[2] * nx * aspect * tanHalfFov + up[2] * ny * tanHalfFov;
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      const rdx = dx / dl, rdy = dy / dl, rdz = dz / dl;
+
+      // Bounding box intersection [-1, 1] x [-0.05, 1.35*vExag] x [-1, 1]
+      const vEx = this.view.vExag;
+      const hitAt = t => [eye[0] + rdx * t, eye[1] + rdy * t, eye[2] + rdz * t];
+      let tMin = 0.05, tMax = 14.0;
+      const slabs = [[-1, 1, eye[0], rdx], [-0.05, 1.4 * vEx + 0.2, eye[1], rdy], [-1, 1, eye[2], rdz]];
+      for (const [lo, hi, o, d] of slabs) {
+        if (Math.abs(d) < 1e-6) {
+          if (o < lo || o > hi) return null;
+        } else {
+          let a = (lo - o) / d, b = (hi - o) / d;
+          if (a > b) { const tmp = a; a = b; b = tmp; }
+          tMin = Math.max(tMin, a);
+          tMax = Math.min(tMax, b);
+          if (tMin > tMax) return null;
+        }
+      }
+
+      const steps = 110;
+      const dt = (tMax - tMin) / steps;
+      let prevT = tMin;
+      let prevDiff = null;
+      for (let i = 0; i <= steps; i++) {
+        const t = tMin + i * dt;
+        const p = hitAt(t);
+        const u = p[0] * 0.5 + 0.5;
+        const v = p[2] * 0.5 + 0.5;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        const sample = this.sim.sampleBilinear(u, v);
+        const surfY = (sample.h + (this.view.waterVisible ? sample.d * 0.25 : 0)) * vEx;
+        const diff = p[1] - surfY;
+        if (prevDiff !== null && diff <= 0 && prevDiff > 0) {
+          // Binary refine
+          let lo = prevT, hi = t;
+          for (let j = 0; j < 7; j++) {
+            const mid = 0.5 * (lo + hi);
+            const mp = hitAt(mid);
+            const mu = clamp(mp[0] * 0.5 + 0.5, 0, 1);
+            const mv = clamp(mp[2] * 0.5 + 0.5, 0, 1);
+            const ms = this.sim.sampleBilinear(mu, mv);
+            const mSurf = (ms.h + (this.view.waterVisible ? ms.d * 0.25 : 0)) * vEx;
+            if (mp[1] - mSurf > 0) lo = mid; else hi = mid;
+          }
+          const fp = hitAt(0.5 * (lo + hi));
+          return { u: clamp(fp[0] * 0.5 + 0.5, 0, 1), v: clamp(fp[2] * 0.5 + 0.5, 0, 1) };
+        }
+        prevT = t;
+        prevDiff = diff;
+      }
+      return null;
+    }
+
+    renderOverlays(vp) {
+      const gl = this.gl;
+      let count = 0;
+      const buf = this.lineScratch;
+      const maxVerts = buf.length / 7;
+      const pushSeg = (x0, y0, z0, x1, y1, z1, r, g, b, a) => {
+        if (count + 2 > maxVerts) return;
+        let o = count * 7;
+        buf[o] = x0; buf[o+1] = y0; buf[o+2] = z0; buf[o+3] = r; buf[o+4] = g; buf[o+5] = b; buf[o+6] = a;
+        o += 7;
+        buf[o] = x1; buf[o+1] = y1; buf[o+2] = z1; buf[o+3] = r; buf[o+4] = g; buf[o+5] = b; buf[o+6] = a;
+        count += 2;
+      };
+
+      const vEx = this.view.vExag;
+
+      // Flow direction vector field arrows
+      if (this.view.vectors) {
+        const stride = Math.max(4, Math.floor(this.sim.n / 20));
+        const n = this.sim.n;
+        for (let z = stride >> 1; z < n; z += stride) {
+          for (let x = stride >> 1; x < n; x += stride) {
+            const idx = z * n + x;
+            const di = this.sim.water[idx];
+            if (di < 0.0008) continue;
+            const ux = this.sim.velX[idx];
+            const uz = this.sim.velZ[idx];
+            const spd = Math.hypot(ux, uz);
+            if (spd < 0.03) continue;
+            const u = x / (n - 1), v = z / (n - 1);
+            const wx = (u - 0.5) * WORLD_SIZE;
+            const wz = (v - 0.5) * WORLD_SIZE;
+            const wy = (this.sim.terrain[idx] + di) * vEx + 0.015;
+            const len = clamp(spd * 0.06, 0.025, 0.11);
+            const dx = (ux / spd) * len, dz = (uz / spd) * len;
+            const ex = wx + dx, ez = wz + dz;
+            const cr = clamp(0.15 + spd * 0.38, 0.1, 1.0);
+            const cg = clamp(0.92 - spd * 0.15, 0.3, 1.0);
+            const cb = clamp(1.0 - spd * 0.35, 0.15, 1.0);
+            pushSeg(wx, wy, wz, ex, wy, ez, cr, cg, cb, 0.92);
+            const px = -dz * 0.35, pz = dx * 0.35;
+            pushSeg(ex, wy, ez, ex - dx * 0.35 + px, wy, ez - dz * 0.35 + pz, cr, cg, cb, 0.92);
+            pushSeg(ex, wy, ez, ex - dx * 0.35 - px, wy, ez - dz * 0.35 - pz, cr, cg, cb, 0.92);
+          }
+        }
+      }
+
+      // Terrain-conforming 3D brush cursor decal
+      if (this.cursor.active) {
+        const { u, v, radius, color } = this.cursor;
+        const segs = 48;
+        let prev = null;
+        for (let i = 0; i <= segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const su = clamp(u + Math.cos(ang) * radius, 0, 1);
+          const sv = clamp(v + Math.sin(ang) * radius, 0, 1);
+          const s = this.sim.sampleBilinear(su, sv);
+          const pt = [(su - 0.5) * WORLD_SIZE, (s.h + s.d * 0.5) * vEx + 0.012, (sv - 0.5) * WORLD_SIZE];
+          if (prev) pushSeg(prev[0], prev[1], prev[2], pt[0], pt[1], pt[2], color[0], color[1], color[2], color[3]);
+          prev = pt;
+        }
+        // Center crosshair
+        const cs = this.sim.sampleBilinear(u, v);
+        const cx = (u - 0.5) * WORLD_SIZE, cz = (v - 0.5) * WORLD_SIZE;
+        const cy = (cs.h + cs.d * 0.5) * vEx + 0.016;
+        pushSeg(cx - 0.025, cy, cz, cx + 0.025, cy, cz, 1, 1, 1, 0.9);
+        pushSeg(cx, cy, cz - 0.025, cx, cy, cz + 0.025, 1, 1, 1, 0.9);
+      }
+
+      // Pinned probe needle marker
+      if (this.pinnedProbe) {
+        const { u, v } = this.pinnedProbe;
+        const ps = this.sim.sampleBilinear(u, v);
+        const px = (u - 0.5) * WORLD_SIZE, pz = (v - 0.5) * WORLD_SIZE;
+        const py0 = (ps.h + ps.d) * vEx;
+        const py1 = py0 + 0.28;
+        pushSeg(px, py0, pz, px, py1, pz, 0.98, 0.78, 0.16, 1.0);
+        pushSeg(px - 0.028, py1, pz, px + 0.028, py1, pz, 0.98, 0.78, 0.16, 1.0);
+        pushSeg(px, py1, pz - 0.028, px, py1, pz + 0.028, 0.98, 0.78, 0.16, 1.0);
+      }
+
+      if (count === 0) return;
+      gl.useProgram(this.lineProg.prog);
+      gl.uniformMatrix4fv(this.lineProg.u.uViewProj, false, vp);
+      gl.bindVertexArray(this.lineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.lineVbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf.subarray(0, count * 7));
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.LINES, 0, count);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
+    }
+
+    render(timeSec) {
+      const gl = this.gl;
+      this.resize();
+      if (this.sim.terrainDirty) this.uploadFields();
+
+      const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+      const fov = 42 * Math.PI / 180;
+      const tanHalfFov = Math.tan(fov * 0.5);
+      const basis = this.getCameraBasis();
+      const sunDir = this.getSunDir();
+
+      const proj = mat4Perspective(fov, aspect, 0.05, 40.0);
+      const view = mat4LookAt(basis.eye, basis.target, [0, 1, 0]);
+      const vp = mat4Mul(proj, view);
+
+      gl.clearColor(0.05, 0.08, 0.12, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // 1. Atmospheric Sky Dome
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.useProgram(this.skyProg.prog);
+      gl.uniform3fv(this.skyProg.u.uCamRight, basis.right);
+      gl.uniform3fv(this.skyProg.u.uCamUp, basis.up);
+      gl.uniform3fv(this.skyProg.u.uCamFwd, basis.fwd);
+      gl.uniform1f(this.skyProg.u.uTanHalfFov, tanHalfFov);
+      gl.uniform1f(this.skyProg.u.uAspect, aspect);
+      gl.uniform3fv(this.skyProg.u.uSunDir, sunDir);
+      gl.bindVertexArray(this.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // Bind simulation field textures
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texA);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texB);
+
+      const presetIdx = { mountain: 0, canyon: 1, island: 2, river: 3, stress: 4 }[this.sim.presetId] || 0;
+
+      // 2. Terrain surface
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.useProgram(this.terrainProg.prog);
+      gl.uniformMatrix4fv(this.terrainProg.u.uViewProj, false, vp);
+      gl.uniform1i(this.terrainProg.u.uFieldA, 0);
+      gl.uniform1i(this.terrainProg.u.uFieldB, 1);
+      gl.uniform1f(this.terrainProg.u.uGridSize, this.sim.n);
+      gl.uniform1f(this.terrainProg.u.uVExag, this.view.vExag);
+      gl.uniform3fv(this.terrainProg.u.uCamPos, basis.eye);
+      gl.uniform3fv(this.terrainProg.u.uSunDir, sunDir);
+      gl.uniform1i(this.terrainProg.u.uMode, this.view.mode);
+      gl.uniform1i(this.terrainProg.u.uShowContours, this.view.contours ? 1 : 0);
+      gl.uniform1i(this.terrainProg.u.uShowGrid, this.view.grid ? 1 : 0);
+      gl.uniform1i(this.terrainProg.u.uShowShadows, this.view.shadows ? 1 : 0);
+      gl.uniform1i(this.terrainProg.u.uPresetStyle, presetIdx);
+      gl.uniform1f(this.terrainProg.u.uTime, timeSec);
+      gl.uniform1f(this.terrainProg.u.uSeaLevel, this.sim.seaLevel);
+      gl.uniform1f(this.terrainProg.u.uDeltaScale, this.sim.maxAbsDelta);
+
+      gl.bindVertexArray(this.gridVao);
+      gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
+
+      // 3. Cut-away geological block skirt
+      if (this.view.skirt) {
+        gl.useProgram(this.skirtProg.prog);
+        gl.uniformMatrix4fv(this.skirtProg.u.uViewProj, false, vp);
+        gl.uniform1i(this.skirtProg.u.uFieldA, 0);
+        gl.uniform1i(this.skirtProg.u.uFieldB, 1);
+        gl.uniform1f(this.skirtProg.u.uGridSize, this.sim.n);
+        gl.uniform1f(this.skirtProg.u.uVExag, this.view.vExag);
+        gl.uniform1f(this.skirtProg.u.uBaseY, BASE_Y);
+        gl.uniform3fv(this.skirtProg.u.uSunDir, sunDir);
+        gl.uniform1i(this.skirtProg.u.uIsWater, 0);
+        gl.uniform1f(this.skirtProg.u.uWaterOpacity, this.view.waterOpacity);
+        gl.bindVertexArray(this.skirtVao);
+        gl.drawArrays(gl.TRIANGLES, 0, this.skirtCount);
+      }
+
+      // 4. Translucent Water Surface + Water Skirt Walls
+      if (this.view.waterVisible && this.view.waterOpacity > 0.005) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+
+        gl.useProgram(this.waterProg.prog);
+        gl.uniformMatrix4fv(this.waterProg.u.uViewProj, false, vp);
+        gl.uniform1i(this.waterProg.u.uFieldA, 0);
+        gl.uniform1i(this.waterProg.u.uFieldB, 1);
+        gl.uniform1f(this.waterProg.u.uGridSize, this.sim.n);
+        gl.uniform1f(this.waterProg.u.uVExag, this.view.vExag);
+        gl.uniform3fv(this.waterProg.u.uCamPos, basis.eye);
+        gl.uniform3fv(this.waterProg.u.uSunDir, sunDir);
+        gl.uniform1f(this.waterProg.u.uTime, timeSec);
+        gl.uniform1f(this.waterProg.u.uWaterOpacity, this.view.waterOpacity);
+        gl.uniform1i(this.waterProg.u.uMode, this.view.mode);
+        gl.bindVertexArray(this.gridVao);
+        gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
+
+        if (this.view.skirt && this.view.mode === 0) {
+          gl.useProgram(this.skirtProg.prog);
+          gl.uniform1i(this.skirtProg.u.uIsWater, 1);
+          gl.bindVertexArray(this.skirtVao);
+          gl.drawArrays(gl.TRIANGLES, 0, this.skirtCount);
+        }
+
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+
+      // 5. Overlays (brush ring, pinned probe, flow vectors)
+      this.renderOverlays(vp);
+      gl.bindVertexArray(null);
+    }
+  }
+
+  /* =========================================================================
+   *  APPLICATION CONTROLLER & UI BINDING
+   * ========================================================================= */
+  const canvas = document.getElementById("gl-canvas");
+  const sim = new ErosionSim(128);
+  let renderer;
+  try {
+    renderer = new Renderer(canvas, sim);
+  } catch (err) {
+    document.getElementById("webgl-error").classList.add("show");
+    document.getElementById("webgl-error-detail").textContent = String(err && err.message || err);
+    return;
+  }
+
+  // Handle context loss gracefully
+  canvas.addEventListener("webglcontextlost", e => {
+    e.preventDefault();
+    paused = true;
+    updatePlayUI();
+    showToast("WebGL context lost — simulation paused.");
+  });
+
+  const TOOL_COLORS = {
+    orbit:    [0.5, 0.7, 1.0, 0.5],
+    inspect:  [0.98, 0.98, 1.0, 0.95],
+    raise:    [0.20, 0.83, 0.60, 0.95],
+    lower:    [0.97, 0.44, 0.44, 0.95],
+    smooth:   [0.18, 0.83, 0.75, 0.95],
+    flatten:  [0.65, 0.55, 0.98, 0.95],
+    water:    [0.22, 0.74, 0.97, 0.98],
+    sediment: [0.96, 0.62, 0.04, 0.95],
+    dry:      [0.98, 0.75, 0.14, 0.92]
+  };
+  const TOOL_NAMES = {
+    orbit: "Orbit", inspect: "Probe", raise: "Raise", lower: "Lower",
+    smooth: "Smooth", flatten: "Flatten", water: "+ Water", sediment: "+ Silt", dry: "Dry"
+  };
+
+  let paused = false;
+  let activeTool = "orbit";
+  let brushRadius = 0.11;
+  let brushStrength = 0.55;
+  let quickSnapshot = null;
+  let hoverProbe = null;
+  let flattenStartH = null;
+
+  // Responsive default: start inspector collapsed on narrow screens
+  const inspectorEl = document.getElementById("inspector");
+  const togglePanelBtn = document.getElementById("btn-toggle-panel");
+  function setPanelOpen(open) {
+    inspectorEl.classList.toggle("collapsed", !open);
+    togglePanelBtn.classList.toggle("active", open);
+    togglePanelBtn.setAttribute("aria-expanded", String(open));
+  }
+  if (window.innerWidth <= 900) setPanelOpen(false);
+  togglePanelBtn.addEventListener("click", () => {
+    setPanelOpen(inspectorEl.classList.contains("collapsed"));
+  });
+
+  // Toast helper
+  let toastTimer = null;
+  function showToast(msg, ms = 2600) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+  }
+
+  function showIOMsg(msg, isErr = false) {
+    const el = document.getElementById("io-msg");
+    el.textContent = msg;
+    el.className = "io-msg " + (isErr ? "err" : "ok");
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const active = b.dataset.tab === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.dataset.pane === target));
+    });
+  });
+
+  // Tool selection
+  function selectTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === tool));
+    canvas.classList.toggle("tool-edit", tool !== "orbit" && tool !== "inspect");
+    canvas.classList.toggle("tool-inspect", tool === "inspect");
+    const isBrush = tool !== "orbit" && tool !== "inspect";
+    document.getElementById("brushbar").classList.toggle("visible", isBrush);
+    document.getElementById("brush-tool-name").textContent = TOOL_NAMES[tool] || tool;
+    renderer.cursor.color = TOOL_COLORS[tool] || [1, 1, 1, 0.9];
+    renderer.cursor.active = false;
+  }
+  document.querySelectorAll(".tool-btn").forEach(b => b.addEventListener("click", () => selectTool(b.dataset.tool)));
+
+  // Brush sync (both quick-bar and inspector sliders)
+  function syncBrushUI() {
+    document.getElementById("quick-brush-radius").value = brushRadius;
+    document.getElementById("rng-brush-radius").value = brushRadius;
+    document.getElementById("quick-brush-radius-val").textContent = brushRadius.toFixed(2);
+    document.getElementById("val-brush-radius").textContent = brushRadius.toFixed(2);
+    document.getElementById("quick-brush-strength").value = brushStrength;
+    document.getElementById("rng-brush-strength").value = brushStrength;
+    document.getElementById("quick-brush-strength-val").textContent = brushStrength.toFixed(2);
+    document.getElementById("val-brush-strength").textContent = brushStrength.toFixed(2);
+    renderer.cursor.radius = brushRadius;
+  }
+  ["quick-brush-radius", "rng-brush-radius"].forEach(id => {
+    document.getElementById(id).addEventListener("input", e => {
+      brushRadius = parseFloat(e.target.value);
+      syncBrushUI();
+    });
+  });
+  ["quick-brush-strength", "rng-brush-strength"].forEach(id => {
+    document.getElementById(id).addEventListener("input", e => {
+      brushStrength = parseFloat(e.target.value);
+      syncBrushUI();
+    });
+  });
+
+  // Slider helper
+  function bindRange(id, valId, fmt, onChange) {
+    const el = document.getElementById(id);
+    const val = document.getElementById(valId);
+    const apply = () => {
+      const num = parseFloat(el.value);
+      val.textContent = fmt(num);
+      onChange(num);
+    };
+    el.addEventListener("input", apply);
+    return num => {
+      el.value = num;
+      val.textContent = fmt(num);
+    };
+  }
+
+  const setSpeedUI    = bindRange("rng-speed", "val-speed", v => v.toFixed(2) + "×", v => sim.simParams.speed = v);
+  const setSubstepsUI = bindRange("rng-substeps", "val-substeps", v => String(Math.round(v)), v => sim.simParams.substeps = Math.round(v));
+  const setRainUI     = bindRange("rng-rain", "val-rain", v => v.toFixed(2), v => sim.simParams.rain = v);
+  const setEvapUI     = bindRange("rng-evap", "val-evap", v => v.toFixed(2), v => sim.simParams.evap = v);
+  const setFlowUI     = bindRange("rng-flow", "val-flow", v => v.toFixed(2), v => sim.simParams.flow = v);
+  const setErosionUI  = bindRange("rng-erosion", "val-erosion", v => v.toFixed(2), v => sim.simParams.erosion = v);
+  const setDepUI      = bindRange("rng-deposition", "val-deposition", v => v.toFixed(2), v => sim.simParams.deposition = v);
+  const setCapUI      = bindRange("rng-capacity", "val-capacity", v => v.toFixed(2), v => sim.simParams.capacity = v);
+  const setThermalUI  = bindRange("rng-thermal", "val-thermal", v => v.toFixed(2), v => sim.simParams.thermal = v);
+
+  const setVExagUI    = bindRange("rng-vexag", "val-vexag", v => v.toFixed(2) + "×", v => renderer.view.vExag = v);
+  const setWaterOpUI  = bindRange("rng-water-opacity", "val-water-opacity", v => v.toFixed(2), v => renderer.view.waterOpacity = v);
+  const setSunAzUI    = bindRange("rng-sun-az", "val-sun-az", v => Math.round(v) + "°", v => renderer.view.sunAz = v);
+  const setSunElUI    = bindRange("rng-sun-el", "val-sun-el", v => Math.round(v) + "°", v => renderer.view.sunEl = v);
+
+  const setReliefUI   = bindRange("rng-gen-relief", "val-gen-relief", v => v.toFixed(2), v => sim.terrainParams.relief = v);
+  const setFreqUI     = bindRange("rng-gen-freq", "val-gen-freq", v => v.toFixed(2), v => sim.terrainParams.freq = v);
+  const setRidgeUI    = bindRange("rng-gen-ridge", "val-gen-ridge", v => v.toFixed(2), v => sim.terrainParams.ridge = v);
+  const setTerraceUI  = bindRange("rng-gen-terrace", "val-gen-terrace", v => v.toFixed(2), v => sim.terrainParams.terrace = v);
+  const setValleyUI   = bindRange("rng-gen-valley", "val-gen-valley", v => v.toFixed(2), v => sim.terrainParams.valley = v);
+  const setSeaUI      = bindRange("rng-gen-sea", "val-gen-sea", v => v.toFixed(2), v => { sim.terrainParams.seaLevel = v; sim.seaLevel = v; });
+  const setInitRainUI = bindRange("rng-init-rain", "val-init-rain", v => v.toFixed(3), v => sim.terrainParams.initWater = v);
+
+  // Toggles
+  function bindToggle(id, initial, onChange) {
+    const el = document.getElementById(id);
+    const pill = el.closest(".toggle-pill");
+    const sync = () => {
+      pill.classList.toggle("checked", el.checked);
+      onChange(el.checked);
+    };
+    el.checked = initial;
+    sync();
+    el.addEventListener("change", sync);
+  }
+  bindToggle("chk-water", true, v => renderer.view.waterVisible = v);
+  bindToggle("chk-contours", false, v => renderer.view.contours = v);
+  bindToggle("chk-grid", false, v => renderer.view.grid = v);
+  bindToggle("chk-vectors", false, v => renderer.view.vectors = v);
+  bindToggle("chk-shadows", true, v => renderer.view.shadows = v);
+  bindToggle("chk-skirt", true, v => renderer.view.skirt = v);
+
+  // Visualization Mode switcher (never resets simulation!)
+  function setMode(idx) {
+    const m = clamp(Number(idx) | 0, 0, MODE_META.length - 1);
+    renderer.view.mode = m;
+    document.getElementById("sel-mode").value = String(m);
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.mode) === m));
+    const meta = MODE_META[m];
+    document.getElementById("badge-mode").textContent = meta.short;
+    const legendWrap = document.getElementById("legend-wrap");
+    if (meta.legend) {
+      legendWrap.classList.add("visible");
+      document.getElementById("legend-min").textContent = meta.legend.min;
+      document.getElementById("legend-max").textContent = meta.legend.max;
+      document.getElementById("legend-unit").textContent = meta.legend.unit;
+      document.getElementById("legend-bar").style.background = meta.legend.grad;
+    } else {
+      legendWrap.classList.remove("visible");
+    }
+  }
+  document.getElementById("sel-mode").addEventListener("change", e => setMode(e.target.value));
+  document.querySelectorAll(".mode-btn").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+  // Resolution switcher
+  function setResolution(n) {
+    n = clamp(parseInt(n, 10) || 128, 32, 256);
+    if (n !== sim.n) {
+      sim.allocate(n);
+      sim.generate(sim.seed, sim.terrainParams, sim.boundary);
+      renderer.rebuildMeshes(n);
+      renderer.uploadFields();
+      quickSnapshot = null;
+      document.getElementById("btn-snap-load").disabled = true;
+    }
+    document.getElementById("sel-resolution").value = String(n);
+    document.getElementById("val-resolution").textContent = `${n}×${n}`;
+    document.getElementById("lbl-dims").textContent = `${n}×${n}`;
+    document.getElementById("io-png-dim").textContent = `${n}×${n}`;
+    updateHUD();
+  }
+  document.getElementById("sel-resolution").addEventListener("change", e => {
+    setResolution(e.target.value);
+    showToast(`Resolution set to ${sim.n}×${sim.n}`);
+  });
+
+  // Boundary selector
+  document.getElementById("sel-boundary").addEventListener("change", e => {
+    sim.boundary = e.target.value;
+    showToast(`Boundary: ${e.target.options[e.target.selectedIndex].text}`);
+  });
+
+  // Sync all UI from sim & preset
+  function syncAllUIFromState() {
+    setSpeedUI(sim.simParams.speed);
+    setSubstepsUI(sim.simParams.substeps);
+    setRainUI(sim.simParams.rain);
+    setEvapUI(sim.simParams.evap);
+    setFlowUI(sim.simParams.flow);
+    setErosionUI(sim.simParams.erosion);
+    setDepUI(sim.simParams.deposition);
+    setCapUI(sim.simParams.capacity);
+    setThermalUI(sim.simParams.thermal);
+
+    setReliefUI(sim.terrainParams.relief);
+    setFreqUI(sim.terrainParams.freq);
+    setRidgeUI(sim.terrainParams.ridge);
+    setTerraceUI(sim.terrainParams.terrace);
+    setValleyUI(sim.terrainParams.valley);
+    setSeaUI(sim.terrainParams.seaLevel);
+    setInitRainUI(sim.terrainParams.initWater);
+
+    setVExagUI(renderer.view.vExag);
+    setWaterOpUI(renderer.view.waterOpacity);
+    setSunAzUI(renderer.view.sunAz);
+    setSunElUI(renderer.view.sunEl);
+
+    document.getElementById("inp-seed").value = String(sim.seed);
+    document.getElementById("sel-boundary").value = sim.boundary;
+    document.getElementById("preset-select").value = sim.presetId;
+    document.querySelectorAll(".preset-chip").forEach(c => c.classList.toggle("active", c.dataset.preset === sim.presetId));
+    document.getElementById("sel-resolution").value = String(sim.n);
+    document.getElementById("val-resolution").textContent = `${sim.n}×${sim.n}`;
+    document.getElementById("lbl-dims").textContent = `${sim.n}×${sim.n}`;
+    document.getElementById("io-png-dim").textContent = `${sim.n}×${sim.n}`;
+  }
+
+  function applyPreset(id) {
+    const pr = PRESETS[id];
+    if (!pr) return;
+    sim.presetId = id;
+    sim.simParams = { ...pr.sim };
+    sim.terrainParams = { ...pr.terrain };
+    sim.boundary = pr.boundary;
+    renderer.view.vExag = pr.view.vExag;
+    renderer.view.sunAz = pr.view.sunAz;
+    renderer.view.sunEl = pr.view.sunEl;
+    renderer.cam.az = pr.view.camAz;
+    renderer.cam.el = pr.view.camEl;
+    renderer.cam.dist = window.innerWidth <= 680 ? Math.max(5.0, pr.view.camDist * 1.42) : pr.view.camDist;
+    renderer.cam.tx = window.innerWidth > 900 ? (pr.view.camTx || 0) : 0;
+    renderer.cam.ty = pr.view.camTy;
+    renderer.cam.tz = 0;
+    sim.generate(pr.seed, pr.terrain, pr.boundary);
+    renderer.uploadFields();
+    renderer.pinnedProbe = null;
+    document.getElementById("btn-unpin").style.display = "none";
+    syncAllUIFromState();
+    updateHUD();
+    showToast(`Preset loaded: ${pr.label}`);
+  }
+  document.getElementById("preset-select").addEventListener("change", e => applyPreset(e.target.value));
+  document.querySelectorAll(".preset-chip").forEach(c => c.addEventListener("click", () => applyPreset(c.dataset.preset)));
+
+  // Transport controls
+  function updatePlayUI() {
+    const btn = document.getElementById("btn-play");
+    const lbl = document.getElementById("lbl-play");
+    const icon = document.getElementById("icon-play");
+    const badge = document.getElementById("badge-run");
+    if (paused) {
+      btn.classList.remove("primary");
+      btn.classList.add("paused");
+      lbl.textContent = "Resume";
+      btn.setAttribute("aria-label", "Resume simulation");
+      icon.innerHTML = '<polygon points="6,4 20,12 6,20"/>';
+      badge.className = "badge pause";
+      badge.innerHTML = '<span class="dot"></span>PAUSED';
+    } else {
+      btn.classList.add("primary");
+      btn.classList.remove("paused");
+      lbl.textContent = "Pause";
+      btn.setAttribute("aria-label", "Pause simulation");
+      icon.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+      badge.className = "badge run";
+      badge.innerHTML = '<span class="dot"></span>RUNNING';
+    }
+  }
+  document.getElementById("btn-play").addEventListener("click", () => {
+    paused = !paused;
+    updatePlayUI();
+  });
+  document.getElementById("btn-step").addEventListener("click", () => {
+    sim.stepOnce();
+    renderer.uploadFields();
+    updateHUD();
+  });
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    sim.reset();
+    renderer.uploadFields();
+    updateHUD();
+    showToast("Terrain reset to initial state");
+  });
+  document.getElementById("btn-regen").addEventListener("click", () => {
+    const nextSeed = Math.floor(Math.random() * 99999999);
+    document.getElementById("inp-seed").value = String(nextSeed);
+    sim.generate(nextSeed, sim.terrainParams, sim.boundary);
+    renderer.uploadFields();
+    updateHUD();
+    showToast(`Generated new terrain (seed ${nextSeed})`);
+  });
+  document.getElementById("btn-rand-seed").addEventListener("click", () => {
+    const nextSeed = Math.floor(Math.random() * 99999999);
+    document.getElementById("inp-seed").value = String(nextSeed);
+    sim.seed = nextSeed;
+  });
+  document.getElementById("btn-apply-terrain").addEventListener("click", () => {
+    const seedVal = parseInt(document.getElementById("inp-seed").value, 10);
+    const seed = Number.isFinite(seedVal) ? Math.abs(seedVal) : sim.seed;
+    sim.generate(seed, sim.terrainParams, sim.boundary);
+    renderer.uploadFields();
+    updateHUD();
+    showToast(`Terrain regenerated (seed ${seed})`);
+  });
+  document.getElementById("inp-seed").addEventListener("change", e => {
+    const v = parseInt(e.target.value, 10);
+    if (Number.isFinite(v)) sim.seed = Math.abs(v);
+  });
+  document.getElementById("btn-cam-reset").addEventListener("click", () => {
+    const pr = PRESETS[sim.presetId] || PRESETS.mountain;
+    renderer.cam.az = pr.view.camAz;
+    renderer.cam.el = pr.view.camEl;
+    renderer.cam.dist = window.innerWidth <= 680 ? Math.max(5.0, pr.view.camDist * 1.42) : pr.view.camDist;
+    renderer.cam.tx = window.innerWidth > 900 ? (pr.view.camTx || 0) : 0;
+    renderer.cam.ty = pr.view.camTy; renderer.cam.tz = 0;
+  });
+  document.getElementById("btn-unpin").addEventListener("click", () => {
+    renderer.pinnedProbe = null;
+    document.getElementById("btn-unpin").style.display = "none";
+    document.getElementById("probe-title").textContent = "Probe · Valley sample (hover to move)";
+  });
+
+  // Export Heightfield PNG
+  document.getElementById("btn-export-png").addEventListener("click", () => {
+    const n = sim.n;
+    const off = document.createElement("canvas");
+    off.width = n; off.height = n;
+    const ctx = off.getContext("2d");
+    const img = ctx.createImageData(n, n);
+    const minH = sim.minH;
+    const span = Math.max(1e-5, sim.maxH - minH);
+    for (let i = 0; i < n * n; i++) {
+      const g = Math.round(clamp((sim.terrain[i] - minH) / span, 0, 1) * 255);
+      const o = i * 4;
+      img.data[o] = g;
+      img.data[o + 1] = g;
+      img.data[o + 2] = g;
+      img.data[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const url = off.toDataURL("image/png");
+    const a = document.createElement("a");
+    const filename = `erosion-heightfield-${sim.seed}-${n}x${n}-t${sim.simTime.toFixed(1)}s.png`;
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showIOMsg(`Exported ${filename} (range ${minH.toFixed(3)}..${sim.maxH.toFixed(3)}).`);
+    showToast("Heightfield PNG exported");
+  });
+
+  // Export / Import JSON
+  document.getElementById("btn-export-json").addEventListener("click", () => {
+    try {
+      const payload = sim.exportState({
+        camera: { ...renderer.cam },
+        view: { ...renderer.view },
+        paused
+      });
+      const json = JSON.stringify(payload);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const filename = `erosion-state-${sim.seed}-${sim.n}x${sim.n}-t${sim.simTime.toFixed(1)}s.json`;
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showIOMsg(`Exported ${filename} (${(json.length / 1024).toFixed(1)} KB).`);
+      showToast("Simulation state JSON exported");
+    } catch (err) {
+      showIOMsg(`Export failed: ${err.message}`, true);
+    }
+  });
+
+  function loadJsonText(text, sourceLabel = "file") {
+    try {
+      const obj = JSON.parse(text);
+      sim.importState(obj);
+      if (obj.camera && typeof obj.camera.az === "number") {
+        Object.assign(renderer.cam, obj.camera);
+      }
+      if (obj.view && typeof obj.view.mode === "number") {
+        Object.assign(renderer.view, obj.view);
+        setMode(renderer.view.mode);
+        document.getElementById("chk-water").checked = !!renderer.view.waterVisible;
+        document.getElementById("chk-contours").checked = !!renderer.view.contours;
+        document.getElementById("chk-grid").checked = !!renderer.view.grid;
+        document.getElementById("chk-vectors").checked = !!renderer.view.vectors;
+        document.getElementById("chk-shadows").checked = !!renderer.view.shadows;
+        document.getElementById("chk-skirt").checked = !!renderer.view.skirt;
+        document.querySelectorAll(".toggle-pill").forEach(p => {
+          const inp = p.querySelector("input");
+          if (inp) p.classList.toggle("checked", inp.checked);
+        });
+      }
+      if (typeof obj.paused === "boolean") {
+        paused = obj.paused;
+        updatePlayUI();
+      }
+      renderer.rebuildMeshes(sim.n);
+      renderer.uploadFields();
+      syncAllUIFromState();
+      updateHUD();
+      showIOMsg(`Loaded ${sourceLabel} (${sim.n}×${sim.n}, t=${sim.simTime.toFixed(2)}s, seed ${sim.seed}).`);
+      showToast("Simulation state restored");
+    } catch (err) {
+      showIOMsg(`Import error: ${err.message}`, true);
+      showToast(`Import failed: ${err.message}`, 3500);
+    }
+  }
+
+  const fileInput = document.getElementById("file-import-json");
+  document.getElementById("btn-import-json").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    f.text().then(txt => loadJsonText(txt, f.name)).catch(err => showIOMsg(err.message, true));
+    fileInput.value = "";
+  });
+
+  // Drag & Drop JSON onto viewport
+  let dragDepth = 0;
+  window.addEventListener("dragenter", e => {
+    if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.includes("Files")) {
+      dragDepth++;
+      document.getElementById("drop-overlay").classList.add("show");
+    }
+  });
+  window.addEventListener("dragover", e => { e.preventDefault(); });
+  window.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) document.getElementById("drop-overlay").classList.remove("show");
+  });
+  window.addEventListener("drop", e => {
+    e.preventDefault();
+    dragDepth = 0;
+    document.getElementById("drop-overlay").classList.remove("show");
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) f.text().then(txt => loadJsonText(txt, f.name)).catch(err => showIOMsg(err.message, true));
+  });
+
+  // In-memory Quick Snapshot
+  document.getElementById("btn-snap-save").addEventListener("click", () => {
+    quickSnapshot = sim.cloneSnapshot();
+    document.getElementById("btn-snap-load").disabled = false;
+    showIOMsg(`Saved quick snapshot at t=${quickSnapshot.simTime.toFixed(2)}s (${quickSnapshot.n}×${quickSnapshot.n}).`);
+    showToast("Snapshot saved");
+  });
+  document.getElementById("btn-snap-load").addEventListener("click", () => {
+    if (sim.restoreSnapshot(quickSnapshot)) {
+      renderer.uploadFields();
+      updateHUD();
+      showIOMsg(`Restored quick snapshot from t=${sim.simTime.toFixed(2)}s.`);
+      showToast("Snapshot restored");
+    }
+  });
+
+  /* =========================================================================
+   *  POINTER, TOUCH & KEYBOARD INTERACTION (NON-CONFLICTING CAMERA vs BRUSH)
+   * ========================================================================= */
+  const pointers = new Map();
+  let modeDrag = null; // "orbit" | "pan" | "brush" | "pinch"
+  let lastPt = { x: 0, y: 0 };
+  let lastPinchDist = 0;
+  let lastPinchMid = { x: 0, y: 0 };
+  let brushUv = null;
+  let brushDown = false;
+
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+  canvas.addEventListener("pointerdown", e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      lastPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+      modeDrag = "pinch";
+      brushDown = false;
+      return;
+    }
+
+    lastPt = { x: e.clientX, y: e.clientY };
+
+    // Right button or middle button always pan/orbit camera even when an edit tool is active
+    if (e.button === 2 || (e.button === 0 && e.shiftKey && activeTool === "orbit") || e.button === 1) {
+      modeDrag = e.button === 1 || e.shiftKey ? "pan" : "orbit";
+      canvas.classList.add("dragging");
+      return;
+    }
+    if (e.button === 0 && e.altKey) {
+      modeDrag = "orbit";
+      canvas.classList.add("dragging");
+      return;
+    }
+
+    if (activeTool === "orbit") {
+      modeDrag = "orbit";
+      canvas.classList.add("dragging");
+    } else if (activeTool === "inspect") {
+      const hit = renderer.screenToTerrainUv(e.clientX, e.clientY);
+      if (hit) {
+        renderer.pinnedProbe = { u: hit.u, v: hit.v };
+        document.getElementById("btn-unpin").style.display = "inline-flex";
+        document.getElementById("probe-title").textContent = "Probe · Pinned location (live)";
+        updateProbe(sim.sampleBilinear(hit.u, hit.v));
+      }
+      modeDrag = null;
+    } else {
+      const hit = renderer.screenToTerrainUv(e.clientX, e.clientY);
+      if (hit) {
+        modeDrag = "brush";
+        brushDown = true;
+        brushUv = hit;
+        flattenStartH = sim.sampleBilinear(hit.u, hit.v).h;
+        renderer.cursor.active = true;
+        renderer.cursor.u = hit.u;
+        renderer.cursor.v = hit.v;
+        sim.applyBrush(activeTool, hit.u, hit.v, brushRadius, brushStrength, flattenStartH);
+        renderer.uploadFields();
+        hoverProbe = sim.sampleBilinear(hit.u, hit.v);
+        updateHUD();
+      }
+    }
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (modeDrag === "pinch" && pointers.size >= 2) {
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+      if (lastPinchDist > 5) {
+        const scale = lastPinchDist / Math.max(5, dist);
+        renderer.cam.dist = clamp(renderer.cam.dist * scale, 1.0, 7.2);
+      }
+      const dx = mid.x - lastPinchMid.x;
+      const dy = mid.y - lastPinchMid.y;
+      renderer.cam.az -= dx * 0.0055;
+      renderer.cam.el = clamp(renderer.cam.el + dy * 0.005, 0.12, 1.48);
+      lastPinchDist = dist;
+      lastPinchMid = mid;
+      return;
+    }
+
+    const dx = e.clientX - lastPt.x;
+    const dy = e.clientY - lastPt.y;
+    lastPt = { x: e.clientX, y: e.clientY };
+
+    if (modeDrag === "orbit") {
+      renderer.cam.az -= dx * 0.0068;
+      renderer.cam.el = clamp(renderer.cam.el + dy * 0.0062, 0.10, 1.49);
+      return;
+    }
+    if (modeDrag === "pan") {
+      const basis = renderer.getCameraBasis();
+      const scale = renderer.cam.dist * 0.0014;
+      renderer.cam.tx = clamp(renderer.cam.tx - basis.right[0] * dx * scale + basis.up[0] * dy * scale, -1.6, 1.6);
+      renderer.cam.ty = clamp(renderer.cam.ty - basis.right[1] * dx * scale + basis.up[1] * dy * scale, -0.3, 1.6);
+      renderer.cam.tz = clamp(renderer.cam.tz - basis.right[2] * dx * scale + basis.up[2] * dy * scale, -1.6, 1.6);
+      return;
+    }
+
+    const hit = renderer.screenToTerrainUv(e.clientX, e.clientY);
+    if (hit) {
+      renderer.cursor.active = activeTool !== "orbit";
+      renderer.cursor.u = hit.u;
+      renderer.cursor.v = hit.v;
+      brushUv = hit;
+      hoverProbe = sim.sampleBilinear(hit.u, hit.v);
+      if (modeDrag === "brush" && brushDown) {
+        sim.applyBrush(activeTool, hit.u, hit.v, brushRadius, brushStrength * 0.68, flattenStartH);
+        renderer.uploadFields();
+        updateHUD();
+      } else if (!renderer.pinnedProbe) {
+        updateProbe(hoverProbe);
+      }
+    } else {
+      renderer.cursor.active = false;
+      brushUv = null;
+    }
+  });
+
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2 && modeDrag === "pinch") modeDrag = null;
+    if (pointers.size === 0) {
+      modeDrag = null;
+      brushDown = false;
+      flattenStartH = null;
+      canvas.classList.remove("dragging");
+    }
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("pointerleave", () => {
+    if (!brushDown) renderer.cursor.active = false;
+  });
+
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    const factor = Math.exp(clamp(e.deltaY, -180, 180) * 0.0014);
+    renderer.cam.dist = clamp(renderer.cam.dist * factor, 1.0, 7.2);
+  }, { passive: false });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", e => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      paused = !paused;
+      updatePlayUI();
+    } else if (e.key === "s" || e.key === "S") {
+      sim.stepOnce();
+      renderer.uploadFields();
+      updateHUD();
+    } else if (e.key === "r" || e.key === "R") {
+      sim.reset();
+      renderer.uploadFields();
+      updateHUD();
+      showToast("Terrain reset");
+    } else if (e.key === "f" || e.key === "F") {
+      document.getElementById("btn-cam-reset").click();
+    } else if (e.key === "m" || e.key === "M") {
+      setMode((renderer.view.mode + 1) % MODE_META.length);
+    } else if (e.key >= "1" && e.key <= "9") {
+      const order = ["orbit", "inspect", "raise", "lower", "smooth", "flatten", "water", "sediment", "dry"];
+      selectTool(order[Number(e.key) - 1]);
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    renderer.resize();
+  });
+
+  /* =========================================================================
+   *  HUD & PROBE UPDATES
+   * ========================================================================= */
+  function updateProbe(p) {
+    if (!p) return;
+    document.getElementById("pr-xz").textContent = `${p.x.toFixed(2)},${p.z.toFixed(2)}`;
+    document.getElementById("pr-h").textContent  = p.h.toFixed(3);
+    document.getElementById("pr-d").textContent  = p.d.toFixed(3);
+    document.getElementById("pr-s").textContent  = p.s.toFixed(4);
+    document.getElementById("pr-c").textContent  = p.c.toFixed(2);
+    const dhEl = document.getElementById("pr-dh");
+    dhEl.textContent = (p.delta >= 0 ? "+" : "") + p.delta.toFixed(4);
+    dhEl.style.color = p.delta < -0.001 ? "#fca5a5" : (p.delta > 0.001 ? "#5eead4" : "var(--text)");
+    document.getElementById("pr-sl").textContent = p.slopeDeg.toFixed(1) + "°";
+    document.getElementById("pr-v").textContent  = p.speed.toFixed(2);
+    document.getElementById("pr-w").textContent  = Math.round(p.wet * 100) + "%";
+  }
+
+  let fpsFrames = 0, fpsAccum = 0, fpsDisplay = 0;
+  function updateHUD() {
+    document.getElementById("stat-fps").textContent = fpsDisplay > 0 ? fpsDisplay.toFixed(0) : "--";
+    document.getElementById("stat-time").textContent = sim.simTime.toFixed(2) + "s";
+    document.getElementById("stat-water").textContent = sim.totalWater.toFixed(2);
+    document.getElementById("stat-sed").textContent = sim.totalSediment.toFixed(2);
+    document.getElementById("stat-steps").textContent = String(sim.stepCount);
+    document.getElementById("stat-eroded").textContent = sim.totalEroded.toFixed(2);
+    document.getElementById("stat-dep").textContent = sim.totalDeposited.toFixed(2);
+    document.getElementById("stat-vel").textContent = sim.lastMaxSpeed.toFixed(2);
+
+    const stab = document.getElementById("badge-stab");
+    if (sim.recoveredNaNs > 0) {
+      stab.className = "badge warn";
+      stab.textContent = `RECOVERED (${sim.recoveredNaNs})`;
+    } else if (sim.clampEvents > 0) {
+      stab.className = "badge pause";
+      stab.textContent = `CLAMPED (${sim.clampEvents})`;
+    } else {
+      stab.className = "badge run";
+      stab.textContent = "STABLE";
+    }
+
+    if (renderer.pinnedProbe) {
+      updateProbe(sim.sampleBilinear(renderer.pinnedProbe.u, renderer.pinnedProbe.v));
+    } else if (hoverProbe) {
+      updateProbe(sim.sampleBilinear(hoverProbe.u, hoverProbe.v));
+    } else {
+      updateProbe(sim.sampleBilinear(0.5, 0.56));
+    }
+  }
+
+  /* =========================================================================
+   *  DIAGNOSTICS HOOK (READ-ONLY STATE ACCESS FOR INSPECTION & TESTING)
+   * ========================================================================= */
+  window.__EROSION_LAB__ = {
+    getState() {
+      const n = sim.n;
+      let hSum = 0, hSq = 0;
+      for (let i = 0; i < n * n; i++) { hSum += sim.terrain[i]; hSq += sim.terrain[i] * sim.terrain[i]; }
+      return {
+        n,
+        seed: sim.seed,
+        presetId: sim.presetId,
+        boundary: sim.boundary,
+        paused,
+        mode: MODE_META[renderer.view.mode].id,
+        tool: activeTool,
+        simTime: sim.simTime,
+        stepCount: sim.stepCount,
+        totalWater: sim.totalWater,
+        totalSediment: sim.totalSediment,
+        totalEroded: sim.totalEroded,
+        totalDeposited: sim.totalDeposited,
+        minH: sim.minH,
+        maxH: sim.maxH,
+        meanH: hSum / (n * n),
+        maxWater: sim.maxWater,
+        maxConc: sim.maxConc,
+        maxAbsDelta: sim.maxAbsDelta,
+        lastMaxSpeed: sim.lastMaxSpeed,
+        clampEvents: sim.clampEvents,
+        recoveredNaNs: sim.recoveredNaNs,
+        lastStepMs: sim.lastStepMs,
+        simParams: { ...sim.simParams },
+        terrainParams: { ...sim.terrainParams },
+        camera: { ...renderer.cam },
+        view: { ...renderer.view },
+        pinnedProbe: renderer.pinnedProbe ? sim.sampleBilinear(renderer.pinnedProbe.u, renderer.pinnedProbe.v) : null,
+        fps: fpsDisplay,
+        terrainChecksum: hSq
+      };
+    },
+    sample(u, v) { return sim.sampleBilinear(u, v); },
+    exportJsonText() {
+      return JSON.stringify(sim.exportState({ camera: { ...renderer.cam }, view: { ...renderer.view }, paused }));
+    },
+    importJsonText(txt) { loadJsonText(txt, "diagnostic-import"); },
+    getHeightPngDataUrl() {
+      const n = sim.n;
+      const off = document.createElement("canvas");
+      off.width = n; off.height = n;
+      const ctx = off.getContext("2d");
+      const img = ctx.createImageData(n, n);
+      const minH = sim.minH, span = Math.max(1e-5, sim.maxH - minH);
+      for (let i = 0; i < n * n; i++) {
+        const g = Math.round(clamp((sim.terrain[i] - minH) / span, 0, 1) * 255);
+        img.data[i*4] = g; img.data[i*4+1] = g; img.data[i*4+2] = g; img.data[i*4+3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return off.toDataURL("image/png");
+    }
+  };
+
+  /* =========================================================================
+   *  INITIALIZE & MAIN LOOP
+   * ========================================================================= */
+  sim.generate(PRESETS.mountain.seed, PRESETS.mountain.terrain, PRESETS.mountain.boundary);
+  renderer.uploadFields();
+  syncAllUIFromState();
+  syncBrushUI();
+  setMode(0);
+  updatePlayUI();
+  updateHUD();
+
+  let lastFrame = performance.now();
+  let hudTimer = 0;
+
+  function frame(now) {
+    const dtReal = Math.min(0.1, (now - lastFrame) * 0.001);
+    lastFrame = now;
+
+    fpsFrames++;
+    fpsAccum += dtReal;
+    if (fpsAccum >= 0.4) {
+      fpsDisplay = fpsFrames / fpsAccum;
+      fpsFrames = 0;
+      fpsAccum = 0;
+    }
+
+    if (!paused) {
+      sim.stepOnce();
+    } else if (brushDown && brushUv && (activeTool === "raise" || activeTool === "lower" || activeTool === "smooth" || activeTool === "flatten" || activeTool === "water" || activeTool === "sediment" || activeTool === "dry")) {
+      // Allow smooth continuous holding while paused
+      sim.applyBrush(activeTool, brushUv.u, brushUv.v, brushRadius, brushStrength * 0.25, flattenStartH);
+    }
+
+    renderer.render(now * 0.001);
+
+    hudTimer += dtReal;
+    if (hudTimer >= 0.08) {
+      hudTimer = 0;
+      updateHUD();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

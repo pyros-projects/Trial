@@ -2,6 +2,18 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Gemini Helium • All 24 prompts · 2026-12-18
+
+The [Gemini Helium collection](https://trial-by-pyro.netlify.app/models/google_gemini_helium/) includes 24 original HTML files (5,347,747 bytes) and one supplied 1280 × 800 preview per prompt. All 24 production downloads matched the original SHA-256 hashes. The 284 earlier records retained every published field and their order. The four films are unchanged.
+
+All 156 automated tests passed on Linux with the Chromium and bridge UI tests enabled. All 168 production URL checks passed, covering the apps, downloads, previews, share pages, comparisons, public data and a sample of earlier submissions.
+
+Chromium opened each Helium build in the live viewer at 1280 and 390 pixels wide with no uncaught errors or horizontal overflow. The gallery showed 308 builds from 16 models, with Gemini Helium first and its setup listed as Antigravity CLI at `xhigh`. The [four-model comparison](https://trial-by-pyro.netlify.app/#compare-models/shared/google_gemini_helium/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) showed all 96 builds on desktop and in an emulated touch viewport.
+
+Both layouts supported pausing and resetting Flux 2D, playing VESPER-5 and saving its JSON project, and advancing the ecosystem by one tick. In [HEDDLE](https://trial-by-pyro.netlify.app/share/google_gemini_helium/24-capstone/), the checks covered editing and undoing a tie-up, exporting WIF, SVG and PNG, rejecting invalid WIF, reimporting a valid draft and stepping the loom.
+
+Netlify published gallery `6b259db2289a9440c58928d9` and apps `6b259dab5121e1eda8176f4f`.
+
 ## Mistral 5 Nano • Flux Lab · 2026-12-18
 
 The [Flux Lab download](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/) matches the original 54,353-byte HTML file (SHA-256 `93d17ed5fd8b968ece236f225753d929a1b63d20362ca69c7a286f6e309b6351`). The 1280 × 800 preview uses the supplied `final-desktop.png`, which shows dye stirred into two vortices. All 283 earlier entries and four films are unchanged.

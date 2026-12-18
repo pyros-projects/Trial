@@ -57,13 +57,13 @@ Keep the benchmarks. Get your hands on the work.
 
 ## What you can do
 
-- **Compare models on one brief.** Pick two or more models in **Compare models**. Start with the prompts they share, or include every prompt they attempted. Use the arrows, swipe through the results or expand a prompt to see the full grid. **Share selection** copies a link to those models and your choice of prompts. [Try five recent additions together](https://trial-by-pyro.netlify.app/#compare-models/all/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra/google_gemini_carbon/anthropic_fable52).
+- **Compare models on one brief.** Pick two or more models in **Compare models**. Start with the prompts they share, or include every prompt they attempted. Use the arrows, swipe through the results or expand a prompt to see the full grid. **Share selection** copies a link to those models and your choice of prompts. [Compare Gemini Helium, Astra 6.3, Gemini Neon and Astra 6.2 on all 24 prompts](https://trial-by-pyro.netlify.app/#compare-models/shared/google_gemini_helium/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra).
 - **See what each model built.** The [model index](https://trial-by-pyro.netlify.app/#models) maps models to prompts. Select a model to open its collection, a prompt number to compare entries, or a colored square to launch an app.
 - **Try a build.** Select a screenshot or **Run**. Switch models while keeping the same prompt and viewport. **Look for** suggests what to try. The info button opens the screenshot, source download and build details.
 - **Share a build, comparison, or model collection.** Choose **Copy link** on a card to share its maximized app, beside a prompt to share the expanded comparison, or in a model heading to share all of its builds. Each has its own title and screenshot preview.
 - **Run any of the 24 prompts.** Read and copy the complete task, including validation checks and delivery requirements, from the prompt library.
 - **Watch the whole production.** The [Video lab](https://trial-by-pyro.netlify.app/videos/) gives filmmaking experiments their own space: the same brief, different models, finished films. Compare research, storytelling, motion design, narration, and sound. Open the original prompt, switch films in the player, or share an experiment or a single film.
-- **Give the agent the last word.** The Capstone asks it to research, choose a concept the other 23 tasks do not cover, and build a complete experience. Then you get to try its judgment, too.
+- **Give the agent the last word.** The Capstone asks it to research, choose a concept the other 23 tasks do not cover, and build a complete experience. In [Gemini Helium’s HEDDLE](https://trial-by-pyro.netlify.app/share/google_gemini_helium/24-capstone/), edit a weaving pattern and watch the loom turn it into cloth.
 - **Keep evaluation honest.** The local gallery shows evaluator checks, source hashes, stale reports, score summaries, and CSV export. Missing scores stay missing.
 - **Share a focused showcase.** Export the gallery, public prompts, HTML builds, thumbnails, and small share pages for static hosting. Evaluation records and project archives are excluded from that export.
 
@@ -141,8 +141,8 @@ Set display names, colors and release dates in [`gallery/static/appsettings.json
   "siteUrl": "https://trial-by-pyro.netlify.app",
   "artifactOrigin": "https://trial-by-pyro-builds.netlify.app",
   "models": [
-    {"key": "gpt-6.3_astra", "label": "Astra 6.3", "color": "#77DFC0", "releaseDate": "2026-12-11"},
-    {"key": "google_gemini_neon", "label": "Gemini Neon", "color": "#90ACFF", "releaseDate": "2026-11-18"}
+    {"key": "google_gemini_helium", "label": "Gemini Helium", "color": "#F39EC9", "releaseDate": "2026-12-18"},
+    {"key": "mistral_5_nano", "label": "Mistral 5 Nano", "color": "#B7E37A", "releaseDate": "2026-12-17"}
   ]
 }
 ```
@@ -155,6 +155,7 @@ Record the shared harness and setting in `results/<model>/model.toml`. Cards sho
 
 | Model | Release | Harness | Setting |
 |---|---|---|---|
+| Gemini Helium | [2026-12-18](https://aistudio.google.com/docs/changelog#12-18-2026) | [Antigravity CLI](https://antigravity.google/) | xhigh |
 | Mistral 5 Nano | [2026-12-17](https://mistral.ai/news/mistral-5/) | [Pi](https://pi.dev/) | high |
 | Astra 6.3 | [2026-12-11](https://openai.com/index/introducing-gpt-6-3-astra/) | [Codex CLI](https://developers.openai.com/codex/cli) | persistent |
 | Gemini Neon | [2026-11-18](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/) | [Antigravity CLI](https://antigravity.google/) | xhigh |

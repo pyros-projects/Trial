@@ -1,5 +1,10 @@
 # Changelog
 
+## Gemini Helium • All 24 prompts · 2026-12-18
+
+- Added [Gemini Helium’s 24 submissions](https://trial-by-pyro.netlify.app/models/google_gemini_helium/), created with Antigravity CLI at `xhigh`. Trial now has 308 builds from 16 models.
+- [Compare Helium, Astra 6.3, Gemini Neon and Astra 6.2](https://trial-by-pyro.netlify.app/#compare-models/shared/google_gemini_helium/gpt-6.3_astra/google_gemini_neon/gpt-6.2_astra) on all 24 prompts, or try [HEDDLE](https://trial-by-pyro.netlify.app/share/google_gemini_helium/24-capstone/), Helium’s interactive weaving studio.
+
 ## Mistral 5 Nano • Flux Lab · 2026-12-18
 
 - Added [Flux Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/), Mistral 5 Nano’s fluid simulation. [Prompt 01](https://trial-by-pyro.netlify.app/compare/01-fluid-simulation/) now has fifteen submissions.
