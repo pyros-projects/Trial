@@ -2,6 +2,20 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Prompts 01–05 · 2026-12-19
+
+The five [Mistral 5 Nano downloads](https://trial-by-pyro.netlify.app/models/mistral_5_nano/) match the original HTML files by SHA-256 (426,584 bytes in total). [Viscora](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/) replaces Flux Lab on prompt 01. Its download is the original 69,875-byte file (SHA-256 `c01a2c3b9cb138f652c292de80781a4eb253c6c5931cd77ba6c61ce9b0bb5f3d`). Each build has one 1280 × 800 preview taken from the running app.
+
+The export was compared with the published inventory before upload and again on production. The 307 other entries agree in every field and keep their order. The inventory lists 312 builds from 16 models, and Mistral 5 Nano’s setup reads Pi at `max`.
+
+All 26 production URL checks passed. They cover the five apps with their share pages, prompt comparisons and thumbnails, the model collection, the settings and icons, and two earlier builds. The downloads of those two earlier builds still match their files.
+
+In a local Netlify preview, Chromium showed Mistral 5 Nano with 5 of 24 prompts and Pi · max in the model index, and opened each of the five builds in the live viewer with no uncaught errors. On the draft upload, TERRA / LAB ran in the viewer at 60 frames per second.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 fail on the previous commit on that machine.
+
+Netlify published gallery `6b268791a3fdc526cac864fd` and apps `6b268782b375c6153674bacb`.
+
 ## Gemini Helium • All 24 prompts · 2026-12-18
 
 The [Gemini Helium collection](https://trial-by-pyro.netlify.app/models/google_gemini_helium/) includes 24 original HTML files (5,347,747 bytes) and one supplied 1280 × 800 preview per prompt. All 24 production downloads matched the original SHA-256 hashes. The 284 earlier records retained every published field and their order. The four films are unchanged.
