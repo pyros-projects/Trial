@@ -20,6 +20,7 @@
 <div align="center">
   <a href="https://trial-by-pyro.netlify.app/">Live Showcase</a> &middot;
   <a href="https://trial-by-pyro.netlify.app/videos/">Video Lab</a> &middot;
+  <a href="videos/comparisons/">Comparison Clips</a> &middot;
   <a href="#quick-start">Quick Start</a> &middot;
   <a href="prompts/README.md">Prompts</a> &middot;
   <a href="docs/results.md">Results Guide</a> &middot;

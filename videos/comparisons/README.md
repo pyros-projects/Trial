@@ -1,0 +1,51 @@
+# Trial clips
+
+The **[Astra 6.3 reel](X/astra-6.3-all-24.mp4)** cuts through all 24 cases in 40 seconds at 1920 × 1080. Each case takes one bar of the original 144 BPM track. Listen for sounds from the synth, the drone and the clockwork kingfisher.
+
+The **24 comparisons** run for 10 seconds each at 1080 × 1080. The order stays the same throughout.
+
+| Top left | Top right | Bottom left | Bottom right |
+| --- | --- | --- | --- |
+| Gemini Helium | Astra 6.3 | Gemini Neon | Opus 5.5 |
+
+## Watch or share
+
+Open `index.html` in a browser after cloning the repo. The player runs offline. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
+
+Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. Both sets use H.264 in MP4 with stereo AAC where present.
+
+| Clip | X | Master | Sound |
+| --- | --- | --- | :---: |
+| Astra 6.3 · All 24 cases | [30 fps](X/astra-6.3-all-24.mp4) | [60 fps](60fps/astra-6.3-all-24.mp4) | Yes |
+| 01 · 2D Fluid Simulation | [30 fps](X/01-fluid-simulation.mp4) | [60 fps](60fps/01-fluid-simulation.mp4) | — |
+| 02 · Hydraulic Erosion | [30 fps](X/02-hydraulic-erosion.mp4) | [60 fps](60fps/02-hydraulic-erosion.mp4) | — |
+| 03 · Modular Synthesizer | [30 fps](X/03-modular-synth.mp4) | [60 fps](60fps/03-modular-synth.mp4) | Yes |
+| 04 · Soft-Body Physics | [30 fps](X/04-deformable-physics.mp4) | [60 fps](60fps/04-deformable-physics.mp4) | — |
+| 05 · Black Hole Lensing | [30 fps](X/05-black-hole-lensing.mp4) | [60 fps](60fps/05-black-hole-lensing.mp4) | — |
+| 06 · Wave Interference | [30 fps](X/06-wave-laboratory.mp4) | [60 fps](60fps/06-wave-laboratory.mp4) | — |
+| 07 · Orbital Mechanics | [30 fps](X/07-orbital-mission-planner.mp4) | [60 fps](60fps/07-orbital-mission-planner.mp4) | — |
+| 08 · 3D Modeling · SDF & CSG | [30 fps](X/08-sdf-csg-studio.mp4) | [60 fps](60fps/08-sdf-csg-studio.mp4) | — |
+| 09 · Falling Sand | [30 fps](X/09-falling-sand-alchemy.mp4) | [60 fps](60fps/09-falling-sand-alchemy.mp4) | — |
+| 10 · Stealth Heist | [30 fps](X/10-stealth-heist.mp4) | [60 fps](60fps/10-stealth-heist.mp4) | Yes |
+| 11 · Factory Automation | [30 fps](X/11-factory-automation.mp4) | [60 fps](60fps/11-factory-automation.mp4) | Yes |
+| 12 · Rhythm Bullet Hell | [30 fps](X/12-rhythm-bullet-hell.mp4) | [60 fps](60fps/12-rhythm-bullet-hell.mp4) | Yes |
+| 13 · FPV Drone Racing | [30 fps](X/13-drone-racing.mp4) | [60 fps](60fps/13-drone-racing.mp4) | Yes |
+| 14 · Evolution Simulator | [30 fps](X/14-evolution-ecosystem.mp4) | [60 fps](60fps/14-evolution-ecosystem.mp4) | — |
+| 15 · Digital Logic | [30 fps](X/15-digital-logic-lab.mp4) | [60 fps](60fps/15-digital-logic-lab.mp4) | — |
+| 16 · Tactical Roguelike | [30 fps](X/16-procedural-roguelike.mp4) | [60 fps](60fps/16-procedural-roguelike.mp4) | Yes |
+| 17 · Time-Loop Puzzle | [30 fps](X/17-echo-loop-puzzler.mp4) | [60 fps](60fps/17-echo-loop-puzzler.mp4) | Yes |
+| 18 · Storm Simulation | [30 fps](X/18-weather-storm-lab.mp4) | [60 fps](60fps/18-weather-storm-lab.mp4) | Yes |
+| 19 · Generative Graphics | [30 fps](X/19-node-graphics-studio.mp4) | [60 fps](60fps/19-node-graphics-studio.mp4) | — |
+| 20 · City Traffic | [30 fps](X/20-city-traffic-transit.mp4) | [60 fps](60fps/20-city-traffic-transit.mp4) | Yes |
+| 21 · Spreadsheet & Charts | [30 fps](X/21-spreadsheet-chart-studio.mp4) | [60 fps](60fps/21-spreadsheet-chart-studio.mp4) | — |
+| 22 · Vector Design | [30 fps](X/22-vector-layout-studio.mp4) | [60 fps](60fps/22-vector-layout-studio.mp4) | — |
+| 23 · Project Planning | [30 fps](X/23-project-planning-studio.mp4) | [60 fps](60fps/23-project-planning-studio.mp4) | — |
+| 24 · The Capstone | [30 fps](X/24-capstone.mp4) | [60 fps](60fps/24-capstone.mp4) | Yes |
+
+## How the footage was made
+
+The browser ran each submitted build frame by frame. The captures use high detail settings where available. For example, the fluid simulations use each build’s highest grid setting. Controls, camera crops and timing were adjusted for each interface to show comparable actions. Playback speed cannot be used to judge runtime performance. The open-ended capstone shows each model’s own choice of project.
+
+On cases 03, 10, 12, 13, 17, 20 and 24, the orange level meter marks the model you hear. Cases 11, 16 and 18 mix effects from the builds. The remaining comparisons are silent.
+
+To verify both sets, run `sha256sum --check SHA256SUMS` inside this folder.
