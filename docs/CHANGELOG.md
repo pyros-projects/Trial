@@ -1,5 +1,10 @@
 # Changelog
 
+## Mistral 5 Nano • Prompts 01–05 at max · 2026-12-19
+
+- Added Mistral 5 Nano’s submissions for prompts 02 to 05: the [TERRA / LAB](https://trial-by-pyro.netlify.app/share/mistral_5_nano/02-hydraulic-erosion/) erosion laboratory, the [FORM](https://trial-by-pyro.netlify.app/share/mistral_5_nano/03-modular-synth/) music workstation, the [Form/Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/04-deformable-physics/) soft-body playground and [Black Hole Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/05-black-hole-lensing/). Trial now has 312 builds from 16 models.
+- Replaced Flux Lab on prompt 01 with [Viscora](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/). Flux Lab came from a run with Pi at `high`. All five Mistral builds come from runs at `max`, and **Setup** in the viewer now says so.
+
 ## Gemini Helium • All 24 prompts · 2026-12-18
 
 - Added [Gemini Helium’s 24 submissions](https://trial-by-pyro.netlify.app/models/google_gemini_helium/), created with Antigravity CLI at `xhigh`. Trial now has 308 builds from 16 models.

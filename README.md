@@ -156,7 +156,7 @@ Record the shared harness and setting in `results/<model>/model.toml`. Cards sho
 | Model | Release | Harness | Setting |
 |---|---|---|---|
 | Gemini Helium | [2026-12-18](https://aistudio.google.com/docs/changelog#12-18-2026) | [Antigravity CLI](https://antigravity.google/) | xhigh |
-| Mistral 5 Nano | [2026-12-17](https://mistral.ai/news/mistral-5/) | [Pi](https://pi.dev/) | high |
+| Mistral 5 Nano | [2026-12-17](https://mistral.ai/news/mistral-5/) | [Pi](https://pi.dev/) | max |
 | Astra 6.3 | [2026-12-11](https://openai.com/index/introducing-gpt-6-3-astra/) | [Codex CLI](https://developers.openai.com/codex/cli) | persistent |
 | Gemini Neon | [2026-11-18](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/) | [Antigravity CLI](https://antigravity.google/) | xhigh |
 | Astra 6.2 | [2026-11-17](https://openai.com/index/introducing-gpt-6-2-astra-sol/) | [Codex CLI](https://developers.openai.com/codex/cli) | xhigh |
