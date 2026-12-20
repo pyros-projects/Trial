@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 06 · 2026-12-20
+
+- Added [Wave Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/06-wave-laboratory/), Mistral 5 Nano’s interference and diffraction laboratory for prompt 06, from a run with Pi at `max`. Trial now has 313 builds from 16 models.
+
 ## Mistral 5 Nano • Prompts 01–05 at max · 2026-12-19
 
 - Added Mistral 5 Nano’s submissions for prompts 02 to 05: the [TERRA / LAB](https://trial-by-pyro.netlify.app/share/mistral_5_nano/02-hydraulic-erosion/) erosion laboratory, the [FORM](https://trial-by-pyro.netlify.app/share/mistral_5_nano/03-modular-synth/) music workstation, the [Form/Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/04-deformable-physics/) soft-body playground and [Black Hole Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/05-black-hole-lensing/). Trial now has 312 builds from 16 models.
