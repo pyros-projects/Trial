@@ -2,6 +2,20 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Prompt 06 · 2026-12-20
+
+The download of [Wave Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/06-wave-laboratory/) matches the original 97,633-byte HTML file (SHA-256 `81faf1b27f89bd81307c6f2350bace165273d7daa34d1678a4fdaab457d49263`). Its 1280 × 800 preview was taken from the running app.
+
+The export was compared with the published inventory before upload, on the draft and again on production. On production the 312 other entries agree in every field and keep their order. The inventory lists 313 builds from 16 models.
+
+All 12 production URL checks passed. They cover the app with its download, share page, prompt comparison and thumbnail, the model collection, the settings, and three earlier builds. The downloads of two earlier builds still match their files.
+
+On the draft upload and on production, Chromium opened Wave Lab in the live viewer with no uncaught errors. On the draft it ran at 60 frames per second, and the model index showed Mistral 5 Nano with 6 of 24 prompts and Pi · max.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 failed on that machine at the previous publication.
+
+Netlify published gallery `6b285765cd7b2c509450dae7` and apps `6b28575f0f8ecd6fc9562e3a`.
+
 ## Mistral 5 Nano • Prompts 01–05 · 2026-12-19
 
 The five [Mistral 5 Nano downloads](https://trial-by-pyro.netlify.app/models/mistral_5_nano/) match the original HTML files by SHA-256 (426,584 bytes in total). [Viscora](https://trial-by-pyro.netlify.app/share/mistral_5_nano/01-fluid-simulation/) replaces Flux Lab on prompt 01. Its download is the original 69,875-byte file (SHA-256 `c01a2c3b9cb138f652c292de80781a4eb253c6c5931cd77ba6c61ce9b0bb5f3d`). Each build has one 1280 × 800 preview taken from the running app.
