@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Athanor · 2026-12-22
+
+The [prompt 09 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/09-falling-sand-alchemy/index.html) matches the submitted 240,262-byte HTML file (SHA-256 `3f28ec6280dcc0b419d97d7b85b87223aae184b9b11e4a41b7111b48f6fb3630`). The gallery now contains 331 builds. All 330 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 31 HTTP checks. On production, Chromium ran the volcano scene at 1120 × 760 and in touch emulation at 390 × 844. Both runs registered boiling and solidification. The test paused the simulation, advanced one tick, switched between Temperature and Material, painted sand and confirmed that Undo restored the previous grid before resuming. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29b832da8bbb634b35add5` and apps `6b29b82a80669b19d69c9df1`.
+
 ## Opus 5.6 • Fieldwork · 2026-12-22
 
 The [prompt 08 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/08-sdf-csg-studio/index.html) matches the submitted 213,907-byte HTML file (SHA-256 `be028317698e468618e8627ee3bae616b57aebe3e18a9c11f477e39003721a70`). The gallery now contains 330 builds. All 329 earlier entries kept their published fields, order and thumbnails.

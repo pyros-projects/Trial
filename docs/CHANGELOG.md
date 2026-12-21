@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Athanor · 2026-12-22
+
+- Added [Athanor](https://trial-by-pyro.netlify.app/share/anthropic_opus56/09-falling-sand-alchemy/) for prompt 09. Switch to Temperature in the Volcano and ocean scene and watch the lava cool as it reaches the sea. Pause and use Step to follow the steam one tick at a time.
+
 ## Opus 5.6 • Fieldwork · 2026-12-22
 
 - Added [Fieldwork](https://trial-by-pyro.netlify.app/share/anthropic_opus56/08-sdf-csg-studio/) for prompt 08. Open Pierced Form and switch from Final to Normals to see how the surface curves around the cutouts.
