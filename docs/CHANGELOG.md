@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 13 · 2026-12-21
+
+- Added [VECTOR](https://trial-by-pyro.netlify.app/share/mistral_5_nano/13-drone-racing/), Mistral 5 Nano’s FPV drone-racing simulator for prompt 13, from a run with Pi at `max`. Trial now has 320 builds from 16 models.
+
 ## Mistral 5 Nano • Prompt 12 · 2026-12-21
 
 - Added [BEATBREAK](https://trial-by-pyro.netlify.app/share/mistral_5_nano/12-rhythm-bullet-hell/), Mistral 5 Nano’s rhythm-synchronized bullet hell for prompt 12, from a run with Pi at `max`. Trial now has 319 builds from 16 models.
