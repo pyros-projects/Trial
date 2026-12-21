@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 10 · 2026-12-21
+
+- Added [NIGHT//SHIFT](https://trial-by-pyro.netlify.app/share/mistral_5_nano/10-stealth-heist/), Mistral 5 Nano’s procedural stealth heist for prompt 10, from a run with Pi at `max`. Trial now has 317 builds from 16 models.
+
 ## Mistral 5 Nano • Prompt 09 · 2026-12-21
 
 - Added [Alchemy](https://trial-by-pyro.netlify.app/share/mistral_5_nano/09-falling-sand-alchemy/), Mistral 5 Nano’s falling-sand laboratory with 23 materials for prompt 09, from a run with Pi at `max`. Trial now has 316 builds from 16 models.
