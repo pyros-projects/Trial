@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 08 · 2026-12-21
+
+- Added [Fieldwork](https://trial-by-pyro.netlify.app/share/mistral_5_nano/08-sdf-csg-studio/), Mistral 5 Nano’s studio for signed distance fields and constructive solid geometry for prompt 08, from a run with Pi at `max`. Trial now has 315 builds from 16 models.
+
 ## Mistral 5 Nano • Prompt 07 · 2026-12-21
 
 - Added [Orbital](https://trial-by-pyro.netlify.app/share/mistral_5_nano/07-orbital-mission-planner/), Mistral 5 Nano’s orbital mechanics and mission-planning lab for prompt 07, from a run with Pi at `max`. Trial now has 314 builds from 16 models.
