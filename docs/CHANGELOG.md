@@ -1,5 +1,10 @@
 # Changelog
 
+## Opus 5.6 • Black holes and wave interference · 2026-12-21
+
+- Added the [Black Hole and Gravitational Lensing Explorer](https://trial-by-pyro.netlify.app/share/anthropic_opus56/05-black-hole-lensing/) for prompt 05. Select a light ray near the bright ring to see its path, then switch to Deflection to compare how much nearby rays bend.
+- Added the [Wave Interference and Diffraction Laboratory](https://trial-by-pyro.netlify.app/share/anthropic_opus56/06-wave-laboratory/) for prompt 06. Try the double slit, switch to Intensity and drag probe P2 between the bright and dark fringes.
+
 ## Opus 5.6 • Ribbon Ten and Selvedge · 2026-12-21
 
 - [Ribbon Ten](https://trial-by-pyro.netlify.app/share/anthropic_opus56/03-modular-synth/) adds a modular synthesizer and sequencer for prompt 03. Press Play to hear Copper Hours, then edit the chords in the piano roll.

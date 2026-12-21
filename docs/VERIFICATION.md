@@ -2,6 +2,19 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Black holes and wave interference · 2026-12-21
+
+The two releases brought the gallery to 328 builds across 17 models. Both downloads match the original HTML files byte for byte. Each release preserved the fields and order of all previous entries.
+
+| Prompt | Download | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| 05 | [Black Hole and Gravitational Lensing Explorer](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/05-black-hole-lensing/index.html) | 123,835 | `e84353413957dcfc395383c43afce95875930a4c761a8937a48f966f04a3e115` |
+| 06 | [Wave Interference and Diffraction Laboratory](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/06-wave-laboratory/index.html) | 171,422 | `729c198ac71f6b1978b006483259311ffd73f3de8b1b877412aa7cbeb05cfa54` |
+
+Both draft and production passed 23 HTTP checks for prompt 05 and 25 for prompt 06. Chromium opened each production share link at 1120 × 760 and in touch emulation at 390 × 844. In the explorer, the test paused the scene, inspected a ray, switched to Deflection and resumed. In the wave lab, the test paused the double slit, advanced one step, switched to Intensity and resumed. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29ad1c35b72a45cfe77091` and apps `6b29ad15ead659101f7bc109` for prompt 05, then gallery `6b29ad860d59174fba22fe3c` and apps `6b29ad7fc86c606d4ccd1213` for prompt 06.
+
 ## Opus 5.6 • Ribbon Ten and Selvedge · 2026-12-21
 
 The gallery now contains 326 builds across 17 models. All 324 earlier entries kept their published fields and relative order. Both new downloads match their submitted HTML files byte for byte.
