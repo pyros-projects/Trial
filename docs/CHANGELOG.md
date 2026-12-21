@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Hydraulic Erosion Laboratory · 2026-12-21
+
+- Added [Hydraulic Erosion Laboratory](https://trial-by-pyro.netlify.app/share/anthropic_opus56/02-hydraulic-erosion/). Try Island rainfall, then switch to Change to see where rain cuts into the slopes and deposits sediment. The gallery now holds 324 builds from 17 models.
+
 ## Opus 5.6 and Fable 5.2 • Tactical Roguelike · 2026-12-21
 
 - Added [Cartophage](https://trial-by-pyro.netlify.app/share/anthropic_opus56/16-procedural-roguelike/) by Opus 5.6 and [Emberdeep](https://trial-by-pyro.netlify.app/share/anthropic_fable52/16-procedural-roguelike/) by Fable 5.2. [Compare prompt 16](https://trial-by-pyro.netlify.app/compare/16-procedural-roguelike/) to see how each game signals an incoming attack. Trial now has 323 builds from 17 models.

@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hydraulic Erosion Laboratory</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315252b'/%3E%3Cpath d='M3 24 12 9l5 8 3-4 9 11z' fill='%23d9c7a0'/%3E%3Cpath d='M12 9c1 5-2 7 1 10s1 3 2 5' stroke='%2359a9d6' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<style>
+:root {
+  --paper: #f2f5f2; --paper-2: #e4eae6; --ink: #15252b; --mut: #53656b; --rule: #c8d2ce;
+  --water: #17689c; --cut: #a63d22; --ok: #2c6b4f; --warn: #8a5a00;
+  --ui: Optima, Candara, "Noto Sans", "Segoe UI", sans-serif;
+  --num: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", "Noto Sans Mono", "Liberation Mono", monospace;
+  --left: 236px; --right: 304px; --gap: 12px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd9d9; color: var(--ink); font: 13px/1.35 var(--ui); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
+#view.edit { cursor: crosshair; } #view.drag { cursor: grabbing; }
+#view:focus-visible { box-shadow: inset 0 0 0 3px var(--water); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--water); outline-offset: 1px; }
+
+.card { background: rgba(242,245,242,.95); border: 1px solid rgba(21,37,43,.22); border-top: 3px solid var(--ink); box-shadow: 0 6px 22px rgba(21,37,43,.13); }
+.card h2 { margin: 0; font-size: 13px; font-weight: 700; }
+
+/* left column: title block, readings, tools, probe */
+#left { position: fixed; left: var(--gap); top: var(--gap); bottom: var(--gap); width: var(--left); display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: none; pointer-events: none; }
+#left::-webkit-scrollbar { display: none; }
+#left > * { pointer-events: auto; flex: none; }
+#title { padding: 7px 10px 8px; }
+#title h1 { margin: 0; font-size: 18px; line-height: 1.08; letter-spacing: -.01em; font-weight: 700; }
+#title p { margin: 3px 0 0; color: var(--mut); font-size: 12px; }
+#state { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-bottom: 1px solid var(--rule); font-weight: 700; }
+#state i { width: 9px; height: 9px; background: var(--ok); border-radius: 50%; flex: none; }
+#state.paused i { background: transparent; border: 2px solid var(--cut); }
+#state span:last-child { margin-left: auto; font: 600 12px var(--num); }
+#status dl { margin: 0; padding: 5px 10px 7px; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; }
+#status dt { color: var(--mut); font-size: 12px; } #status dd { margin: 0; text-align: right; font: 12px/1.45 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#health.bad { color: var(--cut); font-weight: 700; } #health.note { color: var(--warn); }
+
+#toolgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--rule); border-bottom: 1px solid var(--rule); }
+#toolgrid button { border: 0; background: var(--paper); padding: 6px 2px 5px; display: grid; justify-items: center; gap: 2px; font-size: 12px; line-height: 1.1; }
+#toolgrid button:hover { background: var(--paper-2); }
+#toolgrid button[aria-pressed=true] { background: var(--ink); color: #fff; }
+#toolgrid svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#brushset { padding: 5px 10px 7px; }
+
+#probe { padding: 6px 10px 8px; }
+#probe header { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#probe header button { border: 0; background: none; padding: 0; color: var(--water); text-decoration: underline; font-size: 12px; }
+#probe dl { margin: 3px 0 0; display: grid; grid-template-columns: auto 1fr; row-gap: 0; }
+#probe dt { color: var(--mut); font-size: 12px; } #probe dd { margin: 0; text-align: right; font: 12px/1.45 var(--num); white-space: nowrap; }
+#probe .hist { margin-top: 5px; border-top: 1px solid var(--rule); padding-top: 4px; }
+#hist { width: 100%; height: 74px; display: block; }
+
+/* right column: controls */
+#panel { position: fixed; right: var(--gap); top: var(--gap); bottom: var(--gap); width: var(--right); display: flex; flex-direction: column; }
+#panel .scroll { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: #9fb0ae transparent; overscroll-behavior: contain; }
+#panel > header { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+#panel > header h2 { flex: 1; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule); border-bottom: 1px solid var(--rule); }
+.presets button { border: 0; background: var(--paper); text-align: left; padding: 6px 10px; line-height: 1.15; min-height: 38px; }
+.presets button:hover { background: var(--paper-2); }
+.presets button[aria-pressed=true] { background: var(--ink); color: #fff; }
+details { border-bottom: 1px solid var(--rule); }
+summary { list-style: none; cursor: pointer; padding: 7px 10px; font-weight: 700; display: flex; justify-content: space-between; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font: 700 14px/1.2 var(--num); color: var(--mut); }
+details[open] > summary::after { content: "\2212"; }
+summary:hover { background: var(--paper-2); }
+.body { padding: 0 10px 8px; }
+.row { display: grid; grid-template-columns: 104px 1fr 66px; align-items: center; gap: 8px; min-height: 25px; }
+.row > label { line-height: 1.1; } .row output { font: 12px var(--num); text-align: right; white-space: nowrap; }
+.row select, .row input[type=text] { grid-column: 2 / 4; width: 100%; border: 1px solid #93a5a4; background: #fff; padding: 3px 5px; border-radius: 0; min-width: 0; }
+.row .combo { grid-column: 2 / 4; display: flex; gap: 4px; } .row .combo input { flex: 1; font-family: var(--num); }
+#brushset .row { grid-template-columns: 56px 1fr 46px; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; padding: 4px 0 2px; }
+.checks label { display: flex; align-items: center; gap: 6px; min-height: 22px; } .checks input { accent-color: var(--ink); margin: 0; width: 15px; height: 15px; }
+.btns { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 6px; }
+.btn { border: 1px solid var(--ink); background: transparent; padding: 5px 9px; line-height: 1.15; }
+.btn:hover { background: var(--paper-2); } .btn:active { background: var(--rule); }
+.btn.solid { background: var(--ink); color: #fff; } .btn.solid:hover { background: #274048; }
+.btn.due { background: var(--water); border-color: var(--water); color: #fff; }
+.hint { color: var(--mut); font-size: 12px; margin: 5px 0 0; line-height: 1.3; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 0; background: transparent; cursor: pointer; --p: 50%; min-width: 0; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, var(--ink) var(--p), #a9b8b5 var(--p)); }
+input[type=range]::-moz-range-track { height: 3px; background: #a9b8b5; } input[type=range]::-moz-range-progress { height: 3px; background: var(--ink); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 17px; margin-top: -7px; background: var(--paper); border: 2px solid var(--ink); }
+input[type=range]::-moz-range-thumb { width: 6px; height: 13px; border-radius: 0; background: var(--paper); border: 2px solid var(--ink); }
+input[type=range]:hover::-webkit-slider-thumb { background: var(--water); }
+
+/* dock: transport, view modes, legend */
+#dock { position: fixed; bottom: var(--gap); left: calc(var(--left) + 2 * var(--gap)); right: calc(var(--right) + 2 * var(--gap)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+#dock > * { pointer-events: auto; }
+#legend { padding: 5px 10px 6px; width: min(360px, 100%); }
+#legend header { display: flex; justify-content: space-between; gap: 10px; } #legend header span { color: var(--mut); font-size: 12px; }
+#ramp { height: 10px; margin: 4px 0 2px; border: 1px solid rgba(21,37,43,.35); }
+#ticks { display: flex; justify-content: space-between; font: 11px var(--num); }
+#swatches { display: flex; flex-wrap: wrap; gap: 2px 11px; font-size: 12px; margin-top: 3px; } #swatches span { display: inline-flex; align-items: center; gap: 5px; } #swatches i { width: 11px; height: 11px; border: 1px solid rgba(21,37,43,.35); }
+#bar { display: flex; max-width: 100%; }
+#transport { display: flex; border-right: 1px solid var(--rule); }
+#transport button, #modes button { border: 0; background: transparent; padding: 0 9px; height: 38px; white-space: nowrap; }
+#transport button { display: flex; align-items: center; gap: 6px; padding: 0 10px; } #transport svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+#play { background: var(--ink) !important; color: #fff; min-width: 86px; }
+#transport button:hover, #modes button:hover { background: var(--paper-2); }
+#modes { display: flex; overflow-x: auto; scrollbar-width: none; } #modes::-webkit-scrollbar { display: none; }
+#modes button[aria-checked=true] { box-shadow: inset 0 -3px 0 var(--ink); font-weight: 700; }
+
+#compass { position: fixed; right: calc(var(--right) + 2 * var(--gap)); top: var(--gap); width: 58px; height: 58px; border: 0; background: none; padding: 0; }
+#compass svg { width: 100%; height: 100%; overflow: visible; }
+#pin { position: fixed; left: 0; top: 0; width: 18px; height: 26px; margin: -26px 0 0 -9px; pointer-events: none; }
+#toasts { position: fixed; top: var(--gap); left: 50%; transform: translateX(-50%); display: grid; gap: 6px; z-index: 20; width: max-content; max-width: min(440px, calc(100vw - 24px)); pointer-events: none; }
+.toast { background: var(--ink); color: #fff; padding: 8px 12px; box-shadow: 0 6px 20px rgba(21,37,43,.3); animation: drop .18s ease-out; } .toast.err { background: var(--cut); }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+#help { position: fixed; inset: 0; margin: auto; width: min(560px, calc(100vw - 24px)); height: fit-content; max-height: calc(100vh - 24px); overflow: auto; padding: 14px 18px 16px; z-index: 30; color: var(--ink); }
+#help::backdrop { background: rgba(21,37,43,.4); } #help h2 { font-size: 18px; margin-bottom: 6px; } #help h3 { margin: 12px 0 3px; font-size: 13px; }
+#help table { border-collapse: collapse; width: 100%; } #help td { padding: 3px 8px 3px 0; border-top: 1px solid var(--rule); vertical-align: top; } #help td:first-child { font-weight: 700; white-space: nowrap; width: 1%; padding-right: 16px; } #help p { margin: 4px 0; }
+#fatal { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; background: var(--paper); z-index: 40; } #fatal h2 { font-size: 20px; margin: 0 0 6px; } #fatal p { max-width: 460px; margin: 0; }
+.only-narrow { display: none !important; }
+
+@media (max-width: 1180px) and (min-width: 821px) { :root { --right: 276px; --left: 214px; } #transport button span { display: none; } #play { min-width: 0; } #modes button { padding: 0 6px; } #transport button { padding: 0 9px; } }
+@media (max-height: 900px) and (min-width: 821px) { #left { gap: 6px; } #title { padding: 5px 10px 6px; } #title p { display: none; } #title h1 { font-size: 16px; } #state { padding: 4px 10px; } #status dl { padding: 3px 10px 4px; row-gap: 0; } #status dd, #probe dd { line-height: 1.35; } #status dt, #probe dt { line-height: 1.35; } #toolgrid button { padding: 4px 2px 3px; gap: 1px; } #toolgrid svg { width: 18px; height: 18px; } #brushset { padding: 2px 10px 4px; } #brushset .row { min-height: 22px; } #probe { padding: 4px 10px 5px; } #hist { height: 70px; } }
+@media (max-height: 760px) and (min-width: 821px) { #status .extra { display: none; } }
+
+@media (max-width: 820px) {
+  :root { --gap: 8px; }
+  .only-narrow { display: flex !important; }
+  #left { display: contents; }
+  #title, .wide { display: none !important; }
+  #status { position: fixed; top: var(--gap); left: var(--gap); right: var(--gap); }
+  #state { padding: 4px 9px; }
+  #status dl { grid-template-columns: auto 1fr auto 1fr; padding: 3px 9px 5px; column-gap: 7px; } #status dd { font-size: 11px; line-height: 1.5; } #status dt { font-size: 11px; line-height: 1.5; } #status .extra { display: none; }
+  #dock { left: var(--gap); right: var(--gap); bottom: calc(var(--gap) + env(safe-area-inset-bottom)); gap: 6px; align-items: stretch; }
+  #bar { flex-direction: column; } #transport { border-right: 0; border-bottom: 1px solid var(--rule); } #transport button { flex: 1; justify-content: center; height: 44px; padding: 0 6px; } #modes button { height: 42px; padding: 0 12px; }
+  #legend { width: 100%; padding: 4px 9px 5px; }
+  #tools { position: fixed; left: var(--gap); right: var(--gap); bottom: calc(var(--dockh, 160px) + 14px + env(safe-area-inset-bottom)); }
+  #toolgrid { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 0; gap: 0; background: transparent; } #toolgrid::-webkit-scrollbar { display: none; } #toolgrid button { flex: 1 0 58px; min-height: 46px; background: transparent; border-right: 1px solid var(--rule); }
+  #brushset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; padding: 2px 9px; } #brushset .row { grid-template-columns: auto 1fr auto; gap: 6px; min-height: 34px; } #brushset.idle { display: none; }
+  #probe { position: fixed; left: var(--gap); right: var(--gap); top: calc(var(--stath, 90px) + 14px); padding: 4px 9px 5px; } #probe dl { grid-template-columns: auto 1fr auto 1fr; column-gap: 7px; } #probe dt, #probe dd { font-size: 11px; line-height: 1.5; } #probe .hist { display: none; }
+  #panel { background: var(--paper); left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 66vh; transform: translateY(105%); visibility: hidden; transition: transform .2s ease-out, visibility 0s .2s; z-index: 10; padding-bottom: env(safe-area-inset-bottom); }
+  #panel.open { transform: none; visibility: visible; transition: transform .2s ease-out; }
+  .row { grid-template-columns: 112px 1fr 64px; min-height: 36px; } input[type=range] { height: 32px; } input[type=range]::-webkit-slider-thumb { width: 16px; height: 24px; margin-top: -11px; }
+  .btn { padding: 9px 12px; } summary { padding: 11px 10px; } .row select, .row input[type=text] { font-size: 16px; padding: 6px; }
+  #compass { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Interactive 3D terrain. Drag to orbit or to use the selected tool. Arrow keys orbit, plus and minus zoom."></canvas>
+
+<div id="left">
+  <div id="title" class="card"><h1>Hydraulic Erosion Laboratory</h1><p id="subtitle">1 km &times; 1 km terrain block</p></div>
+  <section id="status" class="card" aria-label="Simulation status">
+    <div id="state"><i></i><span id="stateText">Starting</span><span id="fps">– fps</span></div>
+    <dl>
+      <dt>Sim time</dt><dd id="sTime">0:00</dd>
+      <dt>Grid</dt><dd id="sGrid">–</dd>
+      <dt>Water</dt><dd id="sWater">–</dd>
+      <dt>Sediment</dt><dd id="sSed" title="Suspended load, as equivalent volume of bed material">–</dd>
+      <dt>Eroded</dt><dd id="sEro">–</dd>
+      <dt>Deposited</dt><dd id="sDep">–</dd>
+      <dt>View</dt><dd id="sMode">–</dd>
+      <dt>Solver</dt><dd id="health">–</dd>
+      <dt class="extra">Rate</dt><dd class="extra" id="sRate" title="Simulation ticks completed per second (target 60)">–</dd>
+      <dt class="extra">Time step</dt><dd class="extra" id="sDt">–</dd>
+      <dt class="extra">Peak flow</dt><dd class="extra" id="sFlow">–</dd>
+      <dt class="extra">Mass error</dt><dd class="extra" id="sErr" title="Unaccounted water / unaccounted solids, relative to everything that entered">–</dd>
+    </dl>
+  </section>
+  <section id="tools" class="card" aria-label="Terrain tools">
+    <div id="toolgrid" role="group" aria-label="Pointer tool"></div>
+    <div id="brushset"></div>
+  </section>
+  <section id="probe" class="card" aria-label="Probe" hidden>
+    <header><h2 id="probeTitle">Probe</h2><button id="unpin" type="button" hidden>Unpin</button></header>
+    <dl id="probeList"></dl>
+    <div class="hist" hidden><canvas id="hist" role="img" aria-label="History of bed elevation and water depth at the pinned point"></canvas></div>
+  </section>
+</div>
+
+<aside id="panel" class="card" aria-label="Controls">
+  <header><h2>Experiment</h2><button class="btn" id="helpBtn" type="button">Help</button><button class="btn only-narrow" id="closePanel" type="button">Close</button></header>
+  <div class="scroll" id="controls"><div class="presets" id="presets" role="group" aria-label="Presets"></div></div>
+</aside>
+
+<div id="dock">
+  <section id="legend" class="card" aria-label="Legend"><header><h2 id="legTitle"></h2><span id="legNote"></span></header><div id="ramp"></div><div id="ticks"></div><div id="swatches"></div></section>
+  <div id="bar" class="card">
+    <div id="transport">
+      <button id="play" type="button" aria-label="Pause simulation"></button>
+      <button id="step" type="button" aria-label="Single step" title="Advance one tick (.)"><svg viewBox="0 0 14 14"><path d="M2 1.5 9 7l-7 5.5zM10 1.5h2.4v11H10z"/></svg><span>Step</span></button>
+      <button id="reset" type="button" aria-label="Reset to initial terrain" title="Back to the initial terrain (R)"><svg viewBox="0 0 14 14"><path d="M7 2a5 5 0 1 0 5 5h-1.9A3.1 3.1 0 1 1 7 3.9V6l4-3-4-3z"/></svg><span>Reset</span></button>
+      <button id="openPanel" class="only-narrow" type="button">Controls</button>
+    </div>
+    <div id="modes" role="radiogroup" aria-label="Visualization mode"></div>
+  </div>
+</div>
+
+<button id="compass" type="button" aria-label="Reset camera" title="Reset camera (Home)"><svg viewBox="-30 -30 60 60"><circle r="23" fill="rgba(242,245,242,.9)" stroke="#15252b" stroke-opacity=".35"/><g id="needle"><path d="M0-18 5 0H-5z" fill="#a63d22"/><path d="M0 18 5 0H-5z" fill="#15252b"/><text y="-20.5" text-anchor="middle" font-size="9" font-weight="700" fill="#15252b" dy="-3">N</text></g><g id="sunmark"><circle cy="-23" r="4.2" fill="#e8a92c" stroke="#15252b" stroke-width=".8"/></g></svg></button>
+<svg id="pin" viewBox="0 0 18 26" hidden><path d="M9 25C7 18 2 14 2 9a7 7 0 0 1 14 0c0 5-5 9-7 16z" fill="#a63d22" stroke="#fff" stroke-width="1.5"/><circle cx="9" cy="9" r="2.4" fill="#fff"/></svg>
+<div id="toasts" role="status" aria-live="polite"></div>
+<input id="file" type="file" accept=".json,application/json" aria-label="Import simulation state" hidden>
+
+<dialog id="help" class="card" aria-labelledby="helpT">
+  <h2 id="helpT">Working the terrain</h2>
+  <p>Rain and rivers run downhill, pick up sediment where flow is fast and steep, and drop it where flow slows. Everything you see is the live heightfield.</p>
+  <h3>Pointer</h3>
+  <table>
+    <tr><td>Left drag</td><td>Selected tool. With Navigate, or when starting off the terrain, it orbits.</td></tr>
+    <tr><td>Right drag</td><td>Orbit, whatever tool is selected</td></tr>
+    <tr><td>Shift or middle drag</td><td>Pan</td></tr>
+    <tr><td>Wheel, pinch</td><td>Zoom. Two fingers also pan and rotate.</td></tr>
+  </table>
+  <h3>Keys</h3>
+  <table>
+    <tr><td>Space</td><td>Pause or resume</td></tr><tr><td>. (period)</td><td>Single step</td></tr><tr><td>R, G</td><td>Reset, regenerate</td></tr>
+    <tr><td>1 to 9</td><td>Tools in order</td></tr><tr><td>[ and ]</td><td>Brush radius</td></tr><tr><td>M</td><td>Next visualization mode</td></tr><tr><td>Arrows, + and −, Home</td><td>Orbit, zoom, reset camera</td></tr>
+  </table>
+  <h3>Reading the numbers</h3>
+  <p>Hydraulics use real units. Bed change is accelerated so that minutes show what takes centuries. Reset returns to the starting terrain. Regenerate builds a new one from the seed and terrain settings.</p>
+  <form method="dialog" class="btns"><button class="btn solid">Close</button></form>
+</dialog>
+<div id="fatal" hidden><div><h2>WebGL 2 is not available</h2><p id="fatalText">This laboratory draws its terrain with WebGL 2. Turn on hardware acceleration or open the file in a current version of Chrome, Edge, Firefox or Safari.</p></div></div>
+<script id="sim-core">
+/* ======================================================================
+   SIMULATION CORE
+   Runs inside a Web Worker (or on the main thread if workers are blocked).
+
+   Water     Local-inertial shallow-water equations on a staggered grid:
+             face discharges q [m2/s] are accelerated by the free-surface
+             gradient and damped semi-implicitly by Darcy-Weisbach friction.
+             A positivity limiter guarantees that no cell exports more water
+             than it holds, so volume is conserved to round-off.
+   Sediment  Transport capacity follows unit stream power (q . grad H), so
+             flat water has none (lakes silt up, deltas grow) and concentrated
+             steep flow has most (channels incise). Transport is a
+             conservative upwind flux of suspended load.
+   Bed       Bedrock with horizontal strata of varying hardness beneath a
+             loose alluvial layer. Talus collapse moves over-steep material.
+   Units     metres and seconds on a 1 km x 1 km tile. Erosion coefficients
+             are strongly accelerated relative to nature (morphological
+             acceleration), hydraulics are not.
+   ====================================================================== */
+function createErosionSim(post) {
+  'use strict';
+  const L = 1000, G = 9.81, BED_MIN = 0, BED_MAX = 700, CMAX = 0.45;
+  const MORPH = 20;               // morphological acceleration: 1 unit of eroded bed is carried as 1/MORPH units of real load
+  const TICK = 1.0;               // simulated seconds per tick at speed 1
+  const TICKS_PER_SECOND = 60;    // wall-clock tick rate the pump aims for
+  const MAX_SUBSTEPS = 48;
+  const F64 = Float64Array, F32 = Float32Array;
+
+  /* ---------- deterministic noise ---------- */
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0; str = String(str);
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+    return h >>> 0;
+  }
+  function rng(a) {
+    return function () {
+      a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeNoise(seed) {
+    const r = rng(seed), p = new Uint8Array(512), gx = new F64(256), gy = new F64(256);
+    const t = Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const k = t[i]; t[i] = t[j]; t[j] = k; }
+    for (let i = 0; i < 512; i++) p[i] = t[i & 255];
+    for (let i = 0; i < 256; i++) { const a = r() * Math.PI * 2; gx[i] = Math.cos(a); gy[i] = Math.sin(a); }
+    return function (x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, X = xi & 255, Y = yi & 255;
+      const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+      const a = p[p[X] + Y], b = p[p[X + 1] + Y], c = p[p[X] + Y + 1], d = p[p[X + 1] + Y + 1];
+      const n0 = gx[a] * fx + gy[a] * fy, n1 = gx[b] * (fx - 1) + gy[b] * fy;
+      const n2 = gx[c] * fx + gy[c] * (fy - 1), n3 = gx[d] * (fx - 1) + gy[d] * (fy - 1);
+      return 1.5 * (n0 + u * (n1 - n0) + v * ((n2 + u * (n3 - n2)) - (n0 + u * (n1 - n0))));
+    };
+  }
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const sstep = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  /* ---------- parameters ---------- */
+  const P = {
+    seed: '4207', landform: 'mountain', relief: 190, scale: 3.4, roughness: 0.42, ridge: 0.6, warp: 0.4, seaLevel: 0,
+    speed: 1, substeps: 3, rain: 300, evaporation: 20, flow: 1, friction: 0.3, inflow: 0, inflowSed: 0.02,
+    erosion: 1, deposition: 1, capacity: 1, strata: 0.5, thermal: 0.5, creep: 0.01, talus: 38, boundary: 'open'
+  };
+
+  /* ---------- state ---------- */
+  let N = 0, W = 0, dx = 1;
+  let b, h, s, qx, qy, b0, lo, bi, li, hi0, si, rec, wet, kl, cn, rock;
+  let time = 0, ticks = 0, steps = 0, running = true, version = 0, gen = 0;
+  let src = { x: 0.5, y: 0.02, cells: null, wts: null }, active = { seed: '', landform: '' };
+  let L_ = null;                 // mass ledger
+  let hardTab = new F32(2048), tiltX = 0, tiltY = 0, hardScale = 2048 / 760;
+  let lastDt = 0, lastN = 0, limited = false, recoveries = 0, dtScale = 1, flip = 0, maxV = 0;
+  let checkpoint = null, checkAge = 0, sentGen = -1;
+  let credit = 0, msPerTick = 5, tickRate = 0, rateT = 0, rateN = 0;
+
+  function zeroLedger() { return { rain: 0, evap: 0, inflow: 0, edge: 0, brushW: 0, sedIn: 0, sedOut: 0, brushS: 0, w0: 0, m0: 0 }; }
+
+  function alloc(n) {
+    N = n; W = n + 2; dx = L / n; const z = W * W;
+    b = new F64(z); h = new F64(z); s = new F64(z); qx = new F64(z); qy = new F64(z);
+    b0 = new F64(z); lo = new F64(z); bi = new F64(z); li = new F64(z); hi0 = new F64(z); si = new F64(z);
+    rec = new F32(z); wet = new F32(z); rock = new F32(z); kl = new F64(z); cn = new F64(z);
+  }
+
+  /* ---------- terrain synthesis (resolution independent) ---------- */
+  function terrainFn() {
+    const sd = hashSeed(P.seed), n1 = makeNoise(sd), n2 = makeNoise(sd ^ 0x9E3779B9), r = rng(sd ^ 0x51ab3f);
+    const ox = r() * 90, oy = r() * 90, ph = r() * 6.283, ph2 = r() * 6.283, side = r() < 0.5 ? -1 : 1, th = side * (0.45 + 0.65 * r()), ca = Math.cos(th), sa = Math.sin(th);
+    const f = P.scale, gain = P.roughness, H = P.relief;
+    const fbm = (x, y, oct, g) => { let a = 1, t = 0, w = 0; for (let o = 0; o < oct; o++) { t += a * n1(x, y); w += a; a *= g; const X = x * 1.62 + y * 1.18 + 3.7, Y = y * 1.62 - x * 1.18 + 1.3; x = X; y = Y; } return t / w; };
+    const ridged = (x, y, oct, g) => { let a = 1, t = 0, w = 0, pr = 1; for (let o = 0; o < oct; o++) { let v = 1 - Math.abs(n2(x, y)) * 1.35; v = v < 0 ? 0 : v * Math.sqrt(v); t += a * v * pr; w += a; pr = clamp(v * 1.3, 0, 1); a *= g; const X = x * 1.62 + y * 1.18 + 5.1, Y = y * 1.62 - x * 1.18 + 2.9; x = X; y = Y; } return t / w; };
+    const relief = (u, v) => {
+      const wx = P.warp * 0.2 * fbm(u * f * 0.8 + ox + 40, v * f * 0.8 + oy, 3, 0.5), wy = P.warp * 0.2 * fbm(u * f * 0.8 + ox, v * f * 0.8 + oy + 40, 3, 0.5);
+      const X = (u + wx) * f, Y = (v + wy) * f, x = X * 0.848 - Y * 0.53 + ox, y = X * 0.53 + Y * 0.848 + oy; /* keep noise lattice off the grid axes */
+      const soft = 0.5 + 0.7 * fbm(x, y, 7, gain), sharp = ridged(x * 0.9, y * 0.9, 7, gain) * 1.25 - 0.12;
+      return clamp(mix(soft, sharp, P.ridge), 0, 1.25);
+    };
+    const course = v => 0.5 + side * (0.13 * Math.sin(v * 5.2 + ph) + 0.05 * Math.sin(v * 12.7 + ph2)) * (0.35 + 0.65 * sstep(0, 0.3, v));
+    const edge = (u, v) => Math.min(u, v, 1 - u, 1 - v);
+    const forms = {
+      mountain: (u, v) => { /* an oblique, winding divide that sheds water to both sides, with spurs and peaks along it */
+        const pu = (u - 0.5) * ca + (v - 0.5) * sa, pv = (v - 0.5) * ca - (u - 0.5) * sa;
+        const c = 0.09 * Math.sin(pu * 5.2 + ph) + 0.10 * n1(pu * 3.3 + ox, 7.7), d = Math.abs(pv - c) / 0.62;
+        const fall = Math.pow(1 - clamp(d, 0, 1), 1.1), ends = 1 - sstep(0.18, 0.72, Math.abs(pu + 0.06 * side)), n = relief(u, v);
+        return 14 + H * (fall * mix(0.35, 1, ends) * (0.42 + 0.72 * n) + 0.2 * n);
+      },
+      hills: (u, v) => 14 + H * 0.55 * relief(u, v) + H * 0.12 * (1 - v),
+      canyon: (u, v) => {
+        const c = course(v), d = Math.abs(u - c), mesa = 0.72 + 0.16 * relief(u, v) + 0.16 * (1 - v);
+        const cut = 0.17 * Math.exp(-d * d / 0.0011) + 0.10 * Math.exp(-d * d / 0.018);
+        const trib = 0.055 * ridged(u * f * 1.3 + ox, v * f * 1.3 + oy, 4, 0.5);
+        const lip = 0.34 * sstep(0.86, 1.02, v) * Math.exp(-d * d / 0.03);
+        return 16 + H * (mesa - cut * (0.8 + 0.7 * v) - trib - lip);
+      },
+      valley: (u, v) => {
+        const c = course(v), d = Math.abs(u - c), wall = sstep(0.05, 0.42, d);
+        return 14 + H * (0.05 + 0.17 * (1 - v) + wall * (0.18 + 0.72 * relief(u, v)) + 0.018 * fbm(u * 14 + ox, v * 14 + oy, 3, 0.5));
+      },
+      island: (u, v) => {
+        const px = u - 0.5, py = v - 0.5, a = Math.atan2(py, px);
+        const rr = Math.sqrt(px * px + py * py) * (1 + 0.22 * fbm(Math.cos(a) * 1.4 + ox, Math.sin(a) * 1.4 + oy, 3, 0.5));
+        const m = 1 - sstep(0.08, 0.47, rr); return 6 + H * (m * (0.22 + 0.86 * relief(u, v)) + 0.02 * fbm(u * 6 + ox, v * 6, 3, 0.5));
+      },
+      basin: (u, v) => {
+        const c = 0.5 + side * 0.06 * Math.sin(v * 6 + ph), d = Math.abs(u - c), up = 1 - sstep(0.24, 0.54, v + 0.05 * fbm(u * 4 + ox, 3.3, 3, 0.5));
+        const gorge = Math.exp(-d * d / 0.0035);
+        const land = 0.34 + 0.55 * relief(u, v) + 0.12 * (1 - v);
+        return 8 + H * (0.03 + 0.05 * (1 - v) + up * mix(land, 0.235 + 0.15 * (1 - v), gorge) + 0.01 * fbm(u * 9 + ox, v * 9 + oy, 3, 0.5));
+      },
+      crags: (u, v) => { const r0 = relief(u, v); return 12 + H * (0.15 + 0.85 * Math.pow(r0, 1.35)) * mix(0.35, 1, sstep(-0.02, 0.22, edge(u, v))); }
+    };
+    const fill = { mountain: 0.86, hills: 0.7, valley: 0.86, canyon: 0.8, crags: 0.7, island: 0.86, basin: 0.86 };
+    return { fn: forms[P.landform] || forms.mountain, fill: fill[P.landform] || 0, jitter: n2 };
+  }
+
+  /* seeded patchiness of the ground: 0.35 (tough) to 1.9 (weak) */
+  function buildRock() {
+    const n = makeNoise(hashSeed(P.seed) ^ 0x3C6EF372);
+    for (let y = 1; y <= N; y++) for (let x = 1; x <= N; x++) { const X = x * dx, Y = y * dx, u = X * 0.83 - Y * 0.56, v = X * 0.56 + Y * 0.83; rock[y * W + x] = clamp(Math.exp(1.15 * n(u * 0.035, v * 0.035) + 1.05 * n(u * 0.083 + 5, v * 0.083)), 0.35, 1.9); }
+  }
+
+  function buildStrata() {
+    const r = rng(hashSeed(P.seed) ^ 0xA11CE); let z = 0; tiltX = (r() - 0.5) * 0.05; tiltY = (r() - 0.5) * 0.05;
+    let hard = r() < 0.5; const raw = new F32(2048);
+    while (z < 2048) { const t = Math.floor((hard ? 9 + r() * 17 : 12 + r() * 30) * hardScale), v = hard ? 0.72 + 0.28 * r() : 0.32 * r(); for (let i = 0; i < t && z < 2048; i++) raw[z++] = v; hard = !hard; }
+    for (let i = 0; i < 2048; i++) { let a = 0; for (let j = -3; j <= 3; j++) a += raw[clamp(i + j, 0, 2047)]; hardTab[i] = a / 7; }
+  }
+
+  function generate(n) {
+    if (n !== N) alloc(n);
+    buildStrata(); buildRock();
+    const T = terrainFn(), amp = 0.0016 * P.relief;
+    for (let y = 1; y <= N; y++) for (let x = 1; x <= N; x++) {
+      const u = (x - 0.5) / N, v = (y - 0.5) / N;
+      bi[y * W + x] = clamp(T.fn(u, v) + amp * T.jitter(u * 97.3, v * 97.3), BED_MIN + 1, BED_MAX);
+    }
+    if (T.fill > 0) condition(T.fill);
+    li.fill(0); hi0.fill(0); si.fill(0);
+    if (P.seaLevel > 0) for (let y = 1; y <= N; y++) for (let x = 1; x <= N; x++) { const i = y * W + x; hi0[i] = Math.max(0, P.seaLevel - bi[i]); }
+    active = { seed: String(P.seed), landform: P.landform };
+    placeSource(); restore0(); gen++;
+  }
+
+  /* Priority-flood: raise closed pits most of the way to their spill level, so
+     drainage connects early while shallow basins remain for water to pool in. */
+  function condition(amount) {
+    const n1 = makeNoise(hashSeed(P.seed) ^ 0x77A1), z = W * W, lev = new F64(z), seen = new Uint8Array(z), hk = new F64(z), hv = new Int32Array(z); let n = 0;
+    const push = (k, v) => { let i = n++; while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+    const pop = () => { const v = hv[0], k = hk[--n], x = hv[n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = x; return v; };
+    for (let k = 0; k < W; k++) { seen[k] = seen[(W - 1) * W + k] = seen[k * W] = seen[k * W + W - 1] = 1; }
+    for (let k = 1; k <= N; k++) for (const i of [W + k, N * W + k, k * W + 1, k * W + N]) if (!seen[i]) { seen[i] = 1; lev[i] = bi[i]; push(bi[i], i); }
+    const nb = [1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1];
+    while (n > 0) { const i = pop(); for (const o of nb) { const j = i + o; if (seen[j]) continue; seen[j] = 1; lev[j] = Math.max(bi[j], lev[i] + 0.004 * dx); push(lev[j], j); } }
+    for (let y = 1; y <= N; y++) for (let i = y * W + 1, e = i + N; i < e; i++) { const d = lev[i] - bi[i]; if (d > 0) { const x = (i - y * W) * dx, Y = y * dx; bi[i] += d * amount + Math.min(1, d * 0.4) * P.relief * 0.016 * (n1(x * 0.0171 + Y * 0.0093, Y * 0.0171 - x * 0.0093) + 0.5 * n1(x * 0.041 - Y * 0.022 + 9, Y * 0.041 + x * 0.022)); } }
+  }
+
+  /* the river enters at the lowest point of the north edge */
+  function placeSource() {
+    let best = 1e9, bx = N >> 1; const m = Math.max(2, Math.floor(N * 0.12));
+    for (let x = m; x <= N - m; x++) { const v = bi[2 * W + x]; if (v < best) { best = v; bx = x; } }
+    src.x = (bx - 0.5) / N; src.y = 0.014; buildSource();
+  }
+  function buildSource() {
+    const R = 16, cx = src.x * N + 0.5, cy = src.y * N + 0.5, ir = Math.ceil(R / dx), c = [], w = []; let t = 0;
+    for (let y = Math.max(1, Math.floor(cy - ir)); y <= Math.min(N, cy + ir); y++) for (let x = Math.max(1, Math.floor(cx - ir)); x <= Math.min(N, cx + ir); x++) {
+      const d = ((x - cx) * (x - cx) + (y - cy) * (y - cy)) * dx * dx / (R * R); if (d < 1) { c.push(y * W + x); w.push(1 - d); t += 1 - d; }
+    }
+    if (!c.length) { c.push(W + Math.round(cx)); w.push(1); t = 1; }
+    src.cells = Int32Array.from(c); src.wts = F64.from(w, v => v / t);
+  }
+
+  function restore0() {
+    b.set(bi); b0.set(bi); lo.set(li); h.set(hi0); s.set(si); qx.fill(0); qy.fill(0); rec.fill(0);
+    for (let i = 0; i < wet.length; i++) wet[i] = h[i] > 0.02 ? 1 : 0;
+    time = 0; ticks = 0; steps = 0; dtScale = 1; recoveries = 0; checkpoint = null; checkAge = 0; credit = 0; maxV = 0;
+    L_ = zeroLedger(); const t = totals(); L_.w0 = t.w; L_.m0 = t.m; version++;
+  }
+  function totals() { let w = 0, m = 0; for (let y = 1; y <= N; y++) for (let i = y * W + 1, e = i + N; i < e; i++) { w += h[i]; m += b[i] + s[i]; } return { w: w * dx * dx, m: m * dx * dx }; }
+
+  /* ---------- boundary conditions through a ghost ring ---------- */
+  function ghosts() {
+    const closed = P.boundary === 'closed', sea = P.seaLevel, drop = 0.8, wallX = P.inflow > 0 ? src.x * N : -1e9, wallR = 70 / dx;
+    const set = (g, i, wall) => {
+      if (closed || wall) { b[g] = b[i]; h[g] = h[i]; }
+      else { const bed = Math.max(BED_MIN - 1, sea > b[i] ? b[i] : Math.min(b[i], b0[i] - drop)); b[g] = bed; h[g] = sea > bed ? sea - bed : 0; }
+      s[g] = 0; cn[g] = 0; kl[g] = 1;
+    };
+    for (let k = 1; k <= N; k++) {
+      set(k, W + k, Math.abs(k - wallX) < wallR); set((N + 1) * W + k, N * W + k, false);
+      set(k * W, k * W + 1, k * dx < 40 && wallX < wallR); set(k * W + N + 1, k * W + N, false);
+    }
+  }
+
+  /* ---------- one hydraulic + sediment substep ---------- */
+  function substep(dt) { hydro(dt, N, W, dx, b, h, s, qx, qy, b0, lo, rec, wet, kl, cn, hardTab, rock); }
+  function hydro(dt, N, W, dx, b, h, s, qx, qy, b0, lo, rec, wet, kl, cn, hardTab, rock) {
+    const g = G * P.flow, idx = 1 / dx, r = dt * idx;
+    /* 1. rain, evaporation, inflow */
+    const rainStep = P.rain / 3.6e6 * dt, ev = P.evaporation / 3.6e6 * dt; let evs = 0;
+    for (let y = 1; y <= N; y++) for (let i = y * W + 1, e = i + N; i < e; i++) {
+      const a = h[i] + rainStep, z = a < ev ? a : ev; h[i] = a - z; evs += z;
+    }
+    const A = dx * dx; L_.rain += rainStep * N * N * A; L_.evap += evs * A;
+    if (P.inflow > 0) {
+      const q = P.inflow * dt / A, c = src.cells, w = src.wts, cs = P.inflowSed;
+      for (let j = 0; j < c.length; j++) { h[c[j]] += q * w[j]; s[c[j]] += q * w[j] * cs * MORPH; }
+      L_.inflow += P.inflow * dt; L_.sedIn += P.inflow * dt * cs * MORPH;
+    }
+    ghosts();
+    /* 2. face discharge. Flat and deep water: local-inertial momentum with semi-implicit
+          friction and a little neighbour averaging that damps grid-scale waves. Steep reaches, where normal flow would be supercritical and the surface
+          follows the bed at modest depth: kinematic wave, because the inertial form breaks into spurious
+          pulses there. Written without branches since flow direction is unpredictable. */
+    const max = Math.max, min = Math.min, abs = Math.abs, sqrt = Math.sqrt, c8 = 8 * g / P.friction, fk = 12 / P.friction;
+    const hcap = min(14, 0.2 * dx * dx / (dt * dt * g)), gr = g * r, fr = P.friction * 0.125 * dt, vmax = min(16, 0.62 * dx / dt), eps = 1e-6;
+    for (let y = 0; y <= N; y++) {
+      const row = y * W; let bc = b[row], Hc = bc + h[row];
+      for (let i = row, e = row + N; i <= e; i++) {
+        const br = b[i + 1], Hr = br + h[i + 1], bd = b[i + W], Hd = bd + h[i + W];
+        let hf = max(Hc, Hr) - max(bc, br);
+        if (hf > eps) { const q = 0.8 * qx[i] + 0.1 * (qx[i - 1] + qx[i + 1]), m = vmax * hf, hh = hf * hf, dH = Hc - Hr, dB = bc - br, S = abs(dB) * idx, qi = (q + gr * min(hf, hcap) * dH) * hh / (hh + fr * abs(q)), qk = hf * dB * idx * sqrt(c8 * hf / (S + 1e-7)); qx[i] = max(-m, min(m, qi + (qk - qi) * min(1, max(0, fk * S - 0.5)) * min(1, max(0, 2.5 * dH * dB / (dB * dB + 1e-9) - 1.25)) * min(1, max(0, 2 - hf / (1.5 * abs(dB) + 1e-9))))); } else qx[i] = 0;
+        hf = max(Hc, Hd) - max(bc, bd);
+        if (hf > eps) { const q = 0.8 * qy[i] + 0.1 * (y > 0 ? qy[i - W] + qy[i + W] : 2 * qy[i]), m = vmax * hf, hh = hf * hf, dH = Hc - Hd, dB = bc - bd, S = abs(dB) * idx, qi = (q + gr * min(hf, hcap) * dH) * hh / (hh + fr * abs(q)), qk = hf * dB * idx * sqrt(c8 * hf / (S + 1e-7)); qy[i] = max(-m, min(m, qi + (qk - qi) * min(1, max(0, fk * S - 0.5)) * min(1, max(0, 2.5 * dH * dB / (dB * dB + 1e-9) - 1.25)) * min(1, max(0, 2 - hf / (1.5 * abs(dB) + 1e-9))))); } else qy[i] = 0;
+        bc = br; Hc = Hr;
+      }
+    }
+    for (let k = 0; k <= N; k++) { qx[k] = 0; qy[k * W] = 0; }
+    /* 3. positivity limiter and concentration */
+    for (let y = 1; y <= N; y++) for (let i = y * W + 1, e = i + N; i < e; i++) {
+      const hc = h[i], out = (max(qx[i], 0) - min(qx[i - 1], 0) + max(qy[i], 0) - min(qy[i - W], 0)) * r;
+      kl[i] = min(1, hc / (out + 1e-30)); cn[i] = s[i] / (hc + 1e-12);
+    }
+    /* 4. conservative upwind update of water and suspended load */
+    for (let k = 1; k <= N; k++) {
+      let i = k * W, q = qx[i]; qx[i] = q > 0 ? q : q * kl[i + 1];
+      i = k; q = qy[i]; qy[i] = q > 0 ? q : q * kl[i + W];
+    }
+    let edgeW = 0, edgeS = 0;
+    for (let y = 1; y <= N; y++) {
+      const row = y * W; let ql = qx[row], sl = min(ql, 0) * cn[row + 1], k = kl[row + 1], c = cn[row + 1]; edgeW += ql; edgeS += sl;
+      for (let i = row + 1, e = i + N; i < e; i++) {
+        const kr = kl[i + 1], cr = cn[i + 1], qu = qy[i - W], xp = max(qx[i], 0) * k, xn = min(qx[i], 0) * kr, yp = max(qy[i], 0) * k, yn = min(qy[i], 0) * kl[i + W];
+        const qr = xp + xn, qd = yp + yn, sr = xp * c + xn * cr, sd = yp * c + yn * cn[i + W], su = max(qu, 0) * cn[i - W] + min(qu, 0) * c;
+        qx[i] = qr; qy[i] = qd; h[i] = max(0, h[i] + r * (ql - qr + qu - qd)); s[i] = max(0, s[i] + r * (sl - sr + su - sd)); ql = qr; sl = sr; k = kr; c = cr;
+      }
+      edgeW -= ql; edgeS -= sl;
+    }
+    for (let k = 1; k <= N; k++) {
+      const t = qy[k], u = qy[N * W + k]; edgeW += t - u;
+      edgeS += min(t, 0) * cn[W + k] - max(u, 0) * cn[N * W + k];
+    }
+    L_.edge += edgeW * dt * dx; L_.sedOut -= edgeS * dt * dx;
+    /* 5. erosion / deposition against stream-power capacity */
+    const cmax = CMAX * MORPH, kc = 0.11 * MORPH * P.capacity * Math.sqrt(P.flow), ke = 1 - Math.exp(-0.55 * P.erosion * dt), kd = 1 - Math.exp(-0.16 * P.deposition * dt);
+    const strata = P.strata, decay = Math.exp(-dt / 45), dry = Math.exp(-dt * (0.012 + P.evaporation * 0.0006)), noWater = 2e-5; let vm = 0;
+    for (let y = 1; y <= N; y++) {
+      const ty = tiltY * y * dx + 30;
+      for (let x = 1; x <= N; x++) {
+        const i = y * W + x, hc = h[i]; let sc = s[i]; rec[i] *= decay;
+        if (hc < noWater) { if (sc > 0) { b[i] += sc; lo[i] += sc; rec[i] += sc; s[i] = 0; } wet[i] *= dry; continue; }
+        const bc = b[i], Hc = bc + hc, bl = b[i - 1], br = b[i + 1], bu = b[i - W], bd = b[i + W], a = qx[i - 1], c = qx[i], d = qy[i - W], f = qy[i];
+        /* energy dissipated by the moving water = discharge x surface slope */
+        let pw = (a * (bl + h[i - 1] - Hc) + c * (Hc - br - h[i + 1]) + d * (bu + h[i - W] - Hc) + f * (Hc - bd - h[i + W])) * 0.5 * idx;
+        const qm = 0.5 * (abs(a) + abs(c) + abs(d) + abs(f)); pw = max(0, min(6, pw));
+        vm = max(vm, qm / (hc + 0.02)); const cap = min(kc * (pw + 0.004 * qm), cmax * hc);
+        if (sc < cap) {
+          const room = max(0, min(bc - BED_MIN, (bc - min(min(bl, br), min(bu, bd))) * 0.35 + 0.002));
+          let want = (cap - sc) * ke * rock[i] / (1 + hc * hc * 0.05), take = 0; const L0 = lo[i];
+          if (L0 > 0) { take = want < L0 ? want : L0; if (take > room) take = room; lo[i] = L0 - take; }
+          if (take < want && take < room) {
+            const hard = hardTab[((bc + tiltX * x * dx + ty) * hardScale) & 2047]; let t = (want - take) * (0.62 * (1 - 0.93 * strata * hard));
+            if (take + t > room) t = room - take; take += t;
+          }
+          s[i] = sc + take;
+          if (qm > 0.012 && x > 1 && x < N && y > 1 && y < N) { /* streams undercut their banks: part of the load comes from higher neighbours */
+            const el = max(0, bl - bc), er = max(0, br - bc), eu = max(0, bu - bc), ed = max(0, bd - bc), sum = el + er + eu + ed;
+            const bank = take * 0.62 * sum / (sum + 0.12 * dx), kk = bank / (sum + 1e-9), a1 = kk * el, a2 = kk * er, a3 = kk * eu, a4 = kk * ed;
+            b[i - 1] = bl - a1; b[i + 1] = br - a2; b[i - W] = bu - a3; b[i + W] = bd - a4;
+            lo[i - 1] = max(0, lo[i - 1] - a1); lo[i + 1] = max(0, lo[i + 1] - a2); lo[i - W] = max(0, lo[i - W] - a3); lo[i + W] = max(0, lo[i + W] - a4);
+            rec[i - 1] -= a1; rec[i + 1] -= a2; rec[i - W] -= a3; rec[i + W] -= a4; take -= bank;
+          }
+          b[i] = bc - take; rec[i] -= take;
+        } else {
+          const dep = (sc - cap) * kd; b[i] = bc + dep; lo[i] += dep; s[i] = sc - dep; rec[i] += dep;
+        }
+        wet[i] = max(min(1, hc * 60), wet[i] * dry);
+      }
+    }
+    maxV = vm; time += dt; steps++;
+  }
+
+  /* ---------- talus collapse and soil creep ---------- */
+  function thermal(dt) { collapse(dt, N, W, dx, b, lo, rec, hardTab, qx, qy); }
+  function collapse(dt, N, W, dx, b, lo, rec, hardTab, qx, qy) {
+    const k = P.thermal;
+    const rate = 0.24 * (1 - Math.exp(-1.6 * k * dt)), creep = Math.min(0.1, P.creep * dt / (dx * dx)), tan = Math.tan(P.talus * Math.PI / 180);
+    const tl = tan * 0.82, strata = P.strata * 1.9; flip ^= 1;
+    const bed = 0.16 * Math.min(1, P.erosion) * dt / (dx * dx); /* bedload rolls downslope where water runs; damps grid-scale bedforms */
+    const D1 = dx, D2 = dx * Math.SQRT2, t1 = tl * D1, t2 = tl * D2, abs = Math.abs, fwd = flip === 1;
+    const slide = (i, j, D, w) => { /* over-steep face: move the excess downhill */
+      const up = b[i] > b[j], hiC = up ? i : j, loC = up ? j : i, ad = up ? b[i] - b[j] : b[j] - b[i], l = lo[hiC]; let lim = tl;
+      if (l < 0.6) { const y = (hiC / W) | 0, x = hiC - y * W, hd = hardTab[((b[hiC] + tiltX * x * dx + tiltY * y * dx + 30) * hardScale) & 2047]; lim = tl + (tan * (1 + strata * hd) - tl) * (1 - l / 0.6); }
+      const mv = rate * (ad - lim * D) * w; if (mv <= 0) return;
+      b[hiC] -= mv; b[loC] += mv; lo[hiC] = l > mv ? l - mv : 0; lo[loC] += mv; rec[hiC] -= mv * 0.5; rec[loC] += mv * 0.5;
+    };
+    for (let yy = 1; yy < N; yy++) { /* sweep direction alternates to avoid bias */
+      const row = (fwd ? yy : N - yy) * W;
+      for (let i = row + 1, e = row + N; i <= e; i++) {
+        const c = b[i], r = b[i + 1], d = b[i + W], f = b[i + W + 1], g = b[i + W - 1], last = i === e;
+        if (!last) { if (abs(c - r) > t1) slide(i, i + 1, D1, 1); if (abs(c - f) > t2) slide(i, i + W + 1, D2, 0.5); }
+        if (abs(c - d) > t1) slide(i, i + W, D1, 1); if (i > row + 1 && abs(c - g) > t2) slide(i, i + W - 1, D2, 0.5);
+        const mr = last ? 0 : Math.min(0.12, creep + bed * abs(qx[i])) * (b[i] - b[i + 1]), md = Math.min(0.12, creep + bed * abs(qy[i])) * (b[i] - b[i + W]); b[i] -= mr + md; b[i + 1] += mr; b[i + W] += md;
+      }
+    }
+    for (let i = N * W + 1, e = i + N - 1; i < e; i++) if (abs(b[i] - b[i + 1]) > t1) slide(i, i + 1, D1, 1);
+  }
+
+  /* ---------- time stepping ---------- */
+  function plan() {
+    const tickDt = TICK * P.speed, safe = 0.0855 * dx / Math.sqrt(Math.max(0.25, P.flow)) * dtScale;
+    let n = Math.max(P.substeps | 0, Math.ceil(tickDt / safe - 1e-9)); limited = false;
+    if (n > MAX_SUBSTEPS) { n = MAX_SUBSTEPS; limited = true; }
+    let dt = tickDt / n; if (dt > safe) dt = safe;
+    return { n, dt, safe };
+  }
+  function tick() {
+    const p = plan(); for (let k = 0; k < p.n; k++) substep(p.dt); thermal(p.n * p.dt);
+    lastDt = p.dt; lastN = p.n; ticks++; version++;
+    if (++checkAge >= 90) { checkAge = 0; if (healthy()) saveCheckpoint(); else recover(); }
+  }
+  function healthy() {
+    let t = 0; for (let y = 1; y <= N; y++) for (let i = y * W + 1, e = i + N; i < e; i++) t += b[i] + h[i] + s[i] + qx[i] + qy[i];
+    return t - t === 0 && Math.abs(t) < 1e12;
+  }
+  function saveCheckpoint() {
+    if (!checkpoint || checkpoint.b.length !== b.length) checkpoint = { b: new F64(b.length), h: new F64(b.length), s: new F64(b.length), lo: new F64(b.length), b0: new F64(b.length) };
+    checkpoint.b.set(b); checkpoint.h.set(h); checkpoint.s.set(s); checkpoint.lo.set(lo); checkpoint.b0.set(b0);
+  }
+  function recover() {
+    if (checkpoint && checkpoint.b.length === b.length) { b.set(checkpoint.b); h.set(checkpoint.h); s.set(checkpoint.s); lo.set(checkpoint.lo); b0.set(checkpoint.b0); }
+    else for (let i = 0; i < b.length; i++) { if (!(Math.abs(b[i]) < 1e4)) b[i] = bi[i]; if (!(h[i] >= 0 && h[i] < 1e4)) h[i] = 0; if (!(s[i] >= 0 && s[i] < 1e4)) s[i] = 0; if (!(lo[i] >= 0 && lo[i] < 1e4)) lo[i] = 0; if (!(Math.abs(b0[i]) < 1e4)) b0[i] = bi[i]; }
+    qx.fill(0); qy.fill(0); rec.fill(0); for (let i = 0; i < wet.length; i++) if (!(wet[i] >= 0)) wet[i] = 0;
+    dtScale = Math.max(0.25, dtScale * 0.6); recoveries++; const t = totals(); L_ = zeroLedger(); L_.w0 = t.w; L_.m0 = t.m;
+    post({ t: 'notice', kind: 'recovered', text: 'Unstable values detected. Rolled back to the last healthy state and reduced the time step.' });
+  }
+
+  /* ---------- brushes ---------- */
+  function brush(m) {
+    const R = clamp(m.r, dx * 0.75, 400), k = clamp(m.k, 0, 1), len = Math.hypot((m.x1 - m.x0) * L, (m.y1 - m.y0) * L);
+    const n = clamp(Math.ceil(len / (R * 0.22)), 1, 40), dt = clamp(m.dt, 0, 0.25) / n;
+    for (let j = 1; j <= n; j++) { const t = j / n; stamp(m.tool, mix(m.x0, m.x1, t), mix(m.y0, m.y1, t), R, k, dt, m.target); }
+    version++;
+  }
+  function stamp(tool, u, v, R, k, dt, target) {
+    const cx = u * N + 0.5, cy = v * N + 0.5, ir = R / dx, x0 = Math.max(1, Math.floor(cx - ir)), x1 = Math.min(N, Math.ceil(cx + ir)), y0 = Math.max(1, Math.floor(cy - ir)), y1 = Math.min(N, Math.ceil(cy + ir));
+    if (x1 < x0 || y1 < y0) return;
+    const A = dx * dx, bw = x1 - x0 + 1; let tmp = null;
+    if (tool === 'smooth') {
+      tmp = new F64(bw * (y1 - y0 + 1)); const st = Math.max(1, Math.round(N / 160));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        let t = 0, c = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const X = x + i * st, Y = y + j * st; if (X >= 1 && X <= N && Y >= 1 && Y <= N) { t += b[Y * W + X]; c++; } }
+        tmp[(y - y0) * bw + x - x0] = t / c;
+      }
+    }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const d2 = ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (ir * ir); if (d2 >= 1) continue;
+      const w = (1 - d2) * (1 - d2), i = y * W + x; let db = 0;
+      switch (tool) {
+        case 'raise': db = 70 * k * w * dt; break;
+        case 'lower': db = -70 * k * w * dt; break;
+        case 'smooth': db = (tmp[(y - y0) * bw + x - x0] - b[i]) * (1 - Math.exp(-14 * k * w * dt)); break;
+        case 'flatten': db = (target - b[i]) * (1 - Math.exp(-9 * k * w * dt)); break;
+        case 'water': { const a = 14 * k * w * dt; h[i] += a; L_.brushW += a * A; break; }
+        case 'sediment': {
+          let a = 16 * k * w * dt; L_.brushS += a * A; const room = Math.max(0, CMAX * MORPH * h[i] - s[i]), sus = Math.min(room, a); s[i] += sus; a -= sus;
+          b[i] += a; lo[i] += a; rec[i] += a; break;
+        }
+        case 'dry': { const f = 1 - Math.exp(-16 * k * w * dt), a = h[i] * f, z = s[i] * f; h[i] -= a; s[i] -= z; b[i] += z; lo[i] += z; L_.brushW -= a * A; wet[i] *= 1 - f; qx[i] *= 1 - f; qy[i] *= 1 - f; break; }
+      }
+      if (db !== 0) {
+        const nb = clamp(b[i] + db, BED_MIN + 0.5, BED_MAX); db = nb - b[i]; b[i] = nb; b0[i] += db; L_.brushS += db * A;
+        if (db < 0) lo[i] = Math.max(0, lo[i] + db);
+      }
+    }
+  }
+
+  /* ---------- change of resolution keeps the current landscape ---------- */
+  function resample(n) {
+    if (n === N) return; const oN = N, oW = W, old = { b, h, s, b0, lo, bi, li, hi0, si, rec, wet }, t0 = time, k0 = ticks, sp = steps;
+    alloc(n); const now = { b, h, s, b0, lo, bi, li, hi0, si, rec, wet };
+    for (const key in old) {
+      const a = old[key], o = now[key];
+      for (let y = 1; y <= n; y++) {
+        const fy = clamp((y - 0.5) / n * oN + 0.5, 1, oN), iy = Math.min(oN - 1, Math.floor(fy)), ty = fy - iy;
+        for (let x = 1; x <= n; x++) {
+          const fx = clamp((x - 0.5) / n * oN + 0.5, 1, oN), ix = Math.min(oN - 1, Math.floor(fx)), tx = fx - ix;
+          if (n < oN) { /* area average when coarsening */
+            const xa = Math.floor((x - 1) * oN / n) + 1, xb = Math.max(xa, Math.ceil(x * oN / n)), ya = Math.floor((y - 1) * oN / n) + 1, yb = Math.max(ya, Math.ceil(y * oN / n)); let t = 0, c = 0;
+            for (let Y = ya; Y <= yb; Y++) for (let X = xa; X <= xb; X++) { t += a[Y * oW + X]; c++; } o[y * W + x] = t / c;
+          } else { const i = iy * oW + ix; o[y * W + x] = mix(mix(a[i], a[i + 1], tx), mix(a[i + oW], a[i + oW + 1], tx), ty); }
+        }
+      }
+    }
+    const keep = P.seed; P.seed = active.seed; buildRock(); P.seed = keep; buildSource(); checkpoint = null; time = t0; ticks = k0; steps = sp; const t = totals(); L_ = zeroLedger(); L_.w0 = t.w; L_.m0 = t.m; version++; gen++;
+  }
+
+  /* ---------- snapshot for rendering, probing and diagnostics ---------- */
+  function snapshot(bufs) { return pack(bufs, N, W, dx, b, h, s, qx, qy, b0, lo, rec, wet); }
+  function pack(bufs, N, W, dx, b, h, s, qx, qy, b0, lo, rec, wet) {
+    const n2 = N * N, need = n2 * 4;
+    let A = bufs && bufs[0], B = bufs && bufs[1], C = bufs && bufs[2];
+    if (!A || A.length !== need) { A = new F32(need); B = new F32(need); C = new F32(need); }
+    const A2 = dx * dx, i2 = 0.5 / dx; let o = 0, vw = 0, vs = 0, er = 0, de = 0, hm = 0, bmin = 1e9, bmax = -1e9, wetc = 0, mb = 0, bad = false, vmx = 0, cmx = 0, lmin = 1e9, lmax = -1e9;
+    for (let y = 1; y <= N; y++) {
+      const up = y > 1 ? W : 0, dn = y < N ? W : 0, sy = up && dn ? i2 : 2 * i2;
+      for (let x = 1; x <= N; x++, o += 4) {
+        const i = y * W + x, l = x > 1 ? 1 : 0, r = x < N ? 1 : 0, sx = l && r ? i2 : 2 * i2, bc = b[i], hc = h[i], sc = s[i], d = bc - b0[i];
+        const qX = 0.5 * (qx[i - 1] + qx[i]), qY = 0.5 * (qy[i - W] + qy[i]), iv = hc > 1e-4 ? 1 / (hc + 0.02) : 0, sp0 = Math.sqrt(qX * qX + qY * qY) * iv, ks = sp0 > 16 ? 16 / sp0 : 1, vx = qX * iv * ks, vy = qY * iv * ks, sp = vx * vx + vy * vy;
+        A[o] = bc; A[o + 1] = hc; A[o + 2] = sc; A[o + 3] = d;
+        B[o] = (b[i + r] - b[i - l]) * sx; B[o + 1] = (b[i + dn] - b[i - up]) * sy; B[o + 2] = vx; B[o + 3] = vy;
+        C[o] = hc > 0.002 ? Math.min(1, sc / (hc * MORPH)) : 0; C[o + 1] = rec[i]; C[o + 2] = lo[i]; C[o + 3] = wet[i];
+        vw += hc; vs += sc; mb += bc; if (d < 0) er -= d; else de += d; if (hc > hm) hm = hc; if (bc < bmin) bmin = bc; if (bc > bmax) bmax = bc; if (hc > 0.05) { wetc++; if (sp > vmx) vmx = sp; }
+        if (hc > 0.05 && sc / hc > cmx) cmx = sc / hc; const lz = d; if (lz < lmin) lmin = lz; if (lz > lmax) lmax = lz;
+      }
+    }
+    if (!(vw + vs + mb - (vw + vs + mb) === 0)) bad = true;
+    const V = vw * A2, S = vs * A2, M = (mb + vs) * A2;
+    const expW = L_.w0 + L_.rain + L_.inflow + L_.brushW + L_.edge - L_.evap, expM = L_.m0 + L_.sedIn + L_.brushS - L_.sedOut, p = plan();
+    const flux = Math.max(1, L_.w0 + L_.rain + L_.inflow + Math.abs(L_.brushW));
+    const st = {
+      N, dx, time, ticks, steps, version, gen, running, water: V, sediment: S, eroded: er * A2, deposited: de * A2, exported: L_.sedOut, maxDepth: hm, maxSpeed: Math.sqrt(vmx), maxConc: cmx / MORPH, morph: MORPH,
+      bedMin: bmin, bedMax: bmax, deltaMin: lmin, deltaMax: lmax, wetFrac: wetc / n2, dt: lastDt || p.dt, dtNext: p.dt, substeps: p.n, limited, dtScale, recoveries, waterErr: (V - expW) / flux, solidErr: (M - expM) / Math.max(1, M),
+      msPerTick, tickRate, seed: active.seed, landform: active.landform, srcX: src.x, srcY: src.y, tiltX, tiltY, seaLevel: P.seaLevel, bad, cfl: maxV * p.dt / dx, ledger: Object.assign({}, L_)
+    };
+    return { t: 'snap', bufs: [A, B, C], stats: st };
+  }
+  function sendSnap(bufs, extra) {
+    let m = snapshot(bufs); if (m.stats.bad) { recover(); m = snapshot(m.bufs); }
+    if (extra) Object.assign(m, extra); if (gen !== sentGen) { sentGen = gen; m.strata = hardTab.slice(); } post(m, m.bufs.map(v => v.buffer));
+  }
+
+  /* ---------- state (de)serialisation ---------- */
+  const FIELDS = { b: 'terrain', h: 'water', s: 'sediment', qx: 'fluxX', qy: 'fluxY', b0: 'reference', lo: 'loose', bi: 'initialTerrain', li: 'initialLoose', hi0: 'initialWater', si: 'initialSediment', rec: 'recentChange', wet: 'wetness' };
+  function getState() {
+    const arr = { b, h, s, qx, qy, b0, lo, bi, li, hi0, si, rec, wet }, out = {};
+    for (const k in FIELDS) out[FIELDS[k]] = arr[k].slice();
+    return { N, time, ticks, steps, flip, dtScale, maxV, params: Object.assign({}, P), active: Object.assign({}, active), source: { x: src.x, y: src.y }, ledger: Object.assign({}, L_), fields: out };
+  }
+  function setState(o) {
+    const z = (o.N + 2) * (o.N + 2);
+    for (const k in FIELDS) { const a = o.fields[FIELDS[k]]; if (!a || a.length !== z) throw new Error('Field "' + FIELDS[k] + '" has the wrong size'); for (let i = 0; i < z; i++) if (!Number.isFinite(a[i])) throw new Error('Field "' + FIELDS[k] + '" contains non-finite values'); }
+    alloc(o.N); setParams(o.params); const arr = { b, h, s, qx, qy, b0, lo, bi, li, hi0, si, rec, wet };
+    for (const k in FIELDS) arr[k].set(o.fields[FIELDS[k]]);
+    active = Object.assign({}, o.active); src.x = o.source.x; src.y = o.source.y; const keep = P.seed; P.seed = active.seed; buildStrata(); buildRock(); P.seed = keep; buildSource();
+    time = o.time; ticks = o.ticks; steps = o.steps; flip = o.flip | 0; dtScale = o.dtScale || 1; maxV = o.maxV || 0; L_ = Object.assign(zeroLedger(), o.ledger); checkpoint = null; checkAge = 0; credit = 0; recoveries = 0; version++; gen++;
+  }
+
+  const LIM = { relief: [20, 500], scale: [1, 10], roughness: [0.2, 0.75], ridge: [0, 1], warp: [0, 1], seaLevel: [0, 200], speed: [0.05, 8], substeps: [1, 32], rain: [0, 1000], evaporation: [0, 1000], flow: [0.05, 5], friction: [0.02, 1], inflow: [0, 400], inflowSed: [0, 0.3], erosion: [0, 6], deposition: [0, 6], capacity: [0, 6], strata: [0, 1], thermal: [0, 4], creep: [0, 0.2], talus: [10, 65] };
+  function setParams(p) {
+    for (const k in p) {
+      if (!(k in P)) continue;
+      if (LIM[k]) { const v = Number(p[k]); if (Number.isFinite(v)) P[k] = clamp(v, LIM[k][0], LIM[k][1]); }
+      else if (k === 'boundary') P[k] = p[k] === 'closed' ? 'closed' : 'open'; else P[k] = String(p[k]);
+    }
+  }
+
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  function pump(m) {
+    if (m.brush) for (const q of m.brush) brush(q);
+    if (running && m.elapsed > 0) {
+      credit = Math.min(credit + m.elapsed * TICKS_PER_SECOND, 6); const t0 = now(), budget = m.budget || 28; let n = 0;
+      while (credit >= 1) { tick(); credit -= 1; n++; const el = now() - t0; if (el + (el / n) * 0.6 > budget) break; }
+      if (n) msPerTick = mix(msPerTick, (now() - t0) / n, 0.15);
+      rateN += n; const t = now(); if (t - rateT > 500) { tickRate = rateT ? rateN * 1000 / (t - rateT) : 0; rateT = t; rateN = 0; }
+    }
+    if (!running) { tickRate = 0; rateT = 0; rateN = 0; }
+    sendSnap(m.bufs);
+  }
+
+  function handle(m) {
+    switch (m.t) {
+      case 'init': setParams(m.params); generate(m.N); running = m.running !== false; sendSnap(null, { reset: true }); break;
+      case 'params': setParams(m.params); break;
+      case 'run': running = !!m.running; credit = 0; break;
+      case 'pump': pump(m); break;
+      case 'step': tick(); break;
+      case 'generate': setParams(m.params || {}); generate(m.N || N); break;
+      case 'reset': restore0(); gen++; break;
+      case 'resize': resample(m.N); break;
+      case 'export': post({ t: 'state', id: m.id, state: getState() }); break;
+      case 'import': try { setState(m.state); running = false; post({ t: 'imported', id: m.id, params: Object.assign({}, P), N }); } catch (e) { post({ t: 'imported', id: m.id, error: e.message }); } break;
+      case 'fault': b[(N >> 1) * W + (N >> 1)] = NaN; h[(N >> 2) * W + (N >> 2)] = Infinity; break; // diagnostics only
+    }
+  }
+  return { handle, _dev: { P, tick, substep, thermal, snapshot, getState, generate, setParams, stats: () => snapshot(null).stats, arrays: () => ({ b, h, s, b0, lo, N, W, dx, rec }) } };
+}
+</script>
+<script>
+/* ======================================================================
+   SHADERS
+   A = terrain m, water m, sediment m, erosion delta m   (32-bit float)
+   B = bed gradient x/y, flow velocity x/y m/s           (16-bit float)
+   C = concentration, recent change, loose cover, wetness (16-bit float)
+   L = sun shadow, sky visibility                         (rendered here)
+   World space: 1 unit = 100 m, y up, origin at the block centre.
+   ====================================================================== */
+const GLSL_COMMON = `
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uA, uB, uC, uL, uNoise, uStrata;
+uniform float uN, uExag, uTime, uFar; uniform vec3 uSun, uEye; uniform vec2 uTilt;
+const float S = 0.01;
+vec4 fieldA(vec2 uv) {
+#ifdef FLOAT_LINEAR
+  return textureLod(uA, uv, 0.0);
+#else
+  vec2 p = uv * uN - 0.5, f = fract(p); ivec2 i = ivec2(floor(p)), m = ivec2(int(uN) - 1);
+  return mix(mix(texelFetch(uA, clamp(i, ivec2(0), m), 0), texelFetch(uA, clamp(i + ivec2(1,0), ivec2(0), m), 0), f.x),
+             mix(texelFetch(uA, clamp(i + ivec2(0,1), ivec2(0), m), 0), texelFetch(uA, clamp(i + ivec2(1,1), ivec2(0), m), 0), f.x), f.y);
+#endif
+}
+float hardness(float z, vec2 uv) { return texture(uStrata, vec2((z + dot(uTilt, uv) * 1000.0 + 30.0) / 760.0, 0.5)).r; }
+vec3 sky(vec3 d) { float t = clamp(d.y, 0.0, 1.0); return mix(vec3(0.80, 0.86, 0.87), vec3(0.36, 0.53, 0.66), pow(t, 0.55)); }
+vec3 finish(vec3 c) { c *= 0.80; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+vec3 haze(vec3 c, vec3 w) { float d = length(w - uEye); return mix(c, vec3(0.62, 0.72, 0.76), 1.0 - exp(-max(0.0, d - uFar + 5.0) * 0.0085)); }
+`;
+const SH = {
+  quadVS: `out vec2 vUv; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.9999, 1.0); }`,
+
+  /* sun shadow by marching the heightfield, sky visibility from horizon samples */
+  lightFS: `in vec2 vUv; out vec4 o;
+    float top(vec2 p) { vec4 a = fieldA(p); return (a.r + a.g) * uExag; }
+    void main() {
+      float h0 = top(vUv), sh = 1.0; vec2 d = normalize(uSun.xz + 1e-5); float slope = uSun.y / max(0.02, length(uSun.xz)), t = 1.6 / uN;
+      for (int i = 0; i < 46; i++) {
+        vec2 p = vUv + d * t; if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) break;
+        float m = t * 1000.0, w = 0.5 + m * 0.05; sh = min(sh, smoothstep(-w, w, h0 + 0.5 + m * slope - top(p))); if (sh < 0.01) break; t += max(1.0 / uN, t * 0.075);
+      }
+      float occ = 0.0;
+      for (int k = 0; k < 8; k++) { float a = float(k) * 0.7854 + 0.35; vec2 q = vec2(cos(a), sin(a)); float m = 0.0; for (int j = 0; j < 3; j++) { float r = j == 0 ? 11.0 : j == 1 ? 32.0 : 80.0; float e = (top(clamp(vUv + q * r * 0.001, 0.0, 1.0)) - h0) / r; m = max(m, e); } occ += m / sqrt(1.0 + m * m); }
+      o = vec4(sh, clamp(1.0 - occ * 0.155, 0.0, 1.0), 0.0, 1.0);
+    }`,
+
+  skyFS: `in vec2 vUv; out vec4 o; void main() { vec3 c = mix(vec3(0.67, 0.75, 0.77), vec3(0.42, 0.56, 0.64), smoothstep(0.25, 1.1, vUv.y)); c *= 1.0 - 0.10 * length(vUv - 0.5); o = vec4(finish(c), 1.0); }`,
+
+  floorVS: `uniform mat4 uVP; uniform float uBase; out vec3 vW; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; vW = vec3(p.x * 46.0, uBase - 0.004, p.y * 46.0); gl_Position = uVP * vec4(vW, 1.0); }`,
+  floorFS: `in vec3 vW; out vec4 o; void main() {
+      vec2 q = max(abs(vW.xz) - 5.0, 0.0); float d = length(q), r = length(vW.xz); vec3 c = vec3(0.60, 0.68, 0.69);
+      vec2 g = abs(fract(vW.xz - 0.5) - 0.5) / fwidth(vW.xz); float ln = 1.0 - min(min(g.x, g.y), 1.0); c *= 1.0 - 0.13 * ln * smoothstep(17.0, 6.0, r);
+      vec2 so = normalize(uSun.xz + 1e-5) * min(3.0, 0.9 / max(0.15, uSun.y)); vec2 s2 = max(abs(vW.xz + so) - 5.0, 0.0);
+      c *= 1.0 - 0.34 * exp(-d * 2.2) - 0.22 * exp(-length(s2) * 1.3);
+      vec3 bg = mix(vec3(0.67, 0.75, 0.77), vec3(0.62, 0.71, 0.735), 0.5); o = vec4(finish(mix(c, bg, smoothstep(7.0, 26.0, r))), smoothstep(40.0, 24.0, r)); }`,
+
+  meshVS: `uniform mat4 uVP; uniform int uM; uniform float uDrape; out vec2 vUv; out vec3 vW;
+    void main() { vec2 g = vec2(gl_VertexID % uM, gl_VertexID / uM) / float(uM - 1); ivec2 t = ivec2(g * (uN - 1.0) + 0.5); vec4 a = texelFetch(uA, t, 0);
+      vUv = (vec2(t) + 0.5) / uN; vW = vec3(vUv.x * 10.0 - 5.0, (a.r + a.g * uDrape) * S * uExag, vUv.y * 10.0 - 5.0); gl_Position = uVP * vec4(vW, 1.0); }`,
+
+  terrainFS: `in vec2 vUv; in vec3 vW; out vec4 o;
+    uniform int uMode; uniform vec3 uPal[6]; uniform vec3 uRamp[5]; uniform vec4 uScale; uniform vec2 uBed; uniform vec4 uBrush; uniform vec3 uBrushCol; uniform vec4 uOver; uniform float uSnow, uDrape, uFilm;
+    vec3 ramp(float t) { t = clamp(t, 0.0, 1.0) * 4.0; int i = int(min(floor(t), 3.0)); return mix(uRamp[i], uRamp[i + 1], t - float(i)); }
+    float line(float v, float w) { float d = abs(fract(v - 0.5) - 0.5), f = fwidth(v); return (1.0 - smoothstep(0.0, 1.0, d / max(f, 1e-6) - w)) * smoothstep(0.55, 0.2, f); }
+    float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
+    void main() {
+      vec4 a = fieldA(vUv), b = texture(uB, vUv), c = texture(uC, vUv); vec2 L = texture(uL, vUv).rg, g = b.xy; float shadow = mix(1.0, L.x, uOver.z), ao = L.y;
+      vec3 n1 = texture(uNoise, vUv * 7.0).rgb, n2 = texture(uNoise, vUv * 31.0).rgb; float depth = a.g, slope = length(g), nz = (n1.b * 0.65 + n2.b * 0.35);
+      float steep = smoothstep(0.52, 1.05, slope + (nz - 0.5) * 0.35), wet = c.w, submerged = smoothstep(0.02, 0.2, depth);
+      vec2 dg = ((n1.rg - 0.5) * 0.30 + (n2.rg - 0.5) * 0.42) * (0.40 + 0.9 * steep) * (1.0 - 0.8 * submerged);
+      vec3 N = normalize(vec3(-(g.x + dg.x) * uExag, 1.0, -(g.y + dg.y) * uExag)), V = normalize(uEye - vW), col;
+      float ndl = max(dot(N, uSun), 0.0), sun = ndl * shadow;
+      if (uMode == 0) {
+        float e = clamp((a.r - uBed.x) / max(1.0, uBed.y - uBed.x), 0.0, 1.0), hd = hardness(a.r, vUv), delta = a.a;
+        vec3 soil = mix(uPal[0], uPal[1], smoothstep(0.1, 0.75, e + (nz - 0.5) * 0.4)) * (0.80 + 0.42 * nz);
+        vec3 rock = mix(uPal[2], uPal[3], smoothstep(0.2, 0.8, hd)) * (0.78 + 0.46 * n2.b);
+        float bare = clamp(steep + smoothstep(1.0, 7.0, -delta + (nz - 0.5) * 3.0) * 0.8, 0.0, 1.0);
+        vec3 base = mix(soil, rock, bare);
+        base = mix(base, uPal[4] * (0.84 + 0.32 * n2.b), smoothstep(0.12, 1.6, c.z) * (1.0 - 0.45 * steep) * 0.88);
+        base = mix(base, uPal[5] * (0.92 + 0.12 * n2.b), uSnow * smoothstep(0.66, 0.80, e + (nz - 0.5) * 0.28) * (1.0 - smoothstep(0.55, 0.95, slope)) * (1.0 - smoothstep(0.3, 2.0, -delta)));
+        base = mix(base, uPal[2] * vec3(0.92, 0.62, 0.48), smoothstep(0.12, 1.5, -c.y) * 0.6);   /* freshly cut  */
+        base = mix(base, uPal[4] * vec3(1.16, 1.10, 1.0), smoothstep(0.08, 0.9, c.y) * 0.6);       /* freshly laid */
+        float damp = smoothstep(0.12, 0.95, wet); base *= mix(vec3(1.0), vec3(0.52, 0.55, 0.60), damp * 0.72);
+        float film = smoothstep(0.012, 0.16, length(b.zw) * depth); base = mix(base, mix(vec3(0.10, 0.27, 0.36), uPal[4] * 0.5, smoothstep(0.03, 0.30, c.x)), film * 0.72 * uFilm);
+        vec3 amb = mix(vec3(0.34, 0.31, 0.27), vec3(0.56, 0.67, 0.76), 0.5 + 0.5 * N.y) * ao * (0.55 + 0.45 * ao);
+        col = base * (amb * 0.92 + vec3(2.55, 2.30, 1.92) * sun);
+        vec3 H = normalize(uSun + V); col += vec3(1.0, 0.95, 0.86) * pow(max(dot(N, H), 0.0), 40.0) * damp * 0.15 * shadow;
+      } else {
+        vec3 dry = vec3(0.60, 0.62, 0.60), q; float t;
+        if (uMode == 1) q = ramp((a.r - uScale.x) / (uScale.y - uScale.x));
+        else if (uMode == 2) q = mix(dry, ramp(sqrt(depth / uScale.y)), smoothstep(0.004, 0.03, depth));
+        else if (uMode == 3) q = mix(dry, ramp(sqrt(c.x / uScale.y)), smoothstep(0.004, 0.03, depth));
+        else if (uMode == 4) q = ramp(0.5 + 0.5 * sign(a.a) * sqrt(abs(a.a) / uScale.y));
+        else if (uMode == 5) q = ramp(degrees(atan(slope)) / uScale.y);
+        else {
+          float sp = length(b.zw); q = mix(dry, ramp(sqrt(sp / uScale.y)), smoothstep(0.004, 0.02, depth));
+          float cs = 1.0 / 44.0; vec2 cc = (floor(vUv / cs) + 0.5) * cs, v = textureLod(uB, cc, 0.0).zw; float s = length(v), dd = fieldA(cc).g;
+          if (s > 0.05 && dd > 0.004) { vec2 u = v / s, p = (vUv - cc) / cs; p = vec2(dot(p, u), dot(p, vec2(-u.y, u.x))); float len = 0.20 + 0.22 * sqrt(clamp(s / uScale.y, 0.0, 1.0));
+            float dA = min(seg(p, vec2(-len, 0.0), vec2(len, 0.0)), min(seg(p, vec2(len, 0.0), vec2(len - 0.17, 0.13)), seg(p, vec2(len, 0.0), vec2(len - 0.17, -0.13)))), w = fwidth(vUv.x) / cs;
+            q = mix(q, vec3(0.012, 0.03, 0.035), (1.0 - smoothstep(0.035, 0.035 + w * 1.5, dA)) * clamp(0.25 + s * dd * 9.0, 0.0, 0.9)); }
+        }
+        float lit = 0.50 * ao + 0.66 * sun + 0.10; col = q * mix(1.0, lit * 1.25, 0.72) * 1.18;
+      }
+      if (uOver.x > 0.5) { float z = a.r + a.g * uDrape, l5 = line(z / 50.0, 0.65), l1 = line(z / 10.0, 0.05); float k = max(l5 * 0.62, l1 * 0.30) * (uDrape > 0.5 ? 1.0 : 1.0 - submerged); col = mix(col, col * vec3(0.20, 0.17, 0.15), k); }
+      if (uOver.y > 0.5) { vec2 gp = vUv * 10.0; float k = max(line(gp.x, 0.2), line(gp.y, 0.2)); col = mix(col, vec3(0.95), k * 0.42); }
+      if (uBrush.w > 0.0) { float d = length(vW.xz - uBrush.xy), w = fwidth(d) + 1e-4, k = d / uBrush.z; float ring = 1.0 - smoothstep(1.0, 2.2, abs(d - uBrush.z) / w), fall = max(0.0, 1.0 - k * k); col = mix(col, uBrushCol, max(ring, fall * fall * 0.30) * uBrush.w); }
+      o = vec4(finish(haze(col, vW)), 1.0);
+    }`,
+
+  /* cut faces of the block: bedrock strata, loose cover, and water in section */
+  wallVS: `uniform mat4 uVP; uniform int uSide; uniform float uBase, uWater; out vec2 vUv; out vec3 vW; out vec2 vH; flat out vec3 vN;
+    void main() { int k = gl_VertexID >> 1, e = int(uN) - 1; ivec2 t = uSide == 0 ? ivec2(k, 0) : uSide == 1 ? ivec2(k, e) : uSide == 2 ? ivec2(0, k) : ivec2(e, k); vec4 a = texelFetch(uA, t, 0);
+      vUv = (vec2(t) + 0.5) / uN; float bed = a.r * S * uExag, topY = uWater > 0.5 ? (a.r + a.g) * S * uExag : bed, y = (gl_VertexID & 1) == 0 ? topY : (uWater > 0.5 ? bed : uBase);
+      vW = vec3(vUv.x * 10.0 - 5.0, y, vUv.y * 10.0 - 5.0); vH = vec2(topY, a.g); vN = uSide == 0 ? vec3(0,0,-1) : uSide == 1 ? vec3(0,0,1) : uSide == 2 ? vec3(-1,0,0) : vec3(1,0,0); gl_Position = uVP * vec4(vW, 1.0); }`,
+  wallFS: `in vec2 vUv; in vec3 vW; in vec2 vH; flat in vec3 vN; out vec4 o; uniform vec3 uPal[6]; uniform float uWater, uVis, uBase;
+    void main() { float l = 0.42 + 0.95 * max(dot(vN, uSun), 0.0) + 0.10 * abs(vN.x);
+      if (uWater > 0.5) { if (vH.y < 0.05) discard; o = vec4(finish(vec3(0.10, 0.33, 0.42) * (l + 0.35)), 0.72 * uVis); o.rgb *= o.a; return; }
+      float z = vW.y / (S * uExag), hd = hardness(z, vUv), n = texture(uNoise, vec2(vUv.x + vUv.y, z * 0.004) * 9.0).b; vec3 c = mix(uPal[2], uPal[3], smoothstep(0.15, 0.85, hd)) * (0.80 + 0.36 * n);
+      float below = (vH.x - vW.y) / (S * uExag), loose = texture(uC, vUv).b; c = mix(c, uPal[4], smoothstep(loose, loose * 0.6, below) * step(0.2, loose)); c = mix(c, c * 0.45, smoothstep(1.6, 0.0, below) * 0.6);
+      c *= mix(0.62, 1.0, smoothstep(uBase, uBase + 1.1, vW.y)); o = vec4(finish(haze(c * l * 1.25, vW)), 1.0); }`,
+
+  /* water surface: dry vertices are extrapolated below ground for a clean shoreline */
+  waterVS: `uniform mat4 uVP; uniform int uM; out vec2 vUv; out vec3 vW; out vec3 vN; out float vD;
+    const float WET = 0.03;
+    float lev(ivec2 t, float own) { vec4 a = texelFetch(uA, clamp(t, ivec2(0), ivec2(int(uN) - 1)), 0); return a.g > WET ? a.r + a.g : own; }
+    void main() { vec2 g = vec2(gl_VertexID % uM, gl_VertexID / uM) / float(uM - 1); ivec2 t = ivec2(g * (uN - 1.0) + 0.5), m = ivec2(int(uN) - 1); vec4 a = texelFetch(uA, t, 0); float y = a.r + a.g;
+      if (a.g <= WET) { float s = 0.0, k = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec4 q = texelFetch(uA, clamp(t + ivec2(i, j), ivec2(0), m), 0); if (q.g > WET) { s += q.r + q.g; k += 1.0; } } y = k > 0.0 ? min(s / k, a.r - 0.04) : a.r - 1.5; }
+      float cell = 1000.0 / uN; vN = normalize(vec3((lev(t - ivec2(1,0), y) - lev(t + ivec2(1,0), y)) * uExag, 2.0 * cell, (lev(t - ivec2(0,1), y) - lev(t + ivec2(0,1), y)) * uExag));
+      vD = y - a.r; vUv = (vec2(t) + 0.5) / uN; vW = vec3(vUv.x * 10.0 - 5.0, y * S * uExag, vUv.y * 10.0 - 5.0); gl_Position = uVP * vec4(vW, 1.0); }`,
+  waterFS: `in vec2 vUv; in vec3 vW; in vec3 vN; in float vD; out vec4 o; uniform float uVis; uniform vec3 uPal[6]; uniform vec4 uOver;
+    void main() { if (vD < 0.02) discard;
+      vec2 v = texture(uB, vUv).zw; vec4 c = texture(uC, vUv); vec2 L = texture(uL, vUv).rg; float sp = length(v), shadow = mix(1.0, L.x, uOver.z);
+      vec2 p = vUv * 26.0, f = v * 0.05; float t0 = fract(uTime * 0.45), t1 = fract(t0 + 0.5), k = abs(t0 - 0.5) * 2.0;
+      vec3 r0 = texture(uNoise, p - f * t0 * 9.0 + 0.13).rgb, r1 = texture(uNoise, p - f * t1 * 9.0 + 0.61).rgb, r = mix(r0, r1, k); vec2 still = texture(uNoise, vUv * 17.0 + vec2(uTime * 0.013, uTime * 0.009)).rg - 0.5;
+      float rough = clamp(sp * 0.12, 0.0, 0.75); vec3 N = normalize(vN + vec3((r.r - 0.5) * rough + still.x * 0.055, 0.0, (r.g - 0.5) * rough + still.y * 0.055)), V = normalize(uEye - vW), R = reflect(-V, N);
+      float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0), murk = 1.0 - exp(-c.x * 13.0), thick = vD / max(0.25, V.y);
+      vec3 deep = mix(vec3(0.055, 0.255, 0.33), vec3(0.018, 0.105, 0.19), smoothstep(1.0, 16.0, vD)), mud = uPal[4] * vec3(0.72, 0.56, 0.40), body = mix(deep, mud, murk * 0.88);
+      vec3 col = body * (0.46 * L.y + 1.15 * max(dot(N, uSun), 0.0) * shadow);
+      float foam = smoothstep(4.0, 11.0, sp) * smoothstep(0.42, 0.75, r.b) * smoothstep(0.04, 0.3, vD); col = mix(col, vec3(0.80, 0.83, 0.82) * (0.45 + 0.75 * shadow), foam * 0.55);
+      float a = smoothstep(0.02, 0.16, vD) * (0.58 + 0.42 * (1.0 - exp(-thick * (0.40 + murk * 2.0)))); a = max(a, foam * 0.5);
+      float spec = pow(max(dot(R, uSun), 0.0), 220.0) * 0.9 * shadow; vec3 refl = sky(R) * fres * 0.85 + vec3(1.0, 0.93, 0.8) * spec;
+      a = clamp(a * uVis, 0.0, 1.0); vec3 lit = finish(haze(col * (1.0 - fres) + refl, vW)); o = vec4(lit * a, a); }`,
+
+  rainVS: `uniform mat4 uVP; uniform float uFall; out float vA; float h(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+    void main() { float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1), y = 6.5 - fract(h(k + 0.5) + uFall * (0.8 + 0.4 * h(k + 7.0))) * 7.5; vec3 w = vec3(h(k) * 10.0 - 5.0 + y * 0.05, y + e * 0.34, h(k + 3.3) * 10.0 - 5.0); vA = e * smoothstep(-0.5, 1.5, y) * smoothstep(6.5, 5.0, y); gl_Position = uVP * vec4(w, 1.0); }`,
+  rainFS: `in float vA; out vec4 o; void main() { float a = vA * 0.42; o = vec4(vec3(0.90, 0.95, 0.97) * a, a); }`
+};
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
+const el = (tag, props, ...kids) => { const n = document.createElement(tag); for (const k in props || {}) { if (k in n && k !== 'list') n[k] = props[k]; else n.setAttribute(k, props[k]); } n.append(...kids); return n; };
+
+/* ======================================================================
+   SETTINGS
+   ====================================================================== */
+const pct = v => Math.round(v * 100) + '%', x1 = v => v.toFixed(2) + '×';
+const CONTROLS = [
+  { sec: 'Terrain', items: [
+    { id: 'landform', label: 'Landform', opts: { mountain: 'Mountain divide', hills: 'Rolling hills', canyon: 'Incised plateau', valley: 'River valley', island: 'Island', basin: 'Highland and sea', crags: 'Crags' }, gen: 1 },
+    { id: 'seed', label: 'Seed', seed: 1, gen: 1 },
+    { id: 'relief', label: 'Relief', min: 20, max: 500, step: 5, fmt: v => v + ' m', gen: 1 },
+    { id: 'scale', label: 'Feature density', min: 1, max: 10, step: 0.1, fmt: v => v.toFixed(1), gen: 1 },
+    { id: 'roughness', label: 'Roughness', min: 0.2, max: 0.75, step: 0.01, fmt: v => v.toFixed(2), gen: 1 },
+    { id: 'ridge', label: 'Ridge sharpness', min: 0, max: 1, step: 0.01, fmt: pct, gen: 1 },
+    { id: 'warp', label: 'Domain warp', min: 0, max: 1, step: 0.01, fmt: pct, gen: 1 },
+    { btns: 'terrain' } ] },
+  { sec: 'Simulation', items: [
+    { id: 'resolution', label: 'Resolution', opts: { 128: '128 × 128 (7.8 m)', 192: '192 × 192 (5.2 m)', 256: '256 × 256 (3.9 m)', 384: '384 × 384 (2.6 m)', 512: '512 × 512 (2.0 m)' } },
+    { id: 'speed', label: 'Speed', min: 0.1, max: 4, step: 0.05, fmt: x1, tip: 'Simulated seconds per tick' },
+    { id: 'substeps', label: 'Substeps', min: 1, max: 24, step: 1, fmt: v => String(v), tip: 'Solver iterations per tick. More are added automatically when the time step would be unstable.' } ] },
+  { sec: 'Water', items: [
+    { id: 'rain', label: 'Rainfall', min: 0, max: 1000, step: 5, fmt: v => v + ' mm/h' },
+    { id: 'evaporation', label: 'Evaporation', min: 0, max: 1000, step: 5, fmt: v => v + ' mm/h' },
+    { id: 'flow', label: 'Flow strength', min: 0.1, max: 3, step: 0.05, fmt: x1, tip: 'Multiplies the gravity that drives the water' },
+    { id: 'friction', label: 'Bed friction', min: 0.02, max: 0.8, step: 0.01, fmt: v => v.toFixed(2) },
+    { id: 'inflow', label: 'River inflow', min: 0, max: 300, step: 5, fmt: v => v + ' m³/s', tip: 'Enters at the lowest point of the north edge' },
+    { id: 'inflowSed', label: 'River sediment', min: 0, max: 0.2, step: 0.005, fmt: v => (v * 100).toFixed(1) + '%' },
+    { id: 'seaLevel', label: 'Sea level', min: 0, max: 150, step: 1, fmt: v => v ? v + ' m' : 'none', tip: 'Water level held at the open edges' },
+    { id: 'boundary', label: 'Edges', opts: { open: 'Open, water drains off', closed: 'Closed basin' } } ] },
+  { sec: 'Erosion', items: [
+    { id: 'erosion', label: 'Erosion rate', min: 0, max: 4, step: 0.05, fmt: x1 },
+    { id: 'deposition', label: 'Deposition rate', min: 0, max: 4, step: 0.05, fmt: x1 },
+    { id: 'capacity', label: 'Sediment capacity', min: 0, max: 4, step: 0.05, fmt: x1 },
+    { id: 'strata', label: 'Strata contrast', min: 0, max: 1, step: 0.01, fmt: pct, tip: 'How much the hard rock layers resist' },
+    { id: 'thermal', label: 'Thermal erosion', min: 0, max: 2, step: 0.05, fmt: x1, tip: 'Collapse of slopes steeper than the talus angle' },
+    { id: 'talus', label: 'Talus angle', min: 15, max: 60, step: 1, fmt: v => v + '°' },
+    { id: 'creep', label: 'Soil creep', min: 0, max: 0.1, step: 0.002, fmt: v => v.toFixed(3) } ] },
+  { sec: 'View', items: [
+    { id: 'exag', label: 'Vertical scale', min: 0.25, max: 3, step: 0.05, fmt: x1, view: 1 },
+    { id: 'waterVis', label: 'Water visibility', min: 0, max: 1, step: 0.01, fmt: pct, view: 1 },
+    { id: 'sunAz', label: 'Light direction', min: 0, max: 360, step: 1, fmt: v => v + '°', view: 1, tip: 'Compass bearing the light comes from' },
+    { id: 'sunEl', label: 'Light height', min: 6, max: 85, step: 1, fmt: v => v + '°', view: 1 },
+    { checks: [['contours', 'Contours'], ['grid', '100 m grid'], ['shadows', 'Shadows'], ['rainFx', 'Rain streaks']] },
+    { id: 'quality', label: 'Render detail', opts: { auto: 'Automatic', full: 'Full', low: 'Reduced' }, view: 1 } ] },
+  { sec: 'Files', items: [{ btns: 'files' }] }
+];
+const BRUSH = [{ id: 'radius', label: 'Radius', min: 8, max: 200, step: 1, fmt: v => v + ' m' }, { id: 'strength', label: 'Strength', min: 0.02, max: 1, step: 0.01, fmt: pct }];
+const DEFAULTS = { landform: 'mountain', seed: '77', relief: 190, scale: 3.4, roughness: 0.42, ridge: 0.6, warp: 0.4, resolution: 256, speed: 1, substeps: 3, rain: 500, evaporation: 20, flow: 1, friction: 0.3, inflow: 0, inflowSed: 0.02, seaLevel: 0, boundary: 'open',
+  erosion: 2, deposition: 1, capacity: 2.2, strata: 0.35, thermal: 0.15, talus: 38, creep: 0.006, exag: 1.35, waterVis: 0.9, sunAz: 300, sunEl: 34, contours: false, grid: false, shadows: true, rainFx: true, quality: 'auto', radius: 45, strength: 0.4 };
+const PRESETS = {
+  mountain: { name: 'Mountain drainage', biome: 'alpine', set: {} },
+  canyon: { name: 'Canyon formation', biome: 'desert', set: { landform: 'canyon', seed: '1869', relief: 230, scale: 3, roughness: 0.4, ridge: 0.35, inflow: 90, inflowSed: 0.004, rain: 90, evaporation: 40, strata: 0.95, erosion: 2.2, capacity: 1.8, thermal: 0.35, talus: 42, creep: 0.004, exag: 1.3, sunAz: 285, sunEl: 32 } },
+  island: { name: 'Island rainfall', biome: 'island', set: { landform: 'island', seed: '88', relief: 210, scale: 3.6, roughness: 0.42, ridge: 0.55, rain: 520, seaLevel: 34, erosion: 1.6, capacity: 1.5, strata: 0.35, thermal: 0.2, exag: 1.4, sunAz: 310, sunEl: 38 } },
+  valley: { name: 'River valley', biome: 'temperate', set: { landform: 'valley', seed: '312', relief: 200, inflow: 60, inflowSed: 0.02, rain: 220, erosion: 1.3, capacity: 1.4, strata: 0.4, thermal: 0.2, exag: 1.3, sunAz: 280, sunEl: 30 } },
+  delta: { name: 'Delta growth', biome: 'temperate', set: { landform: 'basin', seed: '19', relief: 210, inflow: 110, inflowSed: 0.06, rain: 80, seaLevel: 32, erosion: 1.4, capacity: 1.5, deposition: 1.4, strata: 0.5, thermal: 0.3, exag: 1.3, sunAz: 255, sunEl: 36 } },
+  stress: { name: 'Aggressive stress test', biome: 'volcanic', set: { landform: 'crags', seed: '999', relief: 380, scale: 4.2, roughness: 0.52, ridge: 0.75, speed: 2.5, substeps: 2, rain: 1000, evaporation: 60, flow: 2.2, friction: 0.05, erosion: 4, deposition: 2.5, capacity: 4, strata: 0.7, thermal: 1, talus: 40, exag: 1, sunAz: 300, sunEl: 40 } }
+};
+const BIOMES = { /* soil low, soil high, soft rock, hard rock, sediment, peak */
+  alpine: ['#66744a', '#8b8868', '#756a5e', '#a99f8e', '#d2b586', '#eef2f3', 1], desert: ['#b5875a', '#c79a6a', '#98492c', '#d69467', '#e0ba85', '#d8a878', 0], island: ['#54763f', '#7b8c50', '#574f48', '#8f8373', '#e4cf9f', '#8b9468', 0],
+  temperate: ['#6d8046', '#8c9163', '#776a5a', '#a89a84', '#cdb07d', '#a5a58a', 0], volcanic: ['#5b554e', '#70685e', '#3f3a38', '#85776a', '#b8956f', '#8a8078', 0]
+};
+const MODES = [
+  { id: 'shaded', name: 'Terrain', title: 'Shaded terrain', note: 'live surface' },
+  { id: 'elevation', name: 'Elevation', title: 'Bed elevation', unit: 'm', ramp: ['#1b4547', '#3f7367', '#7ba08a', '#bccdaf', '#f5f2df'] },
+  { id: 'water', name: 'Water', title: 'Water depth', unit: 'm', drape: 1, sqrt: 1, ramp: ['#e3eef4', '#a9cfe4', '#5da3cd', '#1f6da6', '#0b3768'] },
+  { id: 'sediment', name: 'Sediment', title: 'Sediment concentration', unit: '%', drape: 1, sqrt: 1, ramp: ['#f5ecdb', '#e2c48f', '#c8934a', '#93591f', '#4e2a0c'] },
+  { id: 'delta', name: 'Change', title: 'Erosion and deposition', unit: 'm', ramp: ['#7a2411', '#cf7a58', '#d9dad6', '#5fa3ae', '#0f4f62'] },
+  { id: 'slope', name: 'Slope', title: 'Bed slope', unit: '°', ramp: ['#ecebf0', '#c6bcd6', '#9784b5', '#664c8b', '#351f57'] },
+  { id: 'flow', name: 'Flow', title: 'Flow speed and direction', unit: 'm/s', drape: 1, sqrt: 1, ramp: ['#e6f1ec', '#a5d3c4', '#53a799', '#1c736f', '#0a3c42'] }
+];
+const icon = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; return t.content.firstChild; };
+const TOOLS = [
+  { id: 'navigate', name: 'Navigate', svg: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>' },
+  { id: 'inspect', name: 'Inspect', svg: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6M10.5 8v5M8 10.5h5"/>' },
+  { id: 'raise', name: 'Raise', color: '#ffffff', svg: '<path d="M2 20c5 0 5-8 10-8s5 8 10 8M12 9V2M9 5l3-3 3 3"/>' },
+  { id: 'lower', name: 'Lower', color: '#2b1a12', svg: '<path d="M2 11c5 0 5 9 10 9s5-9 10-9M12 2v11M9 10l3 3 3-3"/>' },
+  { id: 'smooth', name: 'Smooth', color: '#e9e2b0', svg: '<path d="M2 9c3-5 5 5 8 0s5 5 12 0M2 17c6-3 14-3 20 0"/>' },
+  { id: 'flatten', name: 'Flatten', color: '#e8a92c', svg: '<path d="M2 14h20M6 5v5M4 8l2 2 2-2M18 5v5M16 8l2 2 2-2M5 19h14"/>' },
+  { id: 'water', name: 'Water', color: '#4db2e8', svg: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>' },
+  { id: 'sediment', name: 'Sediment', color: '#e0a04a', svg: '<path d="M3 20h18L12 9z"/><path d="M12 3v2M8 5v1M16 5v1"/>' },
+  { id: 'dry', name: 'Dry', color: '#ff8b5a', svg: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>' }
+];
+
+const cfg = Object.assign({}, DEFAULTS), ui = { mode: 0, tool: 'navigate', preset: 'mountain', biome: 'alpine', running: true };
+const SIM_KEYS = ['seed', 'landform', 'relief', 'scale', 'roughness', 'ridge', 'warp', 'seaLevel', 'speed', 'substeps', 'rain', 'evaporation', 'flow', 'friction', 'inflow', 'inflowSed', 'erosion', 'deposition', 'capacity', 'strata', 'thermal', 'talus', 'creep', 'boundary'];
+const simParams = () => { const o = {}; for (const k of SIM_KEYS) o[k] = cfg[k]; return o; };
+
+function toast(text, err) { const n = el('div', { className: 'toast' + (err ? ' err' : ''), textContent: text }); $('toasts').append(n); setTimeout(() => n.remove(), err ? 6500 : 3200); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); }
+
+/* ======================================================================
+   ENGINE: worker with main-thread fallback
+   ====================================================================== */
+let cur = null, spare = null, stats = null, pending = false, dirty = true, queue = [], lastPump = 0, worker = null, local = null, snapCount = 0, strata = null, calls = new Map(), callId = 0;
+const coreText = $('sim-core').textContent;
+function onEngine(m) {
+  if (m.t === 'snap') {
+    pending = false; if (cur) spare = cur; cur = m.bufs; stats = m.stats; snapCount++; if (m.strata) { strata = m.strata; R.strataDirty = true; } R.upload = true; R.lightDirty = true; redraw = true;
+    if (seenGen !== stats.gen) { seenGen = stats.gen; history.length = 0; }
+    recordHistory();
+  } else if (m.t === 'notice') toast(m.text, m.kind !== 'info');
+  else if (calls.has(m.id)) { calls.get(m.id)(m); calls.delete(m.id); }
+}
+function startLocal() { const make = new Function(coreText + '\nreturn createErosionSim;')(); local = make(m => queueMicrotask(() => onEngine(m))); ui.engine = 'main thread'; }
+function startEngine() {
+  try {
+    if (/[?&]nw=1/.test(location.search)) throw new Error('worker disabled by URL');
+    const src = coreText + '\nconst sim = createErosionSim((m, tr) => postMessage(m, tr || [])); onmessage = e => sim.handle(e.data);';
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); ui.engine = 'worker';
+    worker.onmessage = e => onEngine(e.data);
+    worker.onerror = e => { e.preventDefault(); if (snapCount) { toast('Simulation worker failed: ' + (e.message || 'unknown error') + '. Restarting on the main thread.', true); } worker.terminate(); worker = null; pending = false; startLocal(); boot(); };
+  } catch (e) { worker = null; startLocal(); }
+}
+function send(m, tr) { if (worker) worker.postMessage(m, tr || []); else if (local) local.handle(m); }
+function boot() { pending = true; send({ t: 'init', N: +cfg.resolution, params: simParams(), running: ui.running }); }
+function call(m, tr) { return new Promise(res => { m.id = ++callId; calls.set(m.id, res); send(m, tr); }); }
+function command(m) { send(m); dirty = true; redraw = true; }
+function pumpEngine(t) {
+  if (pending) return; if (!ui.running && !dirty && !queue.length) { lastPump = t; return; }
+  const elapsed = Math.min(0.1, Math.max(0, (t - lastPump) / 1000)); lastPump = t; pending = true; dirty = false;
+  const m = { t: 'pump', elapsed, brush: queue, bufs: spare, budget: worker ? (queue.length ? 16 : 28) : 9 }, tr = worker && spare ? spare.map(b => b.buffer) : undefined; queue = []; spare = null; send(m, tr);
+}
+let seenGen = -1;
+
+/* ======================================================================
+   MATRICES AND CAMERA
+   ====================================================================== */
+const M4 = {
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+  look(e, t) { let zx = e[0] - t[0], zy = e[1] - t[1], zz = e[2] - t[2], l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l; let xx = zz, xz = -zx; l = Math.hypot(xx, xz); xx /= l; xz /= l; const yx = zy * xz, yy = zz * xx - zx * xz, yz = -zy * xx; return new Float32Array([xx, yx, zx, 0, 0, yy, zy, 0, xz, yz, zz, 0, -(xx * e[0] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]); },
+  inv(m) { const o = new Float64Array(16), [a, b, c, d, e, f, g, h, i, j, k, l, n, p, q, r] = m, A = a * f - b * e, B = a * g - c * e, C = a * h - d * e, D = b * g - c * f, E = b * h - d * f, F = c * h - d * g, G = i * p - j * n, H = i * q - k * n, I = i * r - l * n, J = j * q - k * p, K = j * r - l * p, L = k * r - l * q, t = 1 / (A * L - B * K + C * J + D * I - E * H + F * G);
+    o[0] = (f * L - g * K + h * J) * t; o[1] = (c * K - b * L - d * J) * t; o[2] = (p * F - q * E + r * D) * t; o[3] = (k * E - j * F - l * D) * t; o[4] = (g * I - e * L - h * H) * t; o[5] = (a * L - c * I + d * H) * t; o[6] = (q * C - n * F - r * B) * t; o[7] = (i * F - k * C + l * B) * t; o[8] = (e * K - f * I + h * G) * t; o[9] = (b * I - a * K - d * G) * t; o[10] = (n * E - p * C + r * A) * t; o[11] = (j * C - i * E - l * A) * t; o[12] = (f * H - e * J - g * G) * t; o[13] = (a * J - b * H + c * G) * t; o[14] = (p * B - n * D - q * A) * t; o[15] = (i * D - j * B + k * A) * t; return o; }
+};
+const HOME = { yaw: 0.62, pitch: 0.60, dist: 18.2, tx: 0, tz: 0, ty: 0.55 };
+const cam = Object.assign({}, HOME), goal = Object.assign({}, HOME);
+let camDist = 18, vp = null, ivp = null, eye = [0, 5, 10], free = { l: 0, r: 0, t: 0, b: 0 }, redraw = true, camMoving = false;
+function updateCamera(dt) {
+  const k = 1 - Math.exp(-dt * 16); let moved = 0; for (const p in goal) { const d = goal[p] - cam[p]; moved += Math.abs(d); cam[p] += d * k; if (Math.abs(d) < 1e-5) cam[p] = goal[p]; }
+  camMoving = moved > 1e-4; if (camMoving) redraw = true;
+  const W = innerWidth, H = innerHeight, fw = Math.max(80, W - free.l - free.r), fh = Math.max(80, H - free.t - free.b), fov = 0.56, f = 1 / Math.tan(fov / 2) * (fh / H), fit = Math.max(1, 1.42 / (fw / fh)), dist = camDist = cam.dist * fit;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); eye = [cam.tx + Math.sin(cam.yaw) * cp * dist, cam.ty + sp * dist, cam.tz + Math.cos(cam.yaw) * cp * dist];
+  const n = 0.1, z = 140, ox = (free.l - free.r) / W, oy = (free.b - free.t) / H, P = new Float32Array([f * H / W, 0, 0, 0, 0, f, 0, 0, -ox, -oy, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]);
+  vp = M4.mul(P, M4.look(eye, [cam.tx, cam.ty, cam.tz])); ivp = M4.inv(vp);
+}
+function orbit(dx, dy) { goal.yaw -= dx * 0.0062; goal.pitch = clamp(goal.pitch + dy * 0.0052, 0.06, 1.55); redraw = true; }
+function pan(dx, dy) { const s = goal.dist * 0.00095, c = Math.cos(goal.yaw), q = Math.sin(goal.yaw), fy = dy * s / Math.max(0.35, Math.sin(goal.pitch)); goal.tx = clamp(goal.tx - dx * s * c - fy * q, -7, 7); goal.tz = clamp(goal.tz + dx * s * q - fy * c, -7, 7); redraw = true; }
+function zoom(f, at) { const d = clamp(goal.dist * f, 2.2, 42), k = 1 - d / goal.dist; if (at && k > 0) { goal.tx = lerp(goal.tx, at.x, k * 0.8); goal.tz = lerp(goal.tz, at.z, k * 0.8); } goal.dist = d; redraw = true; }
+function project(x, y, z) { const m = vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return { x: ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * innerWidth, y: (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * innerHeight, front: w > 0 }; }
+
+/* ray against the live heightfield, water surface included */
+function topAt(u, v) { const N = stats.N, a = cur[0], x = clamp(u * N - 0.5, 0, N - 1.001), y = clamp(v * N - 0.5, 0, N - 1.001), i = x | 0, j = y | 0, fx = x - i, fy = y - j, o = (j * N + i) * 4, q = o + N * 4; return lerp(lerp(a[o] + a[o + 1], a[o + 4] + a[o + 5], fx), lerp(a[q] + a[q + 1], a[q + 4] + a[q + 5], fx), fy); }
+function pick(px, py) {
+  if (!cur || !ivp) return null; const x = px / innerWidth * 2 - 1, y = 1 - py / innerHeight * 2, un = z => { const m = ivp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]; };
+  const a = un(-1), b = un(0.9), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); d[0] /= l; d[1] /= l; d[2] /= l; const k = 0.01 * cfg.exag, hi = Math.max(stats.bedMax, stats.seaLevel) * k + 0.3, lo = -0.4; let t0 = 0, t1 = 1e9;
+  for (const [o, v, mn, mx] of [[a[0], d[0], -5, 5], [a[1], d[1], lo, hi], [a[2], d[2], -5, 5]]) { if (Math.abs(v) < 1e-9) { if (o < mn || o > mx) return null; continue; } let p = (mn - o) / v, q = (mx - o) / v; if (p > q) [p, q] = [q, p]; t0 = Math.max(t0, p); t1 = Math.min(t1, q); } if (t0 >= t1) return null;
+  const f = t => a[1] + d[1] * t - topAt((a[0] + d[0] * t + 5) / 10, (a[2] + d[2] * t + 5) / 10) * k, st = 5 / stats.N; let t = t0, pv = f(t0); if (pv < 0) return null;
+  while (t < t1) { const n = Math.min(t1, t + Math.max(st, Math.abs(pv) * 0.25)), v = f(n); if (v <= 0) { let p = t, q = n; for (let i = 0; i < 14; i++) { const m = (p + q) / 2; if (f(m) > 0) p = m; else q = m; } const X = a[0] + d[0] * q, Z = a[2] + d[2] * q; return { x: X, y: a[1] + d[1] * q, z: Z, u: clamp((X + 5) / 10, 0, 1), v: clamp((Z + 5) / 10, 0, 1) }; } if (n >= t1) break; t = n; pv = v; } return null;
+}
+function sample(u, v) {
+  if (!cur) return null; const N = stats.N, i = clamp(Math.floor(u * N), 0, N - 1), j = clamp(Math.floor(v * N), 0, N - 1), o = (j * N + i) * 4, [A, B, C] = cur, vx = B[o + 2], vy = B[o + 3];
+  return { east: u * 1000, north: (1 - v) * 1000, bed: A[o], depth: A[o + 1], suspended: A[o + 2], delta: A[o + 3], slope: Math.atan(Math.hypot(B[o], B[o + 1])) * 180 / Math.PI, vx, vy, speed: Math.hypot(vx, vy), bearing: (Math.atan2(vx, -vy) * 180 / Math.PI + 360) % 360, conc: C[o], recent: C[o + 1], loose: C[o + 2], wet: C[o + 3] };
+}
+
+/* ======================================================================
+   RENDERER
+   ====================================================================== */
+const canvas = $('view'), R = { gl: null, upload: false, lightDirty: true, strataDirty: false, scale: 1, q: 1, N: 0, calls: 0 };
+const lin = hex => [1, 3, 5].map(i => Math.pow(parseInt(hex.substr(i, 2), 16) / 255, 2.2));
+/* ramps are authored in display colour; invert the output curve so the legend matches the scene */
+const invTone = hex => [1, 3, 5].map(i => { const y = Math.pow(parseInt(hex.substr(i, 2), 16) / 255, 2.2), A = 2.51 - 2.43 * y, B = 0.03 - 0.59 * y, C = -0.14 * y; return Math.min(6, (-B + Math.sqrt(B * B - 4 * A * C)) / (2 * A) / 0.80); });
+function initGL() {
+  if (R.soft === undefined) { /* software rasterisers: skip multisampling and start at a lower internal resolution */
+    const p = document.createElement('canvas').getContext('webgl2'), d = p && p.getExtension('WEBGL_debug_renderer_info'); R.soft = !!d && /swiftshader|llvmpipe|softpipe|basic render/i.test(p.getParameter(d.UNMASKED_RENDERER_WEBGL)); const x = p && p.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); if (R.soft) R.q = 0.7;
+  }
+  const gl = canvas.getContext('webgl2', { antialias: !R.soft, alpha: false, powerPreference: 'high-performance' }); if (!gl) return false;
+  R.gl = gl; const fl = !!gl.getExtension('OES_texture_float_linear'); R.floatLinear = fl;
+  const build = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\n' + (fl ? '#define FLOAT_LINEAR\n' : '') + GLSL_COMMON + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } gl.useProgram(p); ['uA', 'uB', 'uC', 'uL', 'uNoise', 'uStrata'].forEach((k, i) => u[k] && gl.uniform1i(u[k], i)); return { p, u }; };
+  R.P = { light: build(SH.quadVS, SH.lightFS), sky: build(SH.quadVS, SH.skyFS), floor: build(SH.floorVS, SH.floorFS), terrain: build(SH.meshVS, SH.terrainFS), wall: build(SH.wallVS, SH.wallFS), water: build(SH.waterVS, SH.waterFS), rain: build(SH.rainVS, SH.rainFS) };
+  R.vao = gl.createVertexArray(); R.meshVao = gl.createVertexArray(); gl.bindVertexArray(R.vao);
+  const tex = (unit, filter, wrap) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? gl.NEAREST : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return t; };
+  R.T = [tex(0, fl ? gl.LINEAR : gl.NEAREST, gl.CLAMP_TO_EDGE), tex(1, gl.LINEAR, gl.CLAMP_TO_EDGE), tex(2, gl.LINEAR, gl.CLAMP_TO_EDGE), tex(3, gl.LINEAR, gl.CLAMP_TO_EDGE), tex(4, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT), tex(5, gl.LINEAR, gl.CLAMP_TO_EDGE)];
+  gl.activeTexture(gl.TEXTURE4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseTexture()); gl.generateMipmap(gl.TEXTURE_2D);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  R.fbo = gl.createFramebuffer(); R.N = 0; R.mesh = 0; R.strataDirty = !!strata; R.upload = !!cur; R.lightDirty = true; return true;
+}
+/* tileable gradient noise: rg = surface gradient, b = value */
+function noiseTexture() {
+  const n = 256, v = new Float32Array(n * n); let s = 12345; const rnd = () => (s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ (s >>> 13)) >>> 0) / 4294967296);
+  for (let o = 0, c = 8, a = 1; o < 5; o++, c *= 2, a *= 0.56) { const g = Float32Array.from({ length: c * c }, rnd); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0, f = X - i, h = Y - j, u = f * f * (3 - 2 * f), w = h * h * (3 - 2 * h), at = (p, q) => g[(q % c) * c + p % c]; v[y * n + x] += a * lerp(lerp(at(i, j), at(i + 1, j), u), lerp(at(i, j + 1), at(i + 1, j + 1), u), w); } }
+  let lo = 1e9, hi = -1e9; for (const q of v) { lo = Math.min(lo, q); hi = Math.max(hi, q); } const o = new Uint8Array(n * n * 4), at = (x, y) => (v[((y + n) % n) * n + (x + n) % n] - lo) / (hi - lo);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = (y * n + x) * 4; o[k] = clamp(128 + (at(x + 1, y) - at(x - 1, y)) * 900, 0, 255); o[k + 1] = clamp(128 + (at(x, y + 1) - at(x, y - 1)) * 900, 0, 255); o[k + 2] = at(x, y) * 255; o[k + 3] = 255; } return o;
+}
+function buildMesh(m) { const gl = R.gl, ix = new Uint32Array((m - 1) * (m - 1) * 6); let k = 0; for (let y = 0; y < m - 1; y++) for (let x = 0; x < m - 1; x++) { const a = y * m + x, b = a + 1, c = a + m, d = c + 1; if ((x + y) & 1) { ix[k++] = a; ix[k++] = c; ix[k++] = b; ix[k++] = b; ix[k++] = c; ix[k++] = d; } else { ix[k++] = a; ix[k++] = c; ix[k++] = d; ix[k++] = a; ix[k++] = d; ix[k++] = b; } } gl.bindVertexArray(R.meshVao); if (R.ibo) gl.deleteBuffer(R.ibo); R.ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); R.mesh = m; R.count = k; gl.bindVertexArray(R.vao); }
+function uploadFields() {
+  const gl = R.gl, N = stats.N, fresh = N !== R.N, f = [gl.RGBA32F, gl.RGBA16F, gl.RGBA16F];
+  for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, f[i], N, N, 0, gl.RGBA, gl.FLOAT, cur[i]); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, cur[i]); }
+  if (fresh) { R.LN = Math.min(N, 320); gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, R.LN, R.LN, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, R.T[3], 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.N = N; R.lightAge = 1e9; }
+  if (R.strataDirty && strata) { gl.activeTexture(gl.TEXTURE5); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, strata.length, 1, 0, gl.RED, gl.FLOAT, strata); R.strataDirty = false; }
+  R.upload = false;
+}
+const sunDir = () => { const a = cfg.sunAz * Math.PI / 180, e = cfg.sunEl * Math.PI / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; };
+const NICE = [0.1, 0.2, 0.5, 1, 2, 3, 5, 8, 12, 16, 20, 30, 40, 60, 80, 100, 150, 200, 300, 400, 600, 800], scales = {};
+function nice(key, v) { let i = NICE.findIndex(n => n >= v); if (i < 0) i = NICE.length - 1; const o = scales[key]; if (o === undefined || i > o || v < NICE[o] * 0.32) scales[key] = i; return NICE[scales[key]]; }
+function modeScale(m) { switch (MODES[m].id) { case 'elevation': return [Math.floor(stats.bedMin / 10) * 10, Math.ceil(stats.bedMax / 10) * 10]; case 'water': return [0, nice('w', stats.maxDepth * 0.9)]; case 'sediment': return [0, nice('s', stats.maxConc * 85) / 100]; case 'delta': { const d = nice('d', Math.max(0.5, -stats.deltaMin, stats.deltaMax) * 0.9); return [-d, d]; } case 'slope': return [0, 60]; case 'flow': return [0, nice('f', stats.maxSpeed * 0.9)]; } return [0, 1]; }
+let hover = null, clock = 0;
+function draw() {
+  const gl = R.gl; if (!gl || gl.isContextLost() || !cur) return; if (R.upload) uploadFields();
+  const N = stats.N, m = R.coarse && N > 128 ? (N >> 1) + 1 : N; if (R.mesh !== m) buildMesh(m);
+  const sun = sunDir(), tilt = [stats.tiltX, stats.tiltY], P = R.P;
+  const common = p => { gl.useProgram(p.p); const u = p.u; u.uN && gl.uniform1f(u.uN, N); u.uExag && gl.uniform1f(u.uExag, cfg.exag); u.uTime && gl.uniform1f(u.uTime, clock); u.uFar && gl.uniform1f(u.uFar, camDist); u.uSun && gl.uniform3fv(u.uSun, sun); u.uEye && gl.uniform3fv(u.uEye, eye); u.uTilt && gl.uniform2fv(u.uTilt, tilt); u.uVP && gl.uniformMatrix4fv(u.uVP, false, vp); u.uPal && gl.uniform3fv(u.uPal, pal()); u.uVis && gl.uniform1f(u.uVis, cfg.waterVis); u.uOver && gl.uniform4f(u.uOver, cfg.contours ? 1 : 0, cfg.grid ? 1 : 0, cfg.shadows ? 1 : 0, 0); u.uBase && gl.uniform1f(u.uBase, BASE); return u; };
+  gl.bindVertexArray(R.vao); gl.disable(gl.BLEND);
+  const key = cfg.exag + '|' + cfg.sunAz + '|' + cfg.sunEl; R.lightAge = (R.lightAge || 0) + 1;
+  if ((R.lightDirty && R.lightAge >= (R.slow || R.soft ? 6 : 2)) || key !== R.lightKey) { R.lightKey = key; R.lightDirty = false; R.lightAge = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, R.LN, R.LN); gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); common(P.light); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.T[3]); } else if (R.lightDirty) redraw = true;
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); common(P.sky); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); common(P.floor); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
+  const mode = MODES[ui.mode], sc = modeScale(ui.mode); let u = common(P.terrain); gl.uniform1i(u.uM, m); gl.uniform1f(u.uDrape, mode.drape ? 1 : 0); gl.uniform1i(u.uMode, ui.mode); gl.uniform4f(u.uScale, sc[0], sc[1], 0, 0); gl.uniform2f(u.uBed, stats.bedMin, stats.bedMax); gl.uniform1f(u.uSnow, BIOMES[ui.biome][6]); gl.uniform1f(u.uFilm, cfg.waterVis); if (mode.ramp) gl.uniform3fv(u.uRamp, mode.lin || (mode.lin = new Float32Array(mode.ramp.flatMap(invTone))));
+  const T = TOOLS.find(t => t.id === ui.tool), show = hover && T.color && !gesture; gl.uniform4f(u.uBrush, show ? hover.x : 0, show ? hover.z : 0, cfg.radius / 100, show ? 0.85 : 0); if (T.color) gl.uniform3fv(u.uBrushCol, lin(T.color));
+  gl.bindVertexArray(R.meshVao); gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(R.vao);
+  u = common(P.wall); gl.uniform1f(u.uWater, 0); for (let s = 0; s < 4; s++) { gl.uniform1i(u.uSide, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * N); }
+  if (!mode.drape && ui.mode === 0 && cfg.waterVis > 0) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uWater, 1); for (let s = 0; s < 4; s++) { gl.uniform1i(u.uSide, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * N); }
+    u = common(P.water); gl.uniform1i(u.uM, m); gl.bindVertexArray(R.meshVao); gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(R.vao); gl.disable(gl.BLEND);
+  }
+  if (cfg.rainFx && cfg.rain > 0 && ui.running && ui.mode === 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = common(P.rain); gl.uniform1f(u.uFall, clock * 0.9); gl.drawArrays(gl.LINES, 0, 2 * Math.round(120 + cfg.rain * 1.1)); gl.depthMask(true); gl.disable(gl.BLEND); }
+  R.calls++;
+}
+const BASE = -0.55; let palKey = '', palVal = null;
+function pal() { if (palKey !== ui.biome) { palKey = ui.biome; palVal = new Float32Array(BIOMES[ui.biome].slice(0, 6).flatMap(lin)); } return palVal; }
+function resize() {
+  const narrow = innerWidth <= 820, px = id => { const n = $(id), r = n.getBoundingClientRect(); return n.hidden || r.width === 0 ? null : r; };
+  const dock = $('dock').getBoundingClientRect(), st = px('status'); document.documentElement.style.setProperty('--dockh', dock.height + 'px'); if (st) document.documentElement.style.setProperty('--stath', st.height + 'px');
+  if (narrow) { const t = $('tools').getBoundingClientRect(); free = { l: 0, r: 0, t: st ? st.bottom : 0, b: Math.max(0, innerHeight - Math.min(t.top, dock.top)) }; } else { const l = $('left').getBoundingClientRect(), r = $('panel').getBoundingClientRect(); free = { l: l.right, r: innerWidth - r.left, t: 0, b: (innerHeight - dock.top) * 0.75 }; }
+  const dpr = Math.min(devicePixelRatio || 1, 2), q = cfg.quality === 'full' ? 1 : cfg.quality === 'low' ? 0.55 : R.q; R.scale = Math.max(cfg.quality === 'low' ? 0.5 : 0.7, dpr * q); const w = Math.round(innerWidth * R.scale), h = Math.round(innerHeight * R.scale); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } R.coarse = cfg.quality === 'low' || (cfg.quality === 'auto' && (R.q < 0.6 || R.soft)); redraw = true;
+}
+
+/* ======================================================================
+   POINTER, TOUCH AND KEYBOARD
+   ====================================================================== */
+const pointers = new Map(); let gesture = null, stroke = null, mouse = null;
+const isEdit = () => !!TOOLS.find(t => t.id === ui.tool).color;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch (_) { } pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); mouse = { x: e.clientX, y: e.clientY }; e.preventDefault();
+  if (pointers.size === 2) { stroke = null; const [a, b] = [...pointers.values()]; gesture = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
+  if (pointers.size > 2) return; const hit = pick(e.clientX, e.clientY);
+  if (e.button === 1 || e.shiftKey) gesture = { kind: 'pan' }; else if (e.button === 2 || e.altKey) gesture = { kind: 'orbit' };
+  else if (ui.tool === 'inspect' && hit) { gesture = { kind: 'inspect' }; setPin(hit); } else if (isEdit() && hit) { stroke = { last: hit, target: topBed(hit), pts: [], t: performance.now(), wait: e.pointerType === 'touch' ? 90 : 0, start: performance.now() }; hover = hit; } else gesture = { kind: 'orbit' };
+  canvas.classList.toggle('drag', !!gesture && gesture.kind !== 'inspect');
+});
+canvas.addEventListener('pointermove', e => {
+  mouse = { x: e.clientX, y: e.clientY }; redraw = true; const p = pointers.get(e.pointerId); if (!p) { hoverDirty = true; return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (gesture && gesture.kind === 'pinch' && pointers.size >= 2) { const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; zoom(gesture.d / Math.max(20, d)); pan(x - gesture.x, y - gesture.y); let r = an - gesture.a; if (r > Math.PI) r -= 2 * Math.PI; if (r < -Math.PI) r += 2 * Math.PI; goal.yaw += r; Object.assign(gesture, { d, a: an, x, y }); return; }
+  if (stroke) { const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : []; const list = ev.length ? ev : [e], every = Math.max(1, Math.ceil(list.length / 5)); for (let i = list.length - 1; i >= 0; i -= every) stroke.pts.push([list[i].clientX, list[i].clientY, i]); stroke.fresh = true; return; }
+  if (!gesture) return; if (gesture.kind === 'orbit') orbit(dx, dy); else if (gesture.kind === 'pan') pan(dx, dy); else if (gesture.kind === 'inspect') { const h = pick(e.clientX, e.clientY); if (h) setPin(h); }
+});
+function release(e) { pointers.delete(e.pointerId); if (stroke && pointers.size === 0) { emitStroke(performance.now(), true); stroke = null; } if (pointers.size < 2 && gesture && gesture.kind === 'pinch') gesture = pointers.size ? { kind: 'none' } : null; if (!pointers.size) gesture = null; canvas.classList.remove('drag'); if (e.pointerType === 'touch') { mouse = null; hover = null; } hoverDirty = true; redraw = true; }
+canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('pointerleave', () => { if (!pointers.size) { mouse = null; hover = null; hoverDirty = true; redraw = true; } });
+canvas.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? 400 : 1; zoom(Math.exp(clamp(e.deltaY * k, -240, 240) * (e.ctrlKey ? 0.008 : 0.0013)), pick(e.clientX, e.clientY)); }, { passive: false });
+const topBed = h => sample(h.u, h.v).bed;
+function emitStroke(t, final) {
+  if (!stroke) return; if (stroke.wait && t - stroke.start < stroke.wait && !final) return; let dt = Math.min(0.1, (t - stroke.t) / 1000); stroke.t = t; if (final && dt < 0.012) dt = 0.012;
+  const pts = stroke.pts.sort((a, b) => a[2] - b[2]); stroke.pts = []; const hits = pts.map(p => pick(p[0], p[1])).filter(Boolean); if (!hits.length) hits.push(stroke.last);
+  for (const h of hits) { queue.push({ tool: ui.tool, x0: stroke.last.u, y0: stroke.last.v, x1: h.u, y1: h.v, r: cfg.radius, k: cfg.strength, dt: dt / hits.length, target: stroke.target }); stroke.last = h; } hover = stroke.last; if (queue.length > 60) queue.splice(0, queue.length - 60); redraw = true;
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || $('help').open) return; const t = e.target, typing = t.matches && t.matches('input[type=text], select'); if (typing) return; const range = t.matches && t.matches('input[type=range]'), k = e.key;
+  if (k === ' ') { if (t.matches('button, summary, input')) return; setRunning(!ui.running); }
+  else if (k === '.') singleStep(); else if (k === 'r' || k === 'R') doReset(); else if (k === 'g' || k === 'G') regenerate(); else if (k === 'm' || k === 'M') setMode((ui.mode + 1) % MODES.length);
+  else if (k === '[' || k === ']') setValue('radius', clamp(cfg.radius * (k === ']' ? 1.15 : 1 / 1.15), 8, 200)); else if (k >= '1' && k <= '9') setTool(TOOLS[+k - 1].id);
+  else if (range) return; else if (k === 'ArrowLeft') orbit(24, 0); else if (k === 'ArrowRight') orbit(-24, 0); else if (k === 'ArrowUp') orbit(0, 20); else if (k === 'ArrowDown') orbit(0, -20); else if (k === '+' || k === '=') zoom(0.88); else if (k === '-') zoom(1.14); else if (k === 'Home') Object.assign(goal, HOME); else return;
+  e.preventDefault();
+});
+
+/* ======================================================================
+   PROBE AND HISTORY
+   ====================================================================== */
+let pinned = null, hoverDirty = false; const history = [];
+function setPin(h) { const moved = !pinned || Math.hypot(pinned.u - h.u, pinned.v - h.v) > 0.004; pinned = { u: h.u, v: h.v }; if (moved) history.length = 0; recordHistory(); redraw = true; showProbe(); }
+function recordHistory() { if (!pinned || !cur) return; const last = history[history.length - 1]; if (last && last.t === stats.time) history.pop(); else if (last && history.length > 1 && stats.time - history[history.length - 2].t < Math.max(1, (stats.time - history[0].t) / 240)) history.pop(); const s = sample(pinned.u, pinned.v); history.push({ t: stats.time, bed: s.bed, depth: s.depth }); if (history.length > 480) for (let i = history.length - 3; i > 0; i -= 2) history.splice(i, 1); }
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], sgn = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const describe = s => s.depth > 0.3 ? (s.speed > 0.6 ? 'Flowing water' : 'Standing water') : s.depth > 0.03 ? 'Shallow flow' : s.wet > 0.25 ? 'Wet ground' : 'Dry ground';
+function showProbe() {
+  const at = pinned || (hover && { u: hover.u, v: hover.v }), box = $('probe'); $('unpin').hidden = !pinned; box.querySelector('.hist').hidden = !pinned; const was = box.hidden; box.hidden = !at || !stats; if (box.hidden) return; const s = sample(at.u, at.v);
+  $('probeTitle').textContent = (pinned ? 'Pinned: ' : '') + describe(s).replace(/^./, c => pinned ? c.toLowerCase() : c);
+  const rows = [['Position', `${s.east.toFixed(0)} E, ${s.north.toFixed(0)} N`], ['Elevation', s.bed.toFixed(2) + ' m'], ['Water depth', s.depth.toFixed(s.depth < 1 ? 3 : 2) + ' m'], ['Sediment', (s.conc * 100).toFixed(2) + '%'], ['Net change', sgn(s.delta, 2) + ' m'], ['Slope', s.slope.toFixed(1) + '°'], ['Flow', s.speed > 0.005 ? `${s.speed.toFixed(2)} m/s ${COMPASS[Math.round(s.bearing / 45) % 8]}` : '0 m/s'], ['Loose cover', s.loose.toFixed(2) + ' m']], dl = $('probeList');
+  if (dl.children.length !== rows.length * 2) dl.replaceChildren(...rows.flatMap(r => [el('dt', { textContent: r[0] }), el('dd', {})])); rows.forEach((r, i) => { const d = dl.children[i * 2 + 1]; if (d.textContent !== r[1]) d.textContent = r[1]; }); if (pinned) drawHistory(); if (was) $('left').scrollTop = 0;
+}
+let histX = null;
+function drawHistory() {
+  const c = $('hist'), w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); if (!history.length) return;
+  const t0 = history[0].t, t1 = Math.max(t0 + 1, history[history.length - 1].t), X = t => (t - t0) / (t1 - t0) * (w - 2) + 1; let near = null; if (histX !== null) near = history.reduce((a, b) => Math.abs(X(b.t) - histX) < Math.abs(X(a.t) - histX) ? b : a);
+  [['bed', 'Elevation', '#a63d22', 0.5], ['depth', 'Water depth', '#17689c', 0.1]].forEach(([k, name, col, span], n) => { const y0 = n * h / 2, H = h / 2; let lo = Infinity, hi = -Infinity; for (const p of history) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } if (hi - lo < span) { hi = Math.max(hi, lo + span); } const Y = v => y0 + H - 3 - (v - lo) / (hi - lo) * (H - 18), p = near || history[history.length - 1];
+    g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.fillStyle = '#53656b'; g.fillText(name, 1, y0 + 10); g.fillStyle = '#15252b'; g.textAlign = 'right'; g.fillText(p[k].toFixed(2) + ' m' + (near ? ' at ' + clockText(p.t) : ''), w - 1, y0 + 10); g.textAlign = 'left'; g.strokeStyle = '#c8d2ce'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y0 + H - 2.5); g.lineTo(w, y0 + H - 2.5); g.stroke(); g.strokeStyle = col; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); history.forEach((q, i) => i ? g.lineTo(X(q.t), Y(q[k])) : g.moveTo(X(q.t), Y(q[k]))); g.stroke(); if (near) { g.fillStyle = col; g.beginPath(); g.arc(X(near.t), Y(near[k]), 3.5, 0, 7); g.fill(); } });
+}
+$('hist').addEventListener('pointermove', e => { histX = e.offsetX; drawHistory(); }); $('hist').addEventListener('pointerleave', () => { histX = null; drawHistory(); });
+$('unpin').onclick = () => { pinned = null; history.length = 0; showProbe(); redraw = true; };
+
+/* ======================================================================
+   CONTROL PANEL
+   ====================================================================== */
+const inputs = {}; let terrainDue = false;
+function slider(c) { const id = 'c-' + c.id, i = el('input', { type: 'range', id, min: c.min, max: c.max, step: c.step }), o = el('output', { htmlFor: id }), show = () => { const v = +i.value; o.textContent = c.fmt(v); i.style.setProperty('--p', (v - c.min) / (c.max - c.min) * 100 + '%'); i.setAttribute('aria-valuetext', o.textContent); }; i.addEventListener('input', () => { show(); change(c.id, +i.value, c); }); const r = el('div', { className: 'row' }, el('label', { htmlFor: id, textContent: c.label, title: c.tip || '' }), i, o); inputs[c.id] = { set: v => { i.value = v; show(); } }; return r; }
+function buildUI() {
+  for (const k in PRESETS) $('presets').append(el('button', { type: 'button', textContent: PRESETS[k].name, onclick: () => applyPreset(k), id: 'preset-' + k }));
+  for (const s of CONTROLS) { const body = el('div', { className: 'body' });
+    for (const c of s.items) {
+      if (c.min !== undefined) body.append(slider(c));
+      else if (c.opts) { const sel = el('select', { id: 'c-' + c.id }, ...Object.entries(c.opts).map(([v, t]) => el('option', { value: v, textContent: t }))); sel.onchange = () => change(c.id, sel.value, c); inputs[c.id] = { set: v => { sel.value = v; } }; body.append(el('div', { className: 'row' }, el('label', { htmlFor: sel.id, textContent: c.label }), sel)); }
+      else if (c.seed) { const i = el('input', { type: 'text', id: 'c-seed', maxLength: 32, spellcheck: false, autocomplete: 'off' }), b = el('button', { type: 'button', className: 'btn', textContent: 'New', title: 'Pick a random seed and regenerate', id: 'newSeed' }); i.oninput = () => change('seed', i.value.trim() || '0', c); i.onkeydown = e => { if (e.key === 'Enter') regenerate(); }; b.onclick = () => { setValue('seed', String(Math.floor(Math.random() * 1e6))); regenerate(); }; inputs.seed = { set: v => { i.value = v; } }; body.append(el('div', { className: 'row' }, el('label', { htmlFor: i.id, textContent: c.label }), el('div', { className: 'combo' }, i, b))); }
+      else if (c.checks) body.append(el('div', { className: 'checks' }, ...c.checks.map(([id, t]) => { const i = el('input', { type: 'checkbox', id: 'c-' + id }); i.onchange = () => change(id, i.checked, { view: 1 }); inputs[id] = { set: v => { i.checked = v; } }; return el('label', {}, i, t); })));
+      else if (c.btns === 'terrain') body.append(el('div', { className: 'btns' }, el('button', { type: 'button', className: 'btn solid', id: 'regen', textContent: 'Regenerate terrain', onclick: regenerate })), el('p', { className: 'hint', id: 'due', textContent: 'Terrain settings changed. Regenerate to apply them.', hidden: true }));
+      else if (c.btns === 'files') body.append(el('div', { className: 'btns' }, el('button', { type: 'button', className: 'btn', id: 'expPng', textContent: 'Export heightmap PNG', onclick: exportPNG }), el('button', { type: 'button', className: 'btn', id: 'expJson', textContent: 'Export state JSON', onclick: exportJSON }), el('button', { type: 'button', className: 'btn', id: 'impJson', textContent: 'Import state JSON', onclick: () => $('file').click() })), el('p', { className: 'hint', textContent: 'The heightmap is 16-bit grayscale, black at the lowest point and white at the highest. JSON holds the full state at full precision.' }));
+    }
+    $('controls').append(el('details', { open: true }, el('summary', { textContent: s.sec }), body)); }
+  for (const c of BRUSH) $('brushset').append(slider(c));
+  TOOLS.forEach((t, i) => { const b = el('button', { type: 'button', id: 'tool-' + t.id, title: `${t.name} (${i + 1})`, onclick: () => setTool(t.id) }, icon(t.svg), t.name); $('toolgrid').append(b); });
+  MODES.forEach((m, i) => { const b = el('button', { type: 'button', id: 'mode-' + m.id, textContent: m.name, role: 'radio', onclick: () => setMode(i) }); b.setAttribute('role', 'radio'); b.onkeydown = e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const n = (i + d + MODES.length) % MODES.length; setMode(n); $('mode-' + MODES[n].id).focus(); e.preventDefault(); e.stopPropagation(); } }; $('modes').append(b); });
+  $('play').onclick = () => setRunning(!ui.running); $('step').onclick = singleStep; $('reset').onclick = doReset; $('helpBtn').onclick = () => $('help').showModal(); $('compass').onclick = () => { Object.assign(goal, HOME); redraw = true; };
+  $('openPanel').onclick = () => $('panel').classList.add('open'); $('closePanel').onclick = () => $('panel').classList.remove('open'); $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importJSON(f); };
+  addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) importJSON(f); });
+  syncUI(); setTool(ui.tool); setMode(0); setRunning(true, true); markPreset();
+}
+function syncUI() { for (const k in inputs) inputs[k].set(cfg[k]); }
+function setValue(id, v) { cfg[id] = v; inputs[id].set(v); const c = CONTROLS.flatMap(s => s.items).concat(BRUSH).find(i => i.id === id); change(id, v, c); }
+function change(id, v, c) {
+  cfg[id] = v; redraw = true; if (id === 'radius' || id === 'strength') return; if (id === 'quality') { R.q = R.soft ? 0.7 : 1; resize(); return; } if (c && c.view) return;
+  if (id === 'resolution') { cfg.resolution = +v; command({ t: 'resize', N: +v }); return; } markPreset(null); if (c && c.gen) { setDue(true); return; } send({ t: 'params', params: { [id]: v } });
+}
+function setDue(v) { terrainDue = v; $('due').hidden = !v; $('regen').classList.toggle('due', v); }
+function markPreset(k = ui.preset) { ui.preset = k; for (const p in PRESETS) $('preset-' + p).setAttribute('aria-pressed', p === k); }
+function applyPreset(k) { const keep = { resolution: cfg.resolution, quality: cfg.quality, contours: cfg.contours, grid: cfg.grid, shadows: cfg.shadows, rainFx: cfg.rainFx, radius: cfg.radius, strength: cfg.strength, waterVis: cfg.waterVis }; Object.assign(cfg, DEFAULTS, keep, PRESETS[k].set); ui.biome = PRESETS[k].biome; syncUI(); markPreset(k); setDue(false); command({ t: 'generate', params: simParams(), N: +cfg.resolution }); setRunning(true, true); }
+function regenerate() { setDue(false); command({ t: 'generate', params: simParams(), N: +cfg.resolution }); toast('New terrain from seed ' + cfg.seed); }
+function doReset() { command({ t: 'reset' }); toast('Back to the starting terrain'); }
+function singleStep() { if (ui.running) setRunning(false); command({ t: 'step' }); }
+function setRunning(v, quiet) { ui.running = v; send({ t: 'run', running: v }); dirty = true; const b = $('play'); b.replaceChildren(icon(v ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M5 2l16 10L5 22z"/>'), el('span', { textContent: v ? 'Pause' : 'Resume' })); b.setAttribute('aria-label', v ? 'Pause simulation' : 'Resume simulation'); b.title = (v ? 'Pause' : 'Resume') + ' (Space)'; updateStatus(); }
+function setTool(id) { ui.tool = id; for (const t of TOOLS) $('tool-' + t.id).setAttribute('aria-pressed', t.id === id); canvas.classList.toggle('edit', id !== 'navigate'); $('brushset').classList.toggle('idle', !isEdit()); redraw = true; resize(); }
+function setMode(i) { ui.mode = i; MODES.forEach((m, k) => { const b = $('mode-' + m.id); b.setAttribute('aria-checked', k === i); b.tabIndex = k === i ? 0 : -1; }); legendKey = ''; redraw = true; updateStatus(); const b = $('mode-' + MODES[i].id), s = $('modes'); if (b.offsetLeft < s.scrollLeft || b.offsetLeft + b.offsetWidth > s.scrollLeft + s.clientWidth) s.scrollLeft = b.offsetLeft - 40; resize(); }
+
+/* ======================================================================
+   STATUS AND LEGEND
+   ====================================================================== */
+const clockText = t => { t = Math.floor(t + 1e-6); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
+const vol = v => { const a = Math.abs(v); return (a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : v.toFixed(0)) + ' m³'; };
+let fps = 0, legendKey = '';
+function put(id, t) { const n = $(id); if (n.textContent !== t) n.textContent = t; }
+function updateStatus() {
+  $('state').className = ui.running ? '' : 'paused'; put('stateText', ui.running ? 'Running' : 'Paused'); put('sMode', MODES[ui.mode].name); if (!stats) return; put('fps', Math.round(fps) + ' fps');
+  put('sTime', clockText(stats.time)); put('sGrid', `${stats.N} × ${stats.N}`); put('sWater', vol(stats.water)); put('sSed', vol(stats.sediment)); put('sEro', vol(stats.eroded)); put('sDep', vol(stats.deposited));
+  put('sRate', ui.running ? `${stats.tickRate.toFixed(0)} ticks/s` : 'paused'); put('sDt', `${stats.dtNext.toFixed(3)} s × ${stats.substeps}`); put('sFlow', stats.maxSpeed.toFixed(1) + ' m/s'); const er = v => Math.abs(v) < 5e-13 ? '0' : Math.abs(v).toExponential(0); put('sErr', `${er(stats.waterErr)} / ${er(stats.solidErr)}`);
+  const h = $('health'), auto = stats.substeps > cfg.substeps; h.className = stats.recoveries ? 'bad' : stats.limited || auto ? 'note' : ''; put('health', stats.recoveries ? `recovered ×${stats.recoveries}` : stats.limited ? 'speed limited' : auto ? `stable, ${stats.substeps} substeps` : 'stable'); h.title = stats.recoveries ? 'Unstable values were rolled back and the time step reduced' : auto ? 'Substeps were raised automatically to keep the time step stable' : 'Time step is within the stable limit'; updateLegend();
+}
+function updateLegend() {
+  if (!stats) return; const m = MODES[ui.mode], sc = modeScale(ui.mode), key = ui.mode + '|' + sc + ui.biome; if (key === legendKey) return; legendKey = key; put('legTitle', m.title); const shaded = !m.ramp; $('ramp').hidden = $('ticks').hidden = shaded; $('swatches').replaceChildren();
+  if (shaded) { put('legNote', ''); const b = BIOMES[ui.biome]; for (const [c, t] of [[b[0], 'Soil'], [b[3], 'Bare rock'], [b[4], 'Loose sediment'], ['#3f4a42', 'Wet ground'], ['#2f7d99', 'Water'], ['#9a7a4e', 'Muddy water'], ['#8c5038', 'Fresh cut']]) $('swatches').append(el('span', {}, el('i', { style: 'background:' + c }), t)); }
+  else { put('legNote', m.id === 'delta' ? 'cut ← metres → fill' : m.id === 'flow' ? 'arrows point downstream' : m.drape ? 'gray is dry' : ''); $('ramp').style.background = `linear-gradient(90deg, ${m.ramp.join(',')})`; const f = v => { v = m.id === 'sediment' ? v * 100 : v; const a = Math.abs(v); return (v < 0 ? '−' : m.id === 'delta' && v > 0 ? '+' : '') + (a >= 10 ? a.toFixed(0) : +a.toPrecision(2)) + (m.unit === '°' || m.unit === '%' ? m.unit : ' ' + m.unit); }; $('ticks').replaceChildren(...[0, 0.25, 0.5, 0.75, 1].map(t => { let v; if (m.id === 'delta') { const s = t * 2 - 1; v = Math.sign(s) * s * s * sc[1]; } else v = sc[0] + (m.sqrt ? t * t : t) * (sc[1] - sc[0]); return el('span', { textContent: f(v) }); })); }
+}
+
+/* ======================================================================
+   IMPORT AND EXPORT
+   ====================================================================== */
+const stamp = () => `${ui.preset || 'custom'}-${String(cfg.seed).replace(/[^\w-]+/g, '_')}-t${Math.floor(stats.time)}`;
+function download(blob, name) { const u = URL.createObjectURL(blob), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+async function zlib(raw) {
+  if (typeof CompressionStream !== 'undefined') { try { return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); } catch (_) { } }
+  const n = Math.ceil(raw.length / 65535), o = new Uint8Array(raw.length + n * 5 + 6); let p = 0, a = 1, b = 0; o[p++] = 0x78; o[p++] = 1; for (let i = 0; i < n; i++) { const s = raw.subarray(i * 65535, (i + 1) * 65535); o[p++] = i === n - 1 ? 1 : 0; o[p++] = s.length & 255; o[p++] = s.length >> 8; o[p++] = ~s.length & 255; o[p++] = (~s.length >> 8) & 255; o.set(s, p); p += s.length; } for (const v of raw) { a = (a + v) % 65521; b = (b + a) % 65521; } o.set([b >> 8, b & 255, a >> 8, a & 255], p); return o;
+}
+async function heightPNG() {
+  const N = stats.N, A = cur[0].slice(); let lo = Infinity, hi = -Infinity; for (let i = 0; i < A.length; i += 4) { lo = Math.min(lo, A[i]); hi = Math.max(hi, A[i]); } const raw = new Uint8Array(N * (N * 2 + 1)), k = 65535 / Math.max(1e-6, hi - lo); let p = 0; for (let y = 0; y < N; y++) { raw[p++] = 0; for (let x = 0; x < N; x++) { const v = Math.round((A[(y * N + x) * 4] - lo) * k); raw[p++] = v >> 8; raw[p++] = v & 255; } }
+  const chunk = (t, d) => { const o = new Uint8Array(d.length + 12), v = new DataView(o.buffer); v.setUint32(0, d.length); for (let i = 0; i < 4; i++) o[4 + i] = t.charCodeAt(i); o.set(d, 8); let c = 0xFFFFFFFF; for (let i = 4; i < 8 + d.length; i++) c = crcT[(c ^ o[i]) & 255] ^ (c >>> 8); v.setUint32(8 + d.length, ~c >>> 0); return o; };
+  const ih = new Uint8Array(13), dv = new DataView(ih.buffer); dv.setUint32(0, N); dv.setUint32(4, N); ih[8] = 16; const txt = new TextEncoder().encode(`Description\0Heightfield 1000 m x 1000 m; black=${lo.toFixed(3)} m; white=${hi.toFixed(3)} m; t=${stats.time.toFixed(1)} s`);
+  return { blob: new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('tEXt', txt), chunk('IDAT', await zlib(raw)), chunk('IEND', new Uint8Array(0))], { type: 'image/png' }), lo, hi };
+}
+async function exportPNG() { try { const r = await heightPNG(); download(r.blob, `heightmap-${stamp()}.png`); toast(`Heightmap saved: ${r.lo.toFixed(1)} m to ${r.hi.toFixed(1)} m`); } catch (e) { toast('Could not write the PNG: ' + e.message, true); } }
+const b64 = { enc(a) { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), s = []; for (let i = 0; i < u.length; i += 24576) s.push(btoa(String.fromCharCode.apply(null, u.subarray(i, i + 24576)))); return s.join(''); }, dec(s, T) { const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); if (u.length % T.BYTES_PER_ELEMENT) throw new Error('A field has a broken length'); return new T(u.buffer); } };
+async function stateJSON() {
+  const { state: s } = await call({ t: 'export' }), f = {}; for (const k in s.fields) f[k] = { type: s.fields[k] instanceof Float64Array ? 'float64' : 'float32', data: b64.enc(s.fields[k]) }; const o = Object.assign({ format: 'hydraulic-erosion-lab', version: 1, saved: new Date().toISOString(), about: 'Fields are base64 little-endian arrays, row-major from the north-west corner, of (N+2) x (N+2) values including a one-cell border. Units are metres and seconds.' }, s, { view: { mode: MODES[ui.mode].id, biome: ui.biome, preset: ui.preset, camera: Object.assign({}, goal), settings: Object.fromEntries(['exag', 'waterVis', 'sunAz', 'sunEl', 'contours', 'grid', 'shadows', 'rainFx'].map(k => [k, cfg[k]])) } }); delete o.fields; o.fields = f; return JSON.stringify(o);
+}
+async function exportJSON() { try { const t = await stateJSON(); download(new Blob([t], { type: 'application/json' }), `erosion-${stamp()}.json`); toast(`State saved (${(t.length / 1e6).toFixed(1)} MB)`); } catch (e) { toast('Could not write the state: ' + e.message, true); } }
+async function importJSON(file) {
+  try {
+    if (file.size > 3e8) throw new Error('The file is too large'); let o; try { o = JSON.parse(await file.text()); } catch (_) { throw new Error('This is not valid JSON'); }
+    if (!o || o.format !== 'hydraulic-erosion-lab') throw new Error('This is not an erosion laboratory state'); if (o.version !== 1) throw new Error('Unsupported version ' + o.version); if (!Number.isInteger(o.N) || o.N < 32 || o.N > 1024) throw new Error('Unsupported grid size'); for (const k of ['time', 'ticks', 'steps']) if (!Number.isFinite(o[k]) || o[k] < 0) throw new Error(`"${k}" is missing or invalid`); if (!o.params || !o.active || !o.source || !Number.isFinite(o.source.x) || !Number.isFinite(o.source.y) || !o.ledger || !o.fields) throw new Error('Part of the state is missing');
+    const fields = {}; for (const k in o.fields) { const f = o.fields[k]; if (!f || typeof f.data !== 'string') throw new Error(`Field "${k}" is unreadable`); let d; try { d = b64.dec(f.data, f.type === 'float32' ? Float32Array : Float64Array); } catch (_) { throw new Error(`Field "${k}" is damaged`); } fields[k] = d; }
+    const r = await call({ t: 'import', state: { N: o.N, time: o.time, ticks: o.ticks, steps: o.steps, flip: o.flip, dtScale: o.dtScale, maxV: o.maxV, params: o.params, active: o.active, source: o.source, ledger: o.ledger, fields } }); if (r.error) throw new Error(r.error);
+    for (const k of SIM_KEYS) if (r.params[k] !== undefined) cfg[k] = r.params[k]; const sel = $('c-resolution'); if (![...sel.options].some(p => +p.value === r.N)) sel.append(el('option', { value: r.N, textContent: `${r.N} × ${r.N}` })); cfg.resolution = r.N; const v = o.view || {}; if (BIOMES[v.biome]) ui.biome = v.biome; if (v.settings) for (const k in v.settings) if (k in DEFAULTS && typeof v.settings[k] === typeof DEFAULTS[k]) cfg[k] = v.settings[k]; if (v.camera) for (const k in goal) if (Number.isFinite(v.camera[k])) goal[k] = v.camera[k]; const mi = MODES.findIndex(m => m.id === v.mode); if (mi >= 0) setMode(mi);
+    syncUI(); markPreset(PRESETS[v.preset] ? v.preset : null); setDue(false); setRunning(false); dirty = true; toast(`State restored at ${clockText(o.time)}. Paused, ready to resume.`);
+  } catch (e) { toast('Import failed. ' + e.message + '. The current simulation is unchanged.', true); }
+}
+
+/* ======================================================================
+   MAIN LOOP
+   ====================================================================== */
+let lastDpr = devicePixelRatio, lastT = 0, frames = 0, fpsT = 0, statT = 0, slowN = 0, fastN = 0, ceiling = 1;
+function adapt(ms) { /* lower internal resolution when frames are slow, raise it again carefully */
+  if (cfg.quality !== 'auto' || document.hidden || ms > 400) return; slowN = ms > 25 ? slowN + 1 : Math.max(0, slowN - 2); fastN = ms < 18.5 ? fastN + 1 : 0; const lo = 0.5;
+  if (slowN > 24 && R.q > lo) { ceiling = R.q; R.q = Math.max(lo, R.q * 0.82); slowN = 0; fastN = 0; resize(); } else if (fastN > 420 && R.q < Math.min(R.soft ? 0.7 : 1, ceiling * 0.95)) { R.q = Math.min(1, R.q * 1.12); fastN = 0; resize(); } R.slow = ms > 40;
+}
+function frame(t) {
+  requestAnimationFrame(frame); const ms = t - lastT; lastT = t; const dt = Math.min(0.1, ms / 1000); frames++; if (t - fpsT > 500) { fps = frames * 1000 / (t - fpsT); fpsT = t; frames = 0; } adapt(ms);
+  if (stroke) emitStroke(t); pumpEngine(t); if (!stats) return; if (ui.running) { clock = (clock + dt) % 1000; redraw = true; } updateCamera(dt);
+  if (mouse && !gesture && !stroke && (hoverDirty || camMoving || ui.running)) { hover = pick(mouse.x, mouse.y); hoverDirty = false; }
+  if (redraw) { redraw = false; draw(); const p = $('pin'); if (pinned) { const s = project(pinned.u * 10 - 5, topAt(pinned.u, pinned.v) * 0.01 * cfg.exag, pinned.v * 10 - 5); p.style.transform = `translate(${s.x}px,${s.y}px)`; } p.toggleAttribute('hidden', !pinned); $('needle').setAttribute('transform', `rotate(${(cam.yaw * 180 / Math.PI).toFixed(1)})`); $('sunmark').setAttribute('transform', `rotate(${(cfg.sunAz + cam.yaw * 180 / Math.PI).toFixed(1)})`); }
+  if (t - statT > 160) { statT = t; if (devicePixelRatio !== lastDpr) { lastDpr = devicePixelRatio; resize(); } /* a pixel-ratio change alone fires no resize event */ updateStatus(); showProbe(); }
+}
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('The graphics context was lost. Restoring it.', true); });
+canvas.addEventListener('webglcontextrestored', () => { R.ibo = null; try { initGL(); resize(); toast('Graphics restored'); } catch (e) { $('fatal').hidden = false; $('fatalText').textContent = e.message; } });
+
+let ok = false; try { ok = initGL(); } catch (e) { $('fatalText').textContent = 'A shader failed to compile: ' + e.message; console.error(e); } if (!ok) $('fatal').hidden = false;
+buildUI(); resize(); addEventListener('resize', resize); if (window.ResizeObserver) { const ro = new ResizeObserver(() => resize()); ro.observe($('dock')); ro.observe($('status')); ro.observe($('tools')); }
+startEngine(); boot(); if (ok) requestAnimationFrame(frame);
+
+/* read-only diagnostics for the console and for automated checks */
+window.erosionLab = { get stats() { return stats && Object.assign({ fps, mode: MODES[ui.mode].id, tool: ui.tool, uiRunning: ui.running, engine: ui.engine, renderScale: R.scale, quality: R.q, draws: R.calls, snapshots: snapCount }, stats); }, get settings() { return Object.assign({}, cfg); }, get camera() { return Object.assign({}, cam); }, get hover() { return hover; }, sample, pick, project: (u, v) => project(u * 10 - 5, topAt(u, v) * 0.01 * cfg.exag, v * 10 - 5), heights: () => { const a = cur[0], o = new Float32Array(a.length / 4); for (let i = 0; i < o.length; i++) o[i] = a[i * 4]; return o; }, stateJSON, injectFault: () => command({ t: 'fault' }), loseContext: () => { const x = R.gl.getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 600); } };
+})();
+</script>
+</body>
+</html>

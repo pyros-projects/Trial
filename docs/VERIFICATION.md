@@ -2,6 +2,16 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Hydraulic Erosion Laboratory · 2026-12-21
+
+The [prompt 02 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/02-hydraulic-erosion/index.html) matches the submitted 137,235-byte file (SHA-256 `3a6e6f388106cfbf5ae6f9fdd5450f23d90aaf9ff661f4c00bd49826a0d9d33c`). The draft and production inventories each contain 324 builds from 17 models. All 323 earlier entries retain their published fields and relative order.
+
+On each deployment, 23 HTTP checks covered the inventory, pages, previews and seven pairs of playable builds and downloads. Chromium orbited the terrain, paused the simulation, advanced a single tick and resumed at 1440 × 970 and 390 × 844. The desktop check also ran the island preset at 512 × 512 with full render detail. Both sizes reported positive water volume and erosion with no solver recoveries.
+
+A browser test missed a click inside the demo fixture on the first run. It passed in isolation and all 156 tests passed on the next full run.
+
+Netlify published gallery `6b2996c9725b8db5ed416ee8` and apps `6b2996c474e555ac90cd2964`.
+
 ## Opus 5.6 and Fable 5.2 • Tactical Roguelike · 2026-12-21
 
 Both prompt 16 downloads match the original HTML files byte for byte.
