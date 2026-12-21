@@ -2,6 +2,18 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Prompt 08 · 2026-12-21
+
+The download of [Fieldwork](https://trial-by-pyro.netlify.app/share/mistral_5_nano/08-sdf-csg-studio/) matches the original 90,223-byte HTML file (SHA-256 `a7c8fcfa476e87ae92ff4e26d01d56bca80c64da3517ee626b350cf983f77f6c`). Its 1280 × 800 preview was taken from the running app.
+
+The draft and production were compared with the inventory published before. The 314 other entries keep their fields and their order. The inventory lists 315 builds from 16 models.
+
+All 9 production page checks passed, and the download of one earlier build still matches its file. Chromium opened Fieldwork in the live viewer on the draft and on production with no uncaught errors.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 failed on that machine at the previous publication.
+
+Netlify published gallery `6b2892734edd34041265b022` and apps `6b28926cde2217993c124e54`.
+
 ## Mistral 5 Nano • Prompt 07 · 2026-12-21
 
 The download of [Orbital](https://trial-by-pyro.netlify.app/share/mistral_5_nano/07-orbital-mission-planner/) matches the original 94,179-byte HTML file (SHA-256 `2f6e1c4aaa4d6babf10242f339291b65e5df2aa084cea6c92f6b9a6a798a6b08`). Its 1280 × 800 preview was taken from the running app.
