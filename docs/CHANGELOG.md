@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Fieldwork · 2026-12-22
+
+- Added [Fieldwork](https://trial-by-pyro.netlify.app/share/anthropic_opus56/08-sdf-csg-studio/) for prompt 08. Open Pierced Form and switch from Final to Normals to see how the surface curves around the cutouts.
+
 ## Opus 5.6 • Apsis · 2026-12-21
 
 - Added [Apsis](https://trial-by-pyro.netlify.app/share/anthropic_opus56/07-orbital-mission-planner/) for prompt 07. Place a maneuver node on Kestrel’s flight path, adjust the prograde burn and watch the predicted orbit change. Choose **Skip to burn** to see how the flight unfolds.
