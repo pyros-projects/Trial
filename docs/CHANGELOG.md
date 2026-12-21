@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 11 · 2026-12-21
+
+- Added [Foundry](https://trial-by-pyro.netlify.app/share/mistral_5_nano/11-factory-automation/), Mistral 5 Nano’s factory automation game for prompt 11, from a run with Pi at `max`. Trial now has 318 builds from 16 models.
+
 ## Mistral 5 Nano • Prompt 10 · 2026-12-21
 
 - Added [NIGHT//SHIFT](https://trial-by-pyro.netlify.app/share/mistral_5_nano/10-stealth-heist/), Mistral 5 Nano’s procedural stealth heist for prompt 10, from a run with Pi at `max`. Trial now has 317 builds from 16 models.
