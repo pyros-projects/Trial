@@ -2,6 +2,18 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Prompt 07 · 2026-12-21
+
+The download of [Orbital](https://trial-by-pyro.netlify.app/share/mistral_5_nano/07-orbital-mission-planner/) matches the original 94,179-byte HTML file (SHA-256 `2f6e1c4aaa4d6babf10242f339291b65e5df2aa084cea6c92f6b9a6a798a6b08`). Its 1280 × 800 preview was taken from the running app.
+
+The draft and production were compared with the inventory published before. The 313 other entries keep their fields and their order. The inventory lists 314 builds from 16 models.
+
+All 9 production page checks passed, and the download of one earlier build still matches its file. Chromium opened Orbital in the live viewer on the draft and on production with no uncaught errors.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 failed on that machine at the previous publication.
+
+Netlify published gallery `6b2886940519bf709636efca` and apps `6b28868c16621b2bc6456212`.
+
 ## Mistral 5 Nano • Prompt 06 · 2026-12-20
 
 The download of [Wave Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/06-wave-laboratory/) matches the original 97,633-byte HTML file (SHA-256 `81faf1b27f89bd81307c6f2350bace165273d7daa34d1678a4fdaab457d49263`). Its 1280 × 800 preview was taken from the running app.
