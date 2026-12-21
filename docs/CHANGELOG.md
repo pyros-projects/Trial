@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Apsis · 2026-12-21
+
+- Added [Apsis](https://trial-by-pyro.netlify.app/share/anthropic_opus56/07-orbital-mission-planner/) for prompt 07. Place a maneuver node on Kestrel’s flight path, adjust the prograde burn and watch the predicted orbit change. Choose **Skip to burn** to see how the flight unfolds.
+
 ## Opus 5.6 • Black holes and wave interference · 2026-12-21
 
 - Added the [Black Hole and Gravitational Lensing Explorer](https://trial-by-pyro.netlify.app/share/anthropic_opus56/05-black-hole-lensing/) for prompt 05. Select a light ray near the bright ring to see its path, then switch to Deflection to compare how much nearby rays bend.

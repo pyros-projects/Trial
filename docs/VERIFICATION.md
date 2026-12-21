@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Apsis · 2026-12-21
+
+The [prompt 07 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/07-orbital-mission-planner/index.html) matches the submitted 177,179-byte HTML file (SHA-256 `b2f536daf44e0a8fe3bb111b999c518603d279c2a735133d16dd69add13bda3a`). The gallery now contains 329 builds. All 328 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 27 HTTP checks. On production, Chromium opened the share link at 1120 × 760 and in touch emulation at 390 × 844. In both runs, the test paused the simulation, advanced one step, planned a prograde burn and confirmed its execution in the flight log. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29ae8a77f6f72956e54393` and apps `6b29ae828f17ed304f0b818f`.
+
 ## Opus 5.6 • Black holes and wave interference · 2026-12-21
 
 The two releases brought the gallery to 328 builds across 17 models. Both downloads match the original HTML files byte for byte. Each release preserved the fields and order of all previous entries.
