@@ -2,6 +2,18 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Prompt 10 · 2026-12-21
+
+The download of [NIGHT//SHIFT](https://trial-by-pyro.netlify.app/share/mistral_5_nano/10-stealth-heist/) matches the original 107,804-byte HTML file (SHA-256 `b0350a6f6430dcbb70a40d24dea5891fbb64b203795fac1a691a4ecb2a9fbd45`). Its 1280 × 800 preview was taken from the running app.
+
+The draft and production were compared with the inventory published before. The 316 other entries keep their fields and their order. The inventory lists 317 builds from 16 models.
+
+All 9 production page checks passed, and the download of one earlier build still matches its file. Chromium opened NIGHT//SHIFT in the live viewer on the draft and on production with no uncaught errors.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 failed on that machine at the previous publication.
+
+Netlify published gallery `6b28ace845517d8c6c68d41b` and apps `6b28ace125c152f766831992`.
+
 ## Mistral 5 Nano • Prompt 09 · 2026-12-21
 
 The download of [Alchemy](https://trial-by-pyro.netlify.app/share/mistral_5_nano/09-falling-sand-alchemy/) matches the original 76,133-byte HTML file (SHA-256 `d9d1f61070b0082a87737d8ffa79935eac7fc7a8a92adad885f7f29a48dc5684`). Its 1280 × 800 preview was taken from the running app.
