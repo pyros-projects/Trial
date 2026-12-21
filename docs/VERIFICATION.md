@@ -2,6 +2,18 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Mistral 5 Nano • Prompt 13 · 2026-12-21
+
+The download of [VECTOR](https://trial-by-pyro.netlify.app/share/mistral_5_nano/13-drone-racing/) matches the original 105,359-byte HTML file (SHA-256 `7f756e35f7fa1af1b6857e48387e95e397fce8fdf342128b1f954fb8307f8a9b`). Its 1280 × 800 preview was taken from the running app.
+
+The draft and production were compared with the inventory published before. The 319 other entries keep their fields and their order. The inventory lists 320 builds from 16 models.
+
+All 9 production page checks passed, and the download of one earlier build still matches its file. Chromium opened VECTOR in the live viewer on the draft and on production with no uncaught errors.
+
+`python -m unittest discover -s tests` ran 156 tests on macOS: 94 passed, 50 were skipped and 12 failed. The same 12 failed on that machine at the previous publication.
+
+Netlify published gallery `6b28e1c65878f84b697ba7a5` and apps `6b28e1bdedc88f07daff9155`.
+
 ## Mistral 5 Nano • Prompt 12 · 2026-12-21
 
 The download of [BEATBREAK](https://trial-by-pyro.netlify.app/share/mistral_5_nano/12-rhythm-bullet-hell/) matches the original 89,417-byte HTML file (SHA-256 `72660d3159e936796eaa7061ee5a56051332d38b31267f894fd93dbafe25e108`). Its 1280 × 800 preview was taken from the running app.
