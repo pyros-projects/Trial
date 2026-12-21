@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 09 · 2026-12-21
+
+- Added [Alchemy](https://trial-by-pyro.netlify.app/share/mistral_5_nano/09-falling-sand-alchemy/), Mistral 5 Nano’s falling-sand laboratory with 23 materials for prompt 09, from a run with Pi at `max`. Trial now has 316 builds from 16 models.
+
 ## Mistral 5 Nano • Prompt 08 · 2026-12-21
 
 - Added [Fieldwork](https://trial-by-pyro.netlify.app/share/mistral_5_nano/08-sdf-csg-studio/), Mistral 5 Nano’s studio for signed distance fields and constructive solid geometry for prompt 08, from a run with Pi at `max`. Trial now has 315 builds from 16 models.

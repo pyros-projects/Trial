@@ -37,12 +37,12 @@ The website publishes only the selected catalog fields, unchanged prompt bytes, 
 
 ## Included results
 
-The December 2026 snapshot contains 315 HTML builds across 16 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
+The December 2026 snapshot contains 316 HTML builds across 16 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
 
 | Model | Folder | HTML builds | Prompts |
 |---|---|---:|---|
 | [Gemini Helium](https://trial-by-pyro.netlify.app/models/google_gemini_helium/) | `google_gemini_helium` | 24 | 01–24 |
-| Mistral 5 Nano | `mistral_5_nano` | 8 | 01–08 |
+| Mistral 5 Nano | `mistral_5_nano` | 9 | 01–09 |
 | Astra 6.3 | `gpt-6.3_astra` | 24 | 01–24 |
 | Gemini Neon | `google_gemini_neon` | 24 | 01–24 |
 | Astra 6.2 | `gpt-6.2_astra` | 24 | 01–24 |
@@ -58,7 +58,7 @@ The December 2026 snapshot contains 315 HTML builds across 16 models and 24 prom
 | Grok 4.6 | `xai_grok4.6` | 24 | 01–24 |
 | Opus 5 | `anthropic_opus5` | 14 | 01–14 |
 
-The counts reflect submitted files. No evaluator reports or scores are included. Each of the 136 builds from the seven latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
+The counts reflect submitted files. No evaluator reports or scores are included. Each of the 137 builds from the seven latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
 
 The gallery uses each prompt's number, title and decorative icon from [catalog.json](../prompts/catalog.json) across views and link previews.
 
