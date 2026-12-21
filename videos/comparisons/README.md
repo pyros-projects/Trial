@@ -17,8 +17,11 @@ Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the
 | Clip | Bottom right | X | Master | Sound |
 | --- | --- | --- | --- | :---: |
 | 01 · 2D Fluid Simulation | Fable 5.2 | [30 fps](X/opus-5.6-01-fluid-simulation.mp4) | [60 fps](60fps/opus-5.6-01-fluid-simulation.mp4) | — |
+| 16 · Tactical Roguelike | Fable 5.2 | [30 fps](X/opus-5.6-16-procedural-roguelike.mp4) | [60 fps](60fps/opus-5.6-16-procedural-roguelike.mp4) | Yes |
 
 For case 01, each simulation received the same five drags. Each build starts with its own dye pattern. The capture used the highest available grid resolution and pressure iteration count, with adaptive quality disabled where available.
+
+Case 16 shows four fights. Opus 5.6 faces the Cartophage on floor five, starting from a save made by replaying the submitted run. Astra 6.3 battles a bone guard in Mosslight Keep. Opus 5.5 and Fable 5.2 enter their own fourth-floor arenas. The orange meter follows the game audio, switching panels every 2.5 seconds.
 
 ### Gemini Helium series and Astra 6.3 reel
 
