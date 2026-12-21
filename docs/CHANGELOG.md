@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Marbling Bath · 2026-12-21
+
+- Added [Marbling Bath](https://trial-by-pyro.netlify.app/share/anthropic_opus56/01-fluid-simulation/), the first Opus 5.6 build, made with Claude Code CLI at `xhigh`. Drag through the bands of dye, then switch to Streamlines to follow the flow. Trial now has 321 builds from 17 models.
+
 ## Mistral 5 Nano • Prompt 13 · 2026-12-21
 
 - Added [VECTOR](https://trial-by-pyro.netlify.app/share/mistral_5_nano/13-drone-racing/), Mistral 5 Nano’s FPV drone-racing simulator for prompt 13, from a run with Pi at `max`. Trial now has 320 builds from 16 models.

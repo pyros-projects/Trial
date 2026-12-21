@@ -2,6 +2,16 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Marbling Bath · 2026-12-21
+
+The [prompt 01 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/01-fluid-simulation/index.html) matches the submitted 126,219-byte file (SHA-256 `c87f736184a4ea796d1089a8ecdd662788cc1a47fcb5f5ebc099f3c77f372c04`). The 1280 × 800 preview shows the running simulation after stirring the opening bands of dye.
+
+The draft and production inventories each contain 321 builds from 17 models. All 320 prior entries retain their published fields and relative order. On both deployments, 15 HTTP checks covered the inventory, settings, icons, model page, comparisons, previews, the new app and two earlier builds. The checks compared the source downloads byte for byte and accounted for Netlify’s hosting comment in the browser responses.
+
+Chromium opened [Marbling Bath](https://trial-by-pyro.netlify.app/share/anthropic_opus56/01-fluid-simulation/) on both deployments. Dragging, cycling through all seven views, pausing, resuming and emulated mobile touch worked without uncaught errors. The model page showed Claude Code CLI at `xhigh`. The project suite passed 154 tests with direct Chromium checks enabled. The two optional browser bridge tests also passed when run separately.
+
+Netlify published gallery `6b298bf876e01cd65f6cacbf` and apps `6b298bf3d072b3ac390cf81c`.
+
 ## Mistral 5 Nano • Prompt 13 · 2026-12-21
 
 The download of [VECTOR](https://trial-by-pyro.netlify.app/share/mistral_5_nano/13-drone-racing/) matches the original 105,359-byte HTML file (SHA-256 `7f756e35f7fa1af1b6857e48387e95e397fce8fdf342128b1f954fb8307f8a9b`). Its 1280 × 800 preview was taken from the running app.

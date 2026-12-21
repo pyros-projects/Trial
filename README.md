@@ -142,6 +142,7 @@ Set display names, colors and release dates in [`gallery/static/appsettings.json
   "siteUrl": "https://trial-by-pyro.netlify.app",
   "artifactOrigin": "https://trial-by-pyro-builds.netlify.app",
   "models": [
+    {"key": "anthropic_opus56", "label": "Opus 5.6", "color": "#FF926E", "releaseDate": "2026-12-21"},
     {"key": "google_gemini_helium", "label": "Gemini Helium", "color": "#F39EC9", "releaseDate": "2026-12-18"},
     {"key": "mistral_5_nano", "label": "Mistral 5 Nano", "color": "#B7E37A", "releaseDate": "2026-12-17"}
   ]
@@ -156,6 +157,7 @@ Record the shared harness and setting in `results/<model>/model.toml`. Cards sho
 
 | Model | Release | Harness | Setting |
 |---|---|---|---|
+| Opus 5.6 | [2026-12-21](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6) | [Claude Code CLI](https://claude.com/product/claude-code) | xhigh |
 | Gemini Helium | [2026-12-18](https://aistudio.google.com/docs/changelog#12-18-2026) | [Antigravity CLI](https://antigravity.google/) | xhigh |
 | Mistral 5 Nano | [2026-12-17](https://mistral.ai/news/mistral-5/) | [Pi](https://pi.dev/) | max |
 | Astra 6.3 | [2026-12-11](https://openai.com/index/introducing-gpt-6-3-astra/) | [Codex CLI](https://developers.openai.com/codex/cli) | persistent |
