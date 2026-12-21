@@ -37,18 +37,18 @@ The website publishes only the selected catalog fields, unchanged prompt bytes, 
 
 ## Included results
 
-The December 2026 snapshot contains 321 HTML builds across 17 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
+The December 2026 snapshot contains 323 HTML builds across 17 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
 
 | Model | Folder | HTML builds | Prompts |
 |---|---|---:|---|
-| [Opus 5.6](https://trial-by-pyro.netlify.app/models/anthropic_opus56/) | `anthropic_opus56` | 1 | 01 |
+| [Opus 5.6](https://trial-by-pyro.netlify.app/models/anthropic_opus56/) | `anthropic_opus56` | 2 | 01, 16 |
 | [Gemini Helium](https://trial-by-pyro.netlify.app/models/google_gemini_helium/) | `google_gemini_helium` | 24 | 01–24 |
 | Mistral 5 Nano | `mistral_5_nano` | 13 | 01–13 |
 | Astra 6.3 | `gpt-6.3_astra` | 24 | 01–24 |
 | Gemini Neon | `google_gemini_neon` | 24 | 01–24 |
 | Astra 6.2 | `gpt-6.2_astra` | 24 | 01–24 |
 | Gemini Carbon | `google_gemini_carbon` | 17 | 01–17 |
-| Fable 5.2 | `anthropic_fable52` | 15 | 01–15 |
+| Fable 5.2 | `anthropic_fable52` | 16 | 01–16 |
 | GPT-6.1 Sol | `gpt-6.1_sol` | 24 | 01–24 |
 | Opus 5.5 | `anthropic_opus55` | 24 | 01–24 |
 | SWE-2 | `devin_swe2` | 24 | 01–24 |
@@ -59,7 +59,7 @@ The December 2026 snapshot contains 321 HTML builds across 17 models and 24 prom
 | Grok 4.6 | `xai_grok4.6` | 24 | 01–24 |
 | Opus 5 | `anthropic_opus5` | 14 | 01–14 |
 
-The counts reflect submitted files. No evaluator reports or scores are included. Each of the 142 builds from the eight latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
+The counts reflect submitted files. No evaluator reports or scores are included. Each of the 144 builds from the eight latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
 
 The gallery uses each prompt's number, title and decorative icon from [catalog.json](../prompts/catalog.json) across views and link previews.
 

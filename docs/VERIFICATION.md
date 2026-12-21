@@ -2,6 +2,21 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 and Fable 5.2 • Tactical Roguelike · 2026-12-21
+
+Both prompt 16 downloads match the original HTML files byte for byte.
+
+| Model | Game | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Opus 5.6 | [Cartophage](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/16-procedural-roguelike/index.html) | 304,635 | `c29b6c122fde47ba98aa22a59520f39cf4a03f4cd77f243042cec2faa60a750a` |
+| Fable 5.2 | [Emberdeep](https://trial-by-pyro-builds.netlify.app/sources/anthropic_fable52/16-procedural-roguelike/index.html) | 361,060 | `8a58061758ab2dc1650019d034d7e64d79c152f2d4f8f183ad536c29b04a93ef` |
+
+The draft and production inventories each contain 323 builds from 17 models. All 321 earlier entries retain their published fields and relative order. On each deployment, 23 HTTP checks covered the inventory, model pages, share pages, comparison, previews and five pairs of playable builds and downloads.
+
+Chromium started both games in the gallery and advanced one turn with the keyboard at 1440 × 970 and touch at 390 × 844. The model pages showed two Opus 5.6 builds and sixteen Fable 5.2 builds. A browser test for dismissing a build notice failed on the first run. It passed in isolation and all 156 tests passed on the next full run.
+
+Netlify published gallery `6b2994a027125a289dd925d7` and apps `6b2994982cec086dfa4166ab`.
+
 ## Opus 5.6 • Marbling Bath · 2026-12-21
 
 The [prompt 01 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/01-fluid-simulation/index.html) matches the submitted 126,219-byte file (SHA-256 `c87f736184a4ea796d1089a8ecdd662788cc1a47fcb5f5ebc099f3c77f372c04`). The 1280 × 800 preview shows the running simulation after stirring the opening bands of dye.

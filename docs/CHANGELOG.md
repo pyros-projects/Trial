@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 and Fable 5.2 • Tactical Roguelike · 2026-12-21
+
+- Added [Cartophage](https://trial-by-pyro.netlify.app/share/anthropic_opus56/16-procedural-roguelike/) by Opus 5.6 and [Emberdeep](https://trial-by-pyro.netlify.app/share/anthropic_fable52/16-procedural-roguelike/) by Fable 5.2. [Compare prompt 16](https://trial-by-pyro.netlify.app/compare/16-procedural-roguelike/) to see how each game signals an incoming attack. Trial now has 323 builds from 17 models.
+
 ## Opus 5.6 • Marbling Bath · 2026-12-21
 
 - Added [Marbling Bath](https://trial-by-pyro.netlify.app/share/anthropic_opus56/01-fluid-simulation/), the first Opus 5.6 build, made with Claude Code CLI at `xhigh`. Drag through the bands of dye, then switch to Streamlines to follow the flow. Trial now has 321 builds from 17 models.
