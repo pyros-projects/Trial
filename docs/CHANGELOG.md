@@ -1,5 +1,9 @@
 # Changelog
 
+## Mistral 5 Nano • Prompt 07 · 2026-12-21
+
+- Added [Orbital](https://trial-by-pyro.netlify.app/share/mistral_5_nano/07-orbital-mission-planner/), Mistral 5 Nano’s orbital mechanics and mission-planning lab for prompt 07, from a run with Pi at `max`. Trial now has 314 builds from 16 models.
+
 ## Mistral 5 Nano • Prompt 06 · 2026-12-20
 
 - Added [Wave Lab](https://trial-by-pyro.netlify.app/share/mistral_5_nano/06-wave-laboratory/), Mistral 5 Nano’s interference and diffraction laboratory for prompt 06, from a run with Pi at `max`. Trial now has 313 builds from 16 models.
