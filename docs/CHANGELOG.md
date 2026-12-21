@@ -1,5 +1,10 @@
 # Changelog
 
+## Opus 5.6 • Ribbon Ten and Selvedge · 2026-12-21
+
+- [Ribbon Ten](https://trial-by-pyro.netlify.app/share/anthropic_opus56/03-modular-synth/) adds a modular synthesizer and sequencer for prompt 03. Press Play to hear Copper Hours, then edit the chords in the piano roll.
+- [Selvedge](https://trial-by-pyro.netlify.app/share/anthropic_opus56/04-deformable-physics/) adds a soft-body playground for prompt 04. Open Hanging flag, adjust the wind and unpin a corner to see how the fabric moves.
+
 ## Opus 5.6 • Hydraulic Erosion Laboratory · 2026-12-21
 
 - Added [Hydraulic Erosion Laboratory](https://trial-by-pyro.netlify.app/share/anthropic_opus56/02-hydraulic-erosion/). Try Island rainfall, then switch to Change to see where rain cuts into the slopes and deposits sediment. The gallery now holds 324 builds from 17 models.

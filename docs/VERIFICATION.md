@@ -2,6 +2,19 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Ribbon Ten and Selvedge · 2026-12-21
+
+The gallery now contains 326 builds across 17 models. All 324 earlier entries kept their published fields and relative order. Both new downloads match their submitted HTML files byte for byte.
+
+| Prompt | Download | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| 03 | [Ribbon Ten](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/03-modular-synth/index.html) | 226,177 | `e4c6f1ecb7463468b8750021d95209953d81b6cd91a5bb850ce00d34fcf0ace4` |
+| 04 | [Selvedge](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/04-deformable-physics/index.html) | 205,481 | `9715a7c3dec4d8a1f04357ff4123c54b60f9bd50012aa98de24dc3bbfe6a011b` |
+
+The draft and production sites each passed 27 HTTP checks. On production, Chromium opened both share links at 1440 × 970 and in touch emulation at 390 × 844. In Ribbon Ten, the audio context started, the sequencer advanced and Stop ended playback. In Selvedge, Hanging flag paused, advanced one step and resumed. The 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29a37ade3c96b5d72ec495` and apps `6b29a373b3e8585c3e35b08c`.
+
 ## Opus 5.6 • Hydraulic Erosion Laboratory · 2026-12-21
 
 The [prompt 02 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/02-hydraulic-erosion/index.html) matches the submitted 137,235-byte file (SHA-256 `3a6e6f388106cfbf5ae6f9fdd5450f23d90aaf9ff661f4c00bd49826a0d9d33c`). The draft and production inventories each contain 324 builds from 17 models. All 323 earlier entries retain their published fields and relative order.
