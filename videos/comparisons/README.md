@@ -2,17 +2,29 @@
 
 The **[Astra 6.3 reel](X/astra-6.3-all-24.mp4)** cuts through all 24 cases in 40 seconds at 1920 × 1080. Each case takes one bar of the original 144 BPM track. Listen for sounds from the synth, the drone and the clockwork kingfisher.
 
-The **24 comparisons** run for 10 seconds each at 1080 × 1080. The order stays the same throughout.
+## Watch or share
+
+Open `index.html` in a browser after cloning the repo. The player runs offline. Select **Opus 5.6** or **Gemini Helium** to filter by series. Switching series keeps the current case and playback position when both recordings exist. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
+
+Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. Both sets use H.264 in MP4 with stereo AAC where present.
+
+Both comparison series use 10-second clips at 1080 × 1080.
+
+### Opus 5.6 series
+
+Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the bottom left. The fourth panel shows Fable 5.2 where available and Gemini Neon otherwise.
+
+| Clip | Bottom right | X | Master | Sound |
+| --- | --- | --- | --- | :---: |
+| 01 · 2D Fluid Simulation | Fable 5.2 | [30 fps](X/opus-5.6-01-fluid-simulation.mp4) | [60 fps](60fps/opus-5.6-01-fluid-simulation.mp4) | — |
+
+For case 01, each simulation received the same five drags. Each build starts with its own dye pattern. The capture used the highest available grid resolution and pressure iteration count, with adaptive quality disabled where available.
+
+### Gemini Helium series and Astra 6.3 reel
 
 | Top left | Top right | Bottom left | Bottom right |
 | --- | --- | --- | --- |
 | Gemini Helium | Astra 6.3 | Gemini Neon | Opus 5.5 |
-
-## Watch or share
-
-Open `index.html` in a browser after cloning the repo. The player runs offline. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
-
-Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. Both sets use H.264 in MP4 with stereo AAC where present.
 
 | Clip | X | Master | Sound |
 | --- | --- | --- | :---: |
@@ -46,6 +58,6 @@ Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. 
 
 The browser ran each submitted build frame by frame. The captures use high detail settings where available. For example, the fluid simulations use each build’s highest grid setting. Controls, camera crops and timing were adjusted for each interface to show comparable actions. Playback speed cannot be used to judge runtime performance. The open-ended capstone shows each model’s own choice of project.
 
-On cases 03, 10, 12, 13, 17, 20 and 24, the orange level meter marks the model you hear. Cases 11, 16 and 18 mix effects from the builds. The remaining comparisons are silent.
+In the Gemini Helium series, on cases 03, 10, 12, 13, 17, 20 and 24, the orange level meter marks the model you hear. Cases 11, 16 and 18 mix effects from the builds. The remaining clips in that series are silent.
 
 To verify both sets, run `sha256sum --check SHA256SUMS` inside this folder.

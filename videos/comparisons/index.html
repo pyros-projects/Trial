@@ -80,16 +80,21 @@
     .open:hover { background: white }
     .open svg { width: 17px }
     aside { min-width: 0 }
+    .filters { display: flex; padding: 0 0 10px; gap: 5px }
+    .filters button { flex: 1 0 auto; padding: 9px 10px; color: var(--muted); font-weight: 560; font-size: 13px; border-radius: 6px }
+    .filters button:hover { color: white; background: #19191d }
+    .filters [aria-pressed=true] { background: #303034; color: white }
+    .actions button:disabled { opacity: .35; cursor: default; background: none }
     .index { height: 38px; padding-bottom: 12px }
     h2 { font-size: 17px; letter-spacing: -.03em; font-weight: 620 }
     .duration, .label, .time { font: 12px ui-monospace, monospace; color: var(--muted) }
-    nav { padding: 3px 8px 3px 3px; margin-left: -3px; overflow: auto; scrollbar-color: #3c3c42 transparent; scrollbar-width: thin; max-height: max(389px, 100dvh - 174px) }
+    nav { padding: 3px 8px 3px 3px; margin-left: -3px; overflow: auto; scrollbar-color: #3c3c42 transparent; scrollbar-width: thin; max-height: max(389px, 100dvh - 223px) }
     nav button { width: 100%; display: grid; grid-template-columns: 76px 1fr auto; text-align: left; gap: 14px; align-items: center; padding: 10px 12px 10px 10px; border-radius: 8px }
     nav button:hover { background: #19191d }
     nav button[aria-current] { background: var(--row); box-shadow: inset 3px 0 var(--accent) }
     nav button[aria-current] .label { color: var(--accent) }
     nav img { width: 100%; height: 62px; display: block; object-fit: cover; background: #0c0c0d; border-radius: 4px }
-    nav button:first-child img { object-position: 55% 40% }
+    nav button.solo img { object-position: 55% 40% }
     .label { display: block; margin-bottom: 5px; letter-spacing: .045em; font-size: 11px; text-transform: uppercase }
     .name { font-weight: 560; line-height: 1.23; letter-spacing: -.022em }
     .time { text-align: right }
@@ -190,12 +195,17 @@
       <noscript>Choose a clip in the <a href="X/">X</a> or <a href="60fps/">60 fps</a> folder.</noscript>
     </section>
     <aside>
-      <div class="index line"><h2>Playlist</h2><span class="duration">25 clips · 4:40</span></div>
+      <div class="index line"><h2>Playlist</h2><span class="duration" aria-live="polite"></span></div>
+      <div class="filters" role="group" aria-label="Comparison series">
+        <button data-series="all" aria-pressed="true">All clips</button>
+        <button data-series="opus" aria-pressed="false">Opus 5.6</button>
+        <button data-series="helium" aria-pressed="false">Gemini Helium</button>
+      </div>
       <nav aria-label="Playlist"></nav>
     </aside>
   </main>
   <script>
-    const clips = [
+    const original = [
       {"name": "Astra 6.3", "file": "astra-6.3-all-24.mp4", "audio": true, "mb": [40.4, 54.0]},
       {"name": "2D Fluid Simulation", "file": "01-fluid-simulation.mp4", "audio": false, "mb": [5.3, 6.2]},
       {"name": "Hydraulic Erosion", "file": "02-hydraulic-erosion.mp4", "audio": false, "mb": [9.7, 12.0]},
@@ -227,6 +237,24 @@
     const list = find('nav');
     const formats = [find('#web'), find('#master')];
     const pad = i => String(i).padStart(2, '0');
+    const firstSet = original.map((item, number) => ({
+      ...item, number, poster: pad(number),
+      series: number ? 'helium' : 'solo',
+      lineup: number ? 'Gemini Helium · Astra 6.3 · Gemini Neon · Opus 5.5' : 'Astra 6.3'
+    }));
+    // Store the actual fourth model for each recording, even if a new submission arrives later.
+    const opusSet = [
+      {"number": 1, "audio": false, "mb": [20.1, 24.9], "fourth": "Fable 5.2"}
+    ].map(({ number, audio, mb, fourth }) => ({
+      number, audio, mb, series: 'opus',
+      name: original[number].name,
+      file: 'opus-5.6-' + original[number].file,
+      poster: 'opus-5.6-' + pad(number),
+      lineup: 'Opus 5.6 · Astra 6.3 · Opus 5.5 · ' + fourth
+    }));
+    const library = [...opusSet, ...firstSet];
+    const filters = document.querySelectorAll('[data-series]');
+    let clips = [];
     let index = 0;
     let format = 0;
 
@@ -243,7 +271,7 @@
     }
     function updateClock() {
       const current = player.currentTime || 0;
-      const duration = index ? 10 : 40;
+      const duration = clips[index].number ? 10 : 40;
       seek.max = duration;
       seek.value = current;
       seek.style.setProperty('--progress', (current / duration * 100) + '%');
@@ -287,29 +315,47 @@
     player.controls = false;
     find('#transport').hidden = false;
 
-    clips.forEach((clip, i) => {
-      const row = document.createElement('button');
-      row.innerHTML = '<img alt="" src="posters/' + pad(i) + '.webp">' +
-        '<span class="name"><span class="label">' + (i ? 'Case ' + pad(i) : 'Solo · All 24') +
-        '</span>' + clip.name + '</span><span class="time">' + (i ? '0:10' : '0:40') + '</span>';
-      row.onclick = () => select(i, true);
-      list.append(row);
+    function setSeries(series) {
+      const current = clips[index];
+      const playing = !player.paused;
+      const position = player.currentTime;
+      clips = library.filter(clip => series === 'all' || clip.series === series);
+      const seconds = clips.reduce((sum, clip) => sum + (clip.number ? 10 : 40), 0);
+      find('.duration').textContent = clips.length + (clips.length === 1 ? ' clip' : ' clips') +
+        ' · ' + Math.floor(seconds / 60) + ':' + pad(seconds % 60);
+      filters.forEach(button => button.setAttribute('aria-pressed', button.dataset.series === series));
+      find('#prev').disabled = find('#next').disabled = clips.length < 2;
+      list.replaceChildren();
+      clips.forEach((clip, i) => {
+        const row = document.createElement('button');
+        const seriesName = clip.series === 'opus' ? 'Opus 5.6' : 'Gemini Helium';
+        const label = clip.number ? 'Case ' + pad(clip.number) + ' · ' + seriesName : 'Solo · All 24';
+        row.title = clip.lineup;
+        row.classList.toggle('solo', !clip.number);
+        row.innerHTML = '<img alt="" src="posters/' + clip.poster + '.webp">' +
+          '<span class="name"><span class="label">' + label + '</span>' + clip.name +
+          '</span><span class="time">' + (clip.number ? '0:10' : '0:40') + '</span>';
+        row.onclick = () => select(i, true);
+        list.append(row);
+      });
+
+      // Keep playing if the same file is still in the filtered list.
+      const same = clips.indexOf(current);
+      if (same !== -1) {
+        index = same;
+        highlight(false);
+        return;
+      }
+      const match = clips.findIndex(clip => clip.number === current?.number);
+      const initial = clips.findIndex(clip => '#' + clip.poster === location.hash);
+      const next = current ? match : initial;
+      select(Math.max(0, next), playing, match >= 0 ? position : 0);
+    }
+    filters.forEach(button => {
+      button.onclick = () => setSeries(button.dataset.series);
     });
 
-    function select(i, play, time = 0) {
-      index = (i + clips.length) % clips.length;
-      const clip = clips[index];
-      const file = (format ? '60fps/' : 'X/') + clip.file;
-      const title = index ? '<span>' + pad(index) + '</span>' + clip.name : 'Astra 6.3 · All 24 cases';
-      find('#title').innerHTML = title;
-      document.title = 'Trial · ' + clip.name;
-      find('.version').textContent = (index ? '1080 × 1080' : '1920 × 1080') +
-        (format ? ' · 60 fps' : ' · 30 fps') + ' · ' + clip.mb[format].toFixed(1) + ' MB · ' +
-        (clip.audio ? 'Stereo' : 'Silent');
-      find('.open').href = file;
-      find('.open').title = file;
-      find('#issue').hidden = true;
-      formats.forEach((button, pos) => button.setAttribute('aria-pressed', pos === format));
+    function highlight(play) {
       list.querySelector('[aria-current]')?.removeAttribute('aria-current');
       const current = list.children[index];
       current.setAttribute('aria-current', 'true');
@@ -322,14 +368,31 @@
       } else if (play && getComputedStyle(find('.screen')).position !== 'sticky') {
         find('.screen').scrollIntoView({block: 'start'});
       }
-      player.classList.toggle('square', Boolean(index));
-      player.poster = 'posters/' + pad(index) + '.webp';
+    }
+
+    function select(i, play, time = 0) {
+      index = (i + clips.length) % clips.length;
+      const clip = clips[index];
+      const file = (format ? '60fps/' : 'X/') + clip.file;
+      const title = clip.number ? '<span>' + pad(clip.number) + '</span>' + clip.name : 'Astra 6.3 · All 24 cases';
+      find('#title').innerHTML = title;
+      document.title = 'Trial · ' + clip.name + (clip.number ? ' · ' + clip.lineup : '');
+      find('.version').textContent = (clip.number ? '1080 × 1080' : '1920 × 1080') +
+        (format ? ' · 60 fps' : ' · 30 fps') + ' · ' + clip.mb[format].toFixed(1) + ' MB · ' +
+        (clip.audio ? 'Stereo' : 'Silent');
+      find('.open').href = file;
+      find('.open').title = file;
+      find('#issue').hidden = true;
+      formats.forEach((button, pos) => button.setAttribute('aria-pressed', pos === format));
+      highlight(play);
+      player.classList.toggle('square', Boolean(clip.number));
+      player.poster = 'posters/' + clip.poster + '.webp';
       player.onloadedmetadata = time ? () => { player.currentTime = time; } : null;
       player.src = file;
       updateClock();
       updateSound();
       updatePlayback();
-      if (play) player.play().catch(() => { /* Native controls remain available. */ });
+      if (play) player.play().catch(() => { /* Playback can be resumed with the play button. */ });
     }
 
     formats.forEach((button, pos) => {
@@ -356,7 +419,7 @@
       if (event.key.toLowerCase() === 'p') find('#prev').click();
       if (event.key.toLowerCase() === 'n') find('#next').click();
     });
-    select(0, false);
+    setSeries('all');
   </script>
 </body>
 </html>
