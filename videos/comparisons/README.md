@@ -1,10 +1,19 @@
 # Trial clips
 
-The **[Astra 6.3 reel](X/astra-6.3-all-24.mp4)** cuts through all 24 cases in 40 seconds at 1920 × 1080. Each case takes one bar of the original 144 BPM track. Listen for sounds from the synth, the drone and the clockwork kingfisher.
+## Solo reels
+
+Each reel shows all 24 cases from one model in 40 seconds at 1920 × 1080. Each case gets one bar of music at 144 BPM.
+
+| Model | X | Master |
+| --- | --- | --- |
+| Opus 5.6 | [30 fps](X/opus-5.6-all-24.mp4) | [60 fps](60fps/opus-5.6-all-24.mp4) |
+| Astra 6.3 | [30 fps](X/astra-6.3-all-24.mp4) | [60 fps](60fps/astra-6.3-all-24.mp4) |
+
+The Opus 5.6 track brings in the sequencer from case 03 at 1.5× speed. Listen for the drone crossing a gate in case 13, thunder in case 18 and Brasshand writing “Trial” in case 24. The Astra 6.3 track features its own synth, drone and clockwork kingfisher.
 
 ## Watch or share
 
-Open `index.html` in a browser after cloning the repo. The player runs offline. Select **Opus 5.6** or **Gemini Helium** to filter by series. Switching series keeps the current case and playback position when both recordings exist. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
+Open `index.html` in a browser after cloning the repo. The player runs offline. Select **Solos** for the two reels or **Opus 5.6** and **Gemini Helium** for the comparison series. Switching between comparison series keeps the current case and playback position. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
 
 Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. Both sets use H.264 in MP4 with stereo AAC where present.
 
@@ -57,7 +66,7 @@ In case 24, Opus 5.6 cuts three cams to write “Trial” on paper. Astra 6.3 an
 
 On cases 03, 10, 12, 13, 16, 17, 20 and 24, the orange meter identifies the panel you hear. The sound switches every 2.5 seconds, starting at the top left and moving across each row. Cases 11 and 18 mix the available in-app effects. The other Opus 5.6 comparisons are silent.
 
-### Gemini Helium series and Astra 6.3 reel
+### Gemini Helium series
 
 | Top left | Top right | Bottom left | Bottom right |
 | --- | --- | --- | --- |
@@ -65,7 +74,6 @@ On cases 03, 10, 12, 13, 16, 17, 20 and 24, the orange meter identifies the pane
 
 | Clip | X | Master | Sound |
 | --- | --- | --- | :---: |
-| Astra 6.3 · All 24 cases | [30 fps](X/astra-6.3-all-24.mp4) | [60 fps](60fps/astra-6.3-all-24.mp4) | Yes |
 | 01 · 2D Fluid Simulation | [30 fps](X/01-fluid-simulation.mp4) | [60 fps](60fps/01-fluid-simulation.mp4) | — |
 | 02 · Hydraulic Erosion | [30 fps](X/02-hydraulic-erosion.mp4) | [60 fps](60fps/02-hydraulic-erosion.mp4) | — |
 | 03 · Modular Synthesizer | [30 fps](X/03-modular-synth.mp4) | [60 fps](60fps/03-modular-synth.mp4) | Yes |
