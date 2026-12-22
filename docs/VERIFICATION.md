@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Overprint · 2026-12-22
+
+The [prompt 17 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/17-echo-loop-puzzler/index.html) matches the submitted 219,630-byte HTML file (SHA-256 `f183d58dcaf1e257f1a13eab472152a3b2a3894826aaae9d406ea23274a011a8`). The gallery now contains 338 builds. All 337 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 45 HTTP checks. On production, Chromium completed First Pass with keyboard input at 1120 × 760 and touch emulation at 390 × 844. Both runs took two loops. The echo held plate A while the player passed through the door, with zero drift from the recorded path. The game’s built-in verifier also reproduced the solutions to all eight levels. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29d3d84c53499b219189e6` and apps `6b29d3d0d4a868ad611d3cd2`.
+
 ## Opus 5.6 • Evolutionary Ecosystem Laboratory · 2026-12-22
 
 The [prompt 14 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/14-evolution-ecosystem/index.html) matches the submitted 212,237-byte HTML file (SHA-256 `caeaad33cb1078948349552d09fe1f456ac6ef27d26a91df5c3375d235afad48`). The gallery now contains 337 builds. All 336 earlier entries kept their published fields, order and thumbnails.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Overprint · 2026-12-22
+
+- Added [Overprint](https://trial-by-pyro.netlify.app/share/anthropic_opus56/17-echo-loop-puzzler/) for prompt 17. In First Pass, jump onto plate A and choose **Rewind, keep echo**. Your echo repeats the jump and holds the door open while you head for the exit.
+
 ## Opus 5.6 • Evolutionary Ecosystem Laboratory · 2026-12-22
 
 - Added the [Evolutionary Ecosystem Laboratory](https://trial-by-pyro.netlify.app/share/anthropic_opus56/14-evolution-ecosystem/) for prompt 14. In **Inspect**, choose **A grazer** to follow one animal through the meadow and track its energy. Select **Highlight species** to find other members of its species on the map.
