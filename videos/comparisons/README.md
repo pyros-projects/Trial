@@ -12,7 +12,7 @@ Both comparison series use 10-second clips at 1080 × 1080.
 
 ### Opus 5.6 series
 
-Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the bottom left. Fable 5.2 appears at the bottom right for cases 01–16.
+Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the bottom left. Fable 5.2 appears at the bottom right for cases 01–16. Gemini Neon takes that spot for cases 17–24.
 
 | Clip | Bottom right | X | Master | Sound |
 | --- | --- | --- | --- | :---: |
@@ -32,6 +32,13 @@ Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the
 | 14 · Evolution Simulator | Fable 5.2 | [30 fps](X/opus-5.6-14-evolution-ecosystem.mp4) | [60 fps](60fps/opus-5.6-14-evolution-ecosystem.mp4) | — |
 | 15 · Digital Logic | Fable 5.2 | [30 fps](X/opus-5.6-15-digital-logic-lab.mp4) | [60 fps](60fps/opus-5.6-15-digital-logic-lab.mp4) | — |
 | 16 · Tactical Roguelike | Fable 5.2 | [30 fps](X/opus-5.6-16-procedural-roguelike.mp4) | [60 fps](60fps/opus-5.6-16-procedural-roguelike.mp4) | Yes |
+| 17 · Time-Loop Puzzle | Gemini Neon | [30 fps](X/opus-5.6-17-echo-loop-puzzler.mp4) | [60 fps](60fps/opus-5.6-17-echo-loop-puzzler.mp4) | Yes |
+| 18 · Storm Simulation | Gemini Neon | [30 fps](X/opus-5.6-18-weather-storm-lab.mp4) | [60 fps](60fps/opus-5.6-18-weather-storm-lab.mp4) | Yes |
+| 20 · City Traffic | Gemini Neon | [30 fps](X/opus-5.6-20-city-traffic-transit.mp4) | [60 fps](60fps/opus-5.6-20-city-traffic-transit.mp4) | Yes |
+| 21 · Spreadsheet & Charts | Gemini Neon | [30 fps](X/opus-5.6-21-spreadsheet-chart-studio.mp4) | [60 fps](60fps/opus-5.6-21-spreadsheet-chart-studio.mp4) | — |
+| 22 · Vector Design | Gemini Neon | [30 fps](X/opus-5.6-22-vector-layout-studio.mp4) | [60 fps](60fps/opus-5.6-22-vector-layout-studio.mp4) | — |
+| 23 · Project Planning | Gemini Neon | [30 fps](X/opus-5.6-23-project-planning-studio.mp4) | [60 fps](60fps/opus-5.6-23-project-planning-studio.mp4) | — |
+| 24 · The Capstone | Gemini Neon | [30 fps](X/opus-5.6-24-capstone.mp4) | [60 fps](60fps/opus-5.6-24-capstone.mp4) | Yes |
 
 For case 01, each simulation received the same five drags. Each build starts with its own dye pattern. The capture used the highest available grid resolution and pressure iteration count, with adaptive quality disabled where available.
 
@@ -43,7 +50,9 @@ Case 10 uses the submitted stealth replays for Opus 5.6 and Fable 5.2. In case 1
 
 Case 16 shows four fights. Opus 5.6 faces the Cartophage on floor five, starting from a save made by replaying the submitted run. Astra 6.3 battles a bone guard in Mosslight Keep. Opus 5.5 and Fable 5.2 enter their own fourth-floor arenas.
 
-On cases 03, 10, 12, 13 and 16, the orange meter identifies the panel you hear. The sound switches every 2.5 seconds, starting at the top left and moving across each row. Case 11 mixes the available in-app effects. The other Opus 5.6 comparisons are silent.
+In case 24, Opus 5.6 cuts three cams to write “Trial” on paper. Astra 6.3 animates a mechanical kingfisher, Opus 5.5 takes a sextant reading and Gemini Neon weaves a pattern.
+
+On cases 03, 10, 12, 13, 16, 17, 20 and 24, the orange meter identifies the panel you hear. The sound switches every 2.5 seconds, starting at the top left and moving across each row. Cases 11 and 18 mix the available in-app effects. The other Opus 5.6 comparisons are silent.
 
 ### Gemini Helium series and Astra 6.3 reel
 
