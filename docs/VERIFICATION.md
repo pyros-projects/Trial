@@ -2,6 +2,24 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Vector layout and project planning · 2026-12-22
+
+Both downloads matched the submitted HTML files byte for byte. The gallery now contains 344 builds. All 342 earlier entries kept their published fields, order and thumbnails.
+
+| Prompt | Download | Bytes | SHA-256 |
+|---|---|---:|---|
+| 22 | [Vector & Layout Studio](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/22-vector-layout-studio/index.html) | 188,121 | `4cab7b9d5f33defddb6c5ebdfdf015a233fbf4926112de7c93268092177bc602` |
+| 23 | [Project Planning Studio](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/23-project-planning-studio/index.html) | 136,802 | `85c639b8e3542be99cd2a325c69cb2549eb08a219f92481bb9cb497267c22e3a` |
+
+The draft and production sites each passed 63 HTTP checks. Chromium tested both production share links at 1120 × 760 and with touch emulation at 390 × 844.
+
+- In Vector & Layout Studio, duplicating the moon in Night Ferry raised the object count from 32 to 33. Undo restored all 32 original objects. The preview showed the 900 × 1120 artboard.
+- In Project Planning Studio, selecting Documentation in the Gantt chart explained the three-day wait for the studio. Doubling its capacity moved Documentation from day 5 to day 2 and completion from day 8 to day 6. Undo restored both dates.
+
+All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b2a2c04898f1e5e63d92909` and apps `6b2a2bfd083ce66457e5ea53`.
+
 ## Opus 5.6 • Weather, graphics, traffic and spreadsheets · 2026-12-22
 
 All four downloads matched the submitted HTML files byte for byte. The gallery now contains 342 builds. All 338 earlier entries kept their published fields, order and thumbnails.

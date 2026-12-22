@@ -1,5 +1,10 @@
 # Changelog
 
+## Opus 5.6 • Vector layout and project planning · 2026-12-22
+
+- Added [Vector & Layout Studio](https://trial-by-pyro.netlify.app/share/anthropic_opus56/22-vector-layout-studio/) for prompt 22. Select the moon in the **Night Ferry** poster and duplicate it. Choose **Undo** to restore the original composition, then open **Preview** to see the poster on its own.
+- Added [Project Planning Studio](https://trial-by-pyro.netlify.app/share/anthropic_opus56/23-project-planning-studio/) for prompt 23. Select **Documentation** in the Gantt chart to see why it waits three working days for the studio. Increase the studio’s capacity from one to two and the project finishes on day 6 instead of day 8.
+
 ## Opus 5.6 • Weather, graphics, traffic and spreadsheets · 2026-12-22
 
 - Added [Stormlab](https://trial-by-pyro.netlify.app/share/anthropic_opus56/18-weather-storm-lab/) for prompt 18. Pause the rotating supercell and advance it one step at a time. Switch between **Column** and **Section** to see how conditions vary with altitude and across the storm.
