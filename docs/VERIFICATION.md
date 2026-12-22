@@ -2,6 +2,22 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Brasshand · 2026-12-22
+
+The download matched the submitted HTML file byte for byte. The gallery now contains 345 builds. All 344 earlier entries kept their published fields, order and thumbnails.
+
+| Prompt | Download | Bytes | SHA-256 |
+|---|---|---:|---|
+| 24 | [Brasshand](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/24-capstone/index.html) | 123,955 | `130d2278691c7a8a70fc6de122ea535b00f28e234b7da60f3483dd87c5c714d0` |
+
+The draft and production sites each passed 59 HTTP checks. Chromium tested the production share link at 1120 × 760 and with touch emulation at 390 × 844.
+
+On desktop the machine traced the word **Trial**. In the narrow layout it traced a stroke drawn with a simulated finger. Both runs completed a full turn without a jam, exported three disc outlines in a millimetre-scale SVG and drew again on a fresh sheet. All 24 published Opus 5.6 HTML hashes match the original submissions.
+
+All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b2a3533cd3aa54c44fb34d7` and apps `6b2a352b4b13e05a868ae9e0`.
+
 ## Opus 5.6 • Vector layout and project planning · 2026-12-22
 
 Both downloads matched the submitted HTML files byte for byte. The gallery now contains 344 builds. All 342 earlier entries kept their published fields, order and thumbnails.

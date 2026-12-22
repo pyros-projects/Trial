@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Brasshand · 2026-12-22
+
+- Added [Brasshand](https://trial-by-pyro.netlify.app/share/anthropic_opus56/24-capstone/), the final entry in [Opus 5.6’s set of 24](https://trial-by-pyro.netlify.app/models/anthropic_opus56/). Write on the sheet or type a word. The machine cuts brass discs that move the pen sideways, move it up and down, and lift it off the paper. Run it on a fresh sheet or export the disc outlines as SVG.
+
 ## Opus 5.6 • Vector layout and project planning · 2026-12-22
 
 - Added [Vector & Layout Studio](https://trial-by-pyro.netlify.app/share/anthropic_opus56/22-vector-layout-studio/) for prompt 22. Select the moon in the **Night Ferry** poster and duplicate it. Choose **Undo** to restore the original composition, then open **Preview** to see the poster on its own.
