@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Evolutionary Ecosystem Laboratory · 2026-12-22
+
+- Added the [Evolutionary Ecosystem Laboratory](https://trial-by-pyro.netlify.app/share/anthropic_opus56/14-evolution-ecosystem/) for prompt 14. In **Inspect**, choose **A grazer** to follow one animal through the meadow and track its energy. Select **Highlight species** to find other members of its species on the map.
+
 ## Opus 5.6 • Fanout · 2026-12-22
 
 - Added [Fanout](https://trial-by-pyro.netlify.app/share/anthropic_opus56/15-digital-logic-lab/) for prompt 15. Open Tiny8 CPU under Examples and select PROGRAM on the circuit. Load **Sum 1 to 10**, choose **Assemble and reset**, then press **Run** to watch the display count up to 55.

@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Evolutionary Ecosystem Laboratory · 2026-12-22
+
+The [prompt 14 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/14-evolution-ecosystem/index.html) matches the submitted 212,237-byte HTML file (SHA-256 `caeaad33cb1078948349552d09fe1f456ac6ef27d26a91df5c3375d235afad48`). The gallery now contains 337 builds. All 336 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 43 HTTP checks. On production, Chromium paused the meadow simulation and advanced it by one tick, both at 1120 × 760 and in touch emulation at 390 × 844. In both runs, the test followed a grazer, highlighted its species and confirmed that the same animal aged after the simulation resumed. The population chart was visible in both layouts. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29c9ad621a6fe23edc20a1` and apps `6b29c9a507e24926f612b5cf`.
+
 ## Opus 5.6 • Fanout · 2026-12-22
 
 The [prompt 15 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/15-digital-logic-lab/index.html) matches the submitted 316,754-byte HTML file (SHA-256 `fd94750365902c07d6c262b5b17357034c2d768608501a7529a1368da74c4996`). The gallery now contains 336 builds. All 335 earlier entries kept their published fields, order and thumbnails.
