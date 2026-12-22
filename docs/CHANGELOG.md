@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Fanout · 2026-12-22
+
+- Added [Fanout](https://trial-by-pyro.netlify.app/share/anthropic_opus56/15-digital-logic-lab/) for prompt 15. Open Tiny8 CPU under Examples and select PROGRAM on the circuit. Load **Sum 1 to 10**, choose **Assemble and reset**, then press **Run** to watch the display count up to 55.
+
 ## Opus 5.6 • Millrace · 2026-12-22
 
 - Added [Millrace](https://trial-by-pyro.netlify.app/share/anthropic_opus56/11-factory-automation/) for prompt 11. Open Balanced factory from the yard menu and follow the copper wire and silicon belts to the four assemblers. Select a machine to inspect its inputs, then check how many circuits reach the depot each minute.

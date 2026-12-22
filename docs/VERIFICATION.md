@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Fanout · 2026-12-22
+
+The [prompt 15 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/15-digital-logic-lab/index.html) matches the submitted 316,754-byte HTML file (SHA-256 `fd94750365902c07d6c262b5b17357034c2d768608501a7529a1368da74c4996`). The gallery now contains 336 builds. All 335 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 41 HTTP checks. On production, Chromium toggled switch A and advanced the counter from 0 to 5 one tick at a time, both at 1120 × 760 and in touch emulation at 390 × 844. The desktop test also checked the Tiny8 CPU registers during fetch and execution, assembled **Sum 1 to 10** and verified all ten running sums through 55. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29c919a15901c19ebf6c35` and apps `6b29c911d6bba6b50d39176c`.
+
 ## Opus 5.6 • Millrace · 2026-12-22
 
 The [prompt 11 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/11-factory-automation/index.html) matches the submitted 268,341-byte HTML file (SHA-256 `0d1aba0f8bf871425595c00703c3cda8b72c0e7d5bb0868c00960dfeffbb482f`). The gallery now contains 335 builds. All 334 earlier entries kept their published fields, order and thumbnails.
