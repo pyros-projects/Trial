@@ -8,7 +8,7 @@ Open `index.html` in a browser after cloning the repo. The player runs offline. 
 
 Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. Both sets use H.264 in MP4 with stereo AAC where present.
 
-Both comparison series use 10-second clips at 1080 × 1080.
+Both comparison series use 10-second clips at 1080 × 1080. Each series covers all 24 cases and runs for four minutes.
 
 ### Opus 5.6 series
 
@@ -34,6 +34,7 @@ Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the
 | 16 · Tactical Roguelike | Fable 5.2 | [30 fps](X/opus-5.6-16-procedural-roguelike.mp4) | [60 fps](60fps/opus-5.6-16-procedural-roguelike.mp4) | Yes |
 | 17 · Time-Loop Puzzle | Gemini Neon | [30 fps](X/opus-5.6-17-echo-loop-puzzler.mp4) | [60 fps](60fps/opus-5.6-17-echo-loop-puzzler.mp4) | Yes |
 | 18 · Storm Simulation | Gemini Neon | [30 fps](X/opus-5.6-18-weather-storm-lab.mp4) | [60 fps](60fps/opus-5.6-18-weather-storm-lab.mp4) | Yes |
+| 19 · Generative Graphics | Gemini Neon | [30 fps](X/opus-5.6-19-node-graphics-studio.mp4) | [60 fps](60fps/opus-5.6-19-node-graphics-studio.mp4) | — |
 | 20 · City Traffic | Gemini Neon | [30 fps](X/opus-5.6-20-city-traffic-transit.mp4) | [60 fps](60fps/opus-5.6-20-city-traffic-transit.mp4) | Yes |
 | 21 · Spreadsheet & Charts | Gemini Neon | [30 fps](X/opus-5.6-21-spreadsheet-chart-studio.mp4) | [60 fps](60fps/opus-5.6-21-spreadsheet-chart-studio.mp4) | — |
 | 22 · Vector Design | Gemini Neon | [30 fps](X/opus-5.6-22-vector-layout-studio.mp4) | [60 fps](60fps/opus-5.6-22-vector-layout-studio.mp4) | — |
@@ -49,6 +50,8 @@ Case 03 plays the synths at 96 BPM. In case 04, automatic tearing is off in Opus
 Case 10 uses the submitted stealth replays for Opus 5.6 and Fable 5.2. In case 13, Opus 5.6 flies its demo route and Fable 5.2 uses autopilot. The flight paths differ across builds.
 
 Case 16 shows four fights. Opus 5.6 faces the Cartophage on floor five, starting from a save made by replaying the submitted run. Astra 6.3 battles a bone guard in Mosslight Keep. Opus 5.5 and Fable 5.2 enter their own fourth-floor arenas.
+
+Case 19 shows each studio’s output above a detail of its node graph. Each app advanced one frame at a time for capture. The two Opus animations loop on their own. Short crossfades join the ends of the Astra 6.3 and Gemini Neon sequences to their beginnings.
 
 In case 24, Opus 5.6 cuts three cams to write “Trial” on paper. Astra 6.3 animates a mechanical kingfisher, Opus 5.5 takes a sextant reading and Gemini Neon weaves a pattern.
 
