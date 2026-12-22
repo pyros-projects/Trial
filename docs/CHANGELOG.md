@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Gatecrash · 2026-12-22
+
+- Added [Gatecrash](https://trial-by-pyro.netlify.app/share/anthropic_opus56/13-drone-racing/) for prompt 13. Start a demo lap on First Light. Press 2 to follow the drone through the canyon from behind, then 1 to see the next gate through the drone’s camera.
+
 ## Opus 5.6 • Small Hours · 2026-12-22
 
 - Added [Small Hours](https://trial-by-pyro.netlify.app/share/anthropic_opus56/10-stealth-heist/) for prompt 10. In Dry Run, steal the Pell carriage clock and escape through the loading door. Toss a coin to draw a guard away or use Shroud to slip past.

@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Gatecrash · 2026-12-22
+
+The [prompt 13 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/13-drone-racing/index.html) matches the submitted 246,603-byte HTML file (SHA-256 `698159039b2a39b22c2bee6ff7b52b7df8f02b332cd523bc8ec12472e669bc1d`). The PNG preview preserves every RGB pixel of the submitted canyon screenshot. The gallery now contains 334 builds. All 333 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 37 HTTP checks. On production, Chromium ran First Light at 1120 × 760. The demo cleared the start gate, the camera switched from FPV to Chase and back, and the keyboard test lifted the drone more than a metre. In touch emulation at 390 × 844, the left stick also lifted the drone more than a metre and returned to centre on release. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29c51c00c963490722fd12` and apps `6b29c5145112ed3aea1d3d1d`.
+
 ## Opus 5.6 • Small Hours · 2026-12-22
 
 The [prompt 10 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/10-stealth-heist/index.html) matches the submitted 234,656-byte HTML file (SHA-256 `efda09564f312890a80f73e61ad5bf1732be222e3d78df144948df05503c5d73`). The gallery now contains 333 builds. All 332 earlier entries kept their published fields, order and thumbnails.
