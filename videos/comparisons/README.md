@@ -1,5 +1,11 @@
 # Trial clips
 
+## Opus 5.6 vs Astra 6.3
+
+Watch [the X cut at 30 fps](X/opus-5.6-vs-astra-6.3-all-24.mp4) or [the master at 60 fps](60fps/opus-5.6-vs-astra-6.3-all-24.mp4). Opus 5.6 stays on the left and Astra 6.3 on the right through all 24 cases. Both files run for one minute at 1920 × 1080.
+
+Each pair gets 2.5 seconds, one bar at 96 BPM. The reel uses fresh recordings of the submitted apps. Some actions are sped up to fit the bar. In case 03 the music drops out for two beats of each synth. The orange meter shows which one you hear. Watch for both drones crossing gate 2 in case 13 and the simultaneous lightning strikes in case 18.
+
 ## Solo reels
 
 Each reel shows all 24 cases from one model in 40 seconds at 1920 × 1080. Each case gets one bar of music at 144 BPM.
@@ -13,7 +19,7 @@ The Opus 5.6 track brings in the sequencer from case 03 at 1.5× speed. Listen f
 
 ## Watch or share
 
-Open `index.html` in a browser after cloning the repo. The player runs offline. Select **Solos** for the two reels or **Opus 5.6** and **Gemini Helium** for the comparison series. Switching between comparison series keeps the current case and playback position. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
+Open `index.html` in a browser after cloning the repo. The player runs offline. Select **Reels** for the head-to-head and both solo videos, or **Opus 5.6** and **Gemini Helium** for the comparison series. Switching between comparison series keeps the current case and playback position. Select a clip to play it, press **P** or **N** to move between clips, or turn on **Repeat** to study one case. The frame rate switch keeps your place.
 
 Choose [X](X/) for upload or [60fps](60fps/) for the higher frame rate masters. Both sets use H.264 in MP4 with stereo AAC where present.
 

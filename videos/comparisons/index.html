@@ -94,7 +94,7 @@
     nav button[aria-current] { background: var(--row); box-shadow: inset 3px 0 var(--accent) }
     nav button[aria-current] .label { color: var(--accent) }
     nav img { width: 100%; height: 62px; display: block; object-fit: cover; background: #0c0c0d; border-radius: 4px }
-    nav button.solo img { object-position: 55% 40% }
+    nav button.reel img { object-position: 50% 40% }
     .label { display: block; margin-bottom: 5px; letter-spacing: .045em; font-size: 11px; text-transform: uppercase }
     .name { font-weight: 560; line-height: 1.23; letter-spacing: -.022em }
     .time { text-align: right }
@@ -127,6 +127,7 @@
       nav button { scroll-margin-top: calc(48svh + 213px) }
     }
     @media (max-width: 360px) {
+      h1 { font-size: clamp(18px, 5.75vw, 21px) }
       .filters { display: grid; grid-template-columns: 1fr 1fr }
       .brand span { display: none }
       .actions button { padding-inline: 6px }
@@ -201,16 +202,18 @@
         <button data-series="all" aria-pressed="true">All clips</button>
         <button data-series="opus" aria-pressed="false">Opus 5.6</button>
         <button data-series="helium" aria-pressed="false">Gemini Helium</button>
-        <button data-series="solo" aria-pressed="false">Solos</button>
+        <button data-series="reels" aria-pressed="false">Reels</button>
       </div>
       <nav aria-label="Playlist"></nav>
     </aside>
   </main>
   <script>
-    const soloSet = [
-      {name: 'Opus 5.6', file: 'opus-5.6-all-24.mp4', poster: 'opus-5.6-00', mb: [54.4, 76.8]},
-      {name: 'Astra 6.3', file: 'astra-6.3-all-24.mp4', poster: '00', mb: [40.4, 54.0]}
-    ].map(item => ({...item, series: 'solo', number: 0, audio: true, lineup: item.name}));
+    const reels = [
+      {name: 'Opus 5.6 vs Astra 6.3', file: 'opus-5.6-vs-astra-6.3-all-24.mp4',
+       poster: 'opus-5.6-vs-astra-6.3', mb: [69.9, 96.1], seconds: 60, kind: 'Head-to-head'},
+      {name: 'Opus 5.6', file: 'opus-5.6-all-24.mp4', poster: 'opus-5.6-00', mb: [54.4, 76.8], seconds: 40, kind: 'Solo'},
+      {name: 'Astra 6.3', file: 'astra-6.3-all-24.mp4', poster: '00', mb: [40.4, 54.0], seconds: 40, kind: 'Solo'}
+    ].map(item => ({...item, series: 'reels', number: 0, audio: true, lineup: item.name}));
     const original = [
       {"name": "2D Fluid Simulation", "file": "01-fluid-simulation.mp4", "audio": false, "mb": [5.3, 6.2]},
       {"name": "Hydraulic Erosion", "file": "02-hydraulic-erosion.mp4", "audio": false, "mb": [9.7, 12.0]},
@@ -242,8 +245,9 @@
     const list = find('nav');
     const formats = [find('#web'), find('#master')];
     const pad = i => String(i).padStart(2, '0');
+    const clock = seconds => Math.floor(seconds / 60) + ':' + pad(Math.floor(seconds % 60));
     const heliumSet = original.map((item, i) => ({
-      ...item, number: i + 1, poster: pad(i + 1), series: 'helium',
+      ...item, number: i + 1, poster: pad(i + 1), series: 'helium', seconds: 10,
       lineup: 'Gemini Helium · Astra 6.3 · Gemini Neon · Opus 5.5'
     }));
     // Store the actual fourth model for each recording, even if a new submission arrives later.
@@ -273,19 +277,19 @@
       {"number": 23, "audio": false, "mb": [1.4, 1.4], "fourth": "Gemini Neon"},
       {"number": 24, "audio": true, "mb": [7.3, 9.8], "fourth": "Gemini Neon"}
     ].map(({ number, audio, mb, fourth }) => ({
-      number, audio, mb, series: 'opus',
+      number, audio, mb, series: 'opus', seconds: 10,
       name: original[number - 1].name,
       file: 'opus-5.6-' + original[number - 1].file,
       poster: 'opus-5.6-' + pad(number),
       lineup: 'Opus 5.6 · Astra 6.3 · Opus 5.5 · ' + fourth
     }));
-    const library = [...opusSet, ...soloSet, ...heliumSet];
+    const library = [...opusSet, ...reels, ...heliumSet];
     const filters = document.querySelectorAll('[data-series]');
     let clips = [];
     let index = 0;
     let format = 0;
 
-    // Keep playback controls below the footage so paused frames show all four panels.
+    // Keep playback controls below the footage so paused frames stay unobstructed.
     const seek = find('#scrub');
     const sound = find('#sound');
     const volume = find('#volume');
@@ -298,11 +302,11 @@
     }
     function updateClock() {
       const current = player.currentTime || 0;
-      const duration = clips[index].number ? 10 : 40;
+      const duration = clips[index].seconds;
       seek.max = duration;
       seek.value = current;
       seek.style.setProperty('--progress', (current / duration * 100) + '%');
-      find('#clock').textContent = '0:' + pad(Math.floor(current)) + ' / 0:' + duration;
+      find('#clock').textContent = clock(current) + ' / ' + clock(duration);
     }
     function updateSound() {
       const muted = player.muted || !player.volume;
@@ -347,21 +351,21 @@
       const playing = !player.paused;
       const position = player.currentTime;
       clips = library.filter(clip => series === 'all' || clip.series === series);
-      const seconds = clips.reduce((sum, clip) => sum + (clip.number ? 10 : 40), 0);
+      const seconds = clips.reduce((sum, clip) => sum + clip.seconds, 0);
       find('.duration').textContent = clips.length + (clips.length === 1 ? ' clip' : ' clips') +
-        ' · ' + Math.floor(seconds / 60) + ':' + pad(seconds % 60);
+        ' · ' + clock(seconds);
       filters.forEach(button => button.setAttribute('aria-pressed', button.dataset.series === series));
       find('#prev').disabled = find('#next').disabled = clips.length < 2;
       list.replaceChildren();
       clips.forEach((clip, i) => {
         const row = document.createElement('button');
         const seriesName = clip.series === 'opus' ? 'Opus 5.6' : 'Gemini Helium';
-        const label = clip.number ? 'Case ' + pad(clip.number) + ' · ' + seriesName : 'Solo · All 24';
+        const label = clip.number ? 'Case ' + pad(clip.number) + ' · ' + seriesName : clip.kind + ' · All 24';
         row.title = clip.lineup;
-        row.classList.toggle('solo', !clip.number);
+        row.classList.toggle('reel', !clip.number);
         row.innerHTML = '<img alt="" src="posters/' + clip.poster + '.webp">' +
           '<span class="name"><span class="label">' + label + '</span>' + clip.name +
-          '</span><span class="time">' + (clip.number ? '0:10' : '0:40') + '</span>';
+          '</span><span class="time">' + clock(clip.seconds) + '</span>';
         row.onclick = () => select(i, true);
         list.append(row);
       });
