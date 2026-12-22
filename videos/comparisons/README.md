@@ -12,19 +12,38 @@ Both comparison series use 10-second clips at 1080 × 1080.
 
 ### Opus 5.6 series
 
-Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the bottom left. The fourth panel shows Fable 5.2 where available and Gemini Neon otherwise.
+Opus 5.6 appears at the top left, Astra 6.3 at the top right and Opus 5.5 at the bottom left. Fable 5.2 appears at the bottom right for cases 01–16.
 
 | Clip | Bottom right | X | Master | Sound |
 | --- | --- | --- | --- | :---: |
 | 01 · 2D Fluid Simulation | Fable 5.2 | [30 fps](X/opus-5.6-01-fluid-simulation.mp4) | [60 fps](60fps/opus-5.6-01-fluid-simulation.mp4) | — |
 | 02 · Hydraulic Erosion | Fable 5.2 | [30 fps](X/opus-5.6-02-hydraulic-erosion.mp4) | [60 fps](60fps/opus-5.6-02-hydraulic-erosion.mp4) | — |
+| 03 · Modular Synthesizer | Fable 5.2 | [30 fps](X/opus-5.6-03-modular-synth.mp4) | [60 fps](60fps/opus-5.6-03-modular-synth.mp4) | Yes |
+| 04 · Soft-Body Physics | Fable 5.2 | [30 fps](X/opus-5.6-04-deformable-physics.mp4) | [60 fps](60fps/opus-5.6-04-deformable-physics.mp4) | — |
+| 05 · Black Hole Lensing | Fable 5.2 | [30 fps](X/opus-5.6-05-black-hole-lensing.mp4) | [60 fps](60fps/opus-5.6-05-black-hole-lensing.mp4) | — |
+| 06 · Wave Interference | Fable 5.2 | [30 fps](X/opus-5.6-06-wave-laboratory.mp4) | [60 fps](60fps/opus-5.6-06-wave-laboratory.mp4) | — |
+| 07 · Orbital Mechanics | Fable 5.2 | [30 fps](X/opus-5.6-07-orbital-mission-planner.mp4) | [60 fps](60fps/opus-5.6-07-orbital-mission-planner.mp4) | — |
+| 08 · 3D Modeling · SDF & CSG | Fable 5.2 | [30 fps](X/opus-5.6-08-sdf-csg-studio.mp4) | [60 fps](60fps/opus-5.6-08-sdf-csg-studio.mp4) | — |
+| 09 · Falling Sand | Fable 5.2 | [30 fps](X/opus-5.6-09-falling-sand-alchemy.mp4) | [60 fps](60fps/opus-5.6-09-falling-sand-alchemy.mp4) | — |
+| 10 · Stealth Heist | Fable 5.2 | [30 fps](X/opus-5.6-10-stealth-heist.mp4) | [60 fps](60fps/opus-5.6-10-stealth-heist.mp4) | Yes |
+| 11 · Factory Automation | Fable 5.2 | [30 fps](X/opus-5.6-11-factory-automation.mp4) | [60 fps](60fps/opus-5.6-11-factory-automation.mp4) | Yes |
+| 12 · Rhythm Bullet Hell | Fable 5.2 | [30 fps](X/opus-5.6-12-rhythm-bullet-hell.mp4) | [60 fps](60fps/opus-5.6-12-rhythm-bullet-hell.mp4) | Yes |
+| 13 · FPV Drone Racing | Fable 5.2 | [30 fps](X/opus-5.6-13-drone-racing.mp4) | [60 fps](60fps/opus-5.6-13-drone-racing.mp4) | Yes |
+| 14 · Evolution Simulator | Fable 5.2 | [30 fps](X/opus-5.6-14-evolution-ecosystem.mp4) | [60 fps](60fps/opus-5.6-14-evolution-ecosystem.mp4) | — |
+| 15 · Digital Logic | Fable 5.2 | [30 fps](X/opus-5.6-15-digital-logic-lab.mp4) | [60 fps](60fps/opus-5.6-15-digital-logic-lab.mp4) | — |
 | 16 · Tactical Roguelike | Fable 5.2 | [30 fps](X/opus-5.6-16-procedural-roguelike.mp4) | [60 fps](60fps/opus-5.6-16-procedural-roguelike.mp4) | Yes |
 
 For case 01, each simulation received the same five drags. Each build starts with its own dye pattern. The capture used the highest available grid resolution and pressure iteration count, with adaptive quality disabled where available.
 
 For case 02, the camera makes one orbit around each build’s Mountain Drainage terrain. Each simulation uses its highest grid resolution and substep setting. Both Opus builds run at 512 × 512 with 24 substeps, Astra 6.3 at 256 × 256 with four and Fable 5.2 at 512 × 512 with eight. The simulations advance at their own rates.
 
-Case 16 shows four fights. Opus 5.6 faces the Cartophage on floor five, starting from a save made by replaying the submitted run. Astra 6.3 battles a bone guard in Mosslight Keep. Opus 5.5 and Fable 5.2 enter their own fourth-floor arenas. The orange meter follows the game audio, switching panels every 2.5 seconds.
+Case 03 plays the synths at 96 BPM. In case 04, automatic tearing is off in Opus 5.6 so the cloth stays together through the initial pull and separates when the cutter crosses it.
+
+Case 10 uses the submitted stealth replays for Opus 5.6 and Fable 5.2. In case 13, Opus 5.6 flies its demo route and Fable 5.2 uses autopilot. The flight paths differ across builds.
+
+Case 16 shows four fights. Opus 5.6 faces the Cartophage on floor five, starting from a save made by replaying the submitted run. Astra 6.3 battles a bone guard in Mosslight Keep. Opus 5.5 and Fable 5.2 enter their own fourth-floor arenas.
+
+On cases 03, 10, 12, 13 and 16, the orange meter identifies the panel you hear. The sound switches every 2.5 seconds, starting at the top left and moving across each row. Case 11 mixes the available in-app effects. The other Opus 5.6 comparisons are silent.
 
 ### Gemini Helium series and Astra 6.3 reel
 
