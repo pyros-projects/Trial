@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Ostinato · 2026-12-22
+
+The [prompt 12 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/12-rhythm-bullet-hell/index.html) matches the submitted 206,987-byte HTML file (SHA-256 `62837dee8b8323c26ce69e041a49efa024d644ca9db2e6b77553b39705ac169a`). The gallery now contains 332 builds. All 331 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 33 HTTP checks. On production, Chromium started a run with sound at 1120 × 760 and measured a nonzero audio signal with the browser muted. At 390 × 844, it started a silent run with touch emulation. Both runs rendered projectiles in WebGL2, registered a dash, froze the simulation on pause and advanced it on resume. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29bd97ae7cfd619c56b4b1` and apps `6b29bd91b14ea71b684d79bf`.
+
 ## Opus 5.6 • Athanor · 2026-12-22
 
 The [prompt 09 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/09-falling-sand-alchemy/index.html) matches the submitted 240,262-byte HTML file (SHA-256 `3f28ec6280dcc0b419d97d7b85b87223aae184b9b11e4a41b7111b48f6fb3630`). The gallery now contains 331 builds. All 330 earlier entries kept their published fields, order and thumbnails.

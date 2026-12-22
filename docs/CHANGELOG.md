@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Ostinato · 2026-12-22
+
+- Added [Ostinato](https://trial-by-pyro.netlify.app/share/anthropic_opus56/12-rhythm-bullet-hell/) for prompt 12. Watch the ring around your ship and press Space as it closes. A perfectly timed dash clears nearby bullets.
+
 ## Opus 5.6 • Athanor · 2026-12-22
 
 - Added [Athanor](https://trial-by-pyro.netlify.app/share/anthropic_opus56/09-falling-sand-alchemy/) for prompt 09. Switch to Temperature in the Volcano and ocean scene and watch the lava cool as it reaches the sea. Pause and use Step to follow the steam one tick at a time.
