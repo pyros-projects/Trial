@@ -2,6 +2,28 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Weather, graphics, traffic and spreadsheets · 2026-12-22
+
+All four downloads matched the submitted HTML files byte for byte. The gallery now contains 342 builds. All 338 earlier entries kept their published fields, order and thumbnails.
+
+| Prompt | Download | Bytes | SHA-256 |
+|---|---|---:|---|
+| 18 | [Stormlab](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/18-weather-storm-lab/index.html) | 257,640 | `db49a9107cb12e24c8150d8702b39214ab8b0cc6a34b74e3847933577f5e195e` |
+| 19 | [Weft](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/19-node-graphics-studio/index.html) | 427,015 | `a74eef290c21029d4164aad354a3311114aaad203685c3ee9ef8f574dc0d2f39` |
+| 20 | [Crosstown](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/20-city-traffic-transit/index.html) | 350,642 | `a98f1dc46f8cdf8363525d08dab239ebf8c2f9e143aa34c988e1e6284fac8677` |
+| 21 | [Spreadsheet & Chart Studio](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/21-spreadsheet-chart-studio/index.html) | 198,746 | `652045b194b39133d41084746ca8ac3ac805428003fef21f8e7195c777a032a4` |
+
+The draft and production sites each passed 71 HTTP checks. Chromium opened all four production share links at 1120 × 760 and with touch emulation at 390 × 844. Both layouts passed the following checks.
+
+- Stormlab advanced the paused simulation by 10 seconds and displayed both Column and Section views.
+- Weft played and paused Ember Basin, then loaded all 51 nodes in Live Circuit.
+- Crosstown advanced by one tick, showed details for a randomly selected vehicle and switched to the Transit coverage layer.
+- Spreadsheet & Chart Studio recalculated the total from 26 to 35 when A1 changed from 2 to 5. Undo restored the original cells and chart.
+
+All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b2a25aa807478e32935adc9` and apps `6b2a25a326f2eeaba6090ae8`.
+
 ## Opus 5.6 • Overprint · 2026-12-22
 
 The [prompt 17 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/17-echo-loop-puzzler/index.html) matches the submitted 219,630-byte HTML file (SHA-256 `f183d58dcaf1e257f1a13eab472152a3b2a3894826aaae9d406ea23274a011a8`). The gallery now contains 338 builds. All 337 earlier entries kept their published fields, order and thumbnails.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Opus 5.6 • Weather, graphics, traffic and spreadsheets · 2026-12-22
+
+- Added [Stormlab](https://trial-by-pyro.netlify.app/share/anthropic_opus56/18-weather-storm-lab/) for prompt 18. Pause the rotating supercell and advance it one step at a time. Switch between **Column** and **Section** to see how conditions vary with altitude and across the storm.
+- Added [Weft](https://trial-by-pyro.netlify.app/share/anthropic_opus56/19-node-graphics-studio/) for prompt 19. Pause the lava animation in Ember Basin, then open **Presets** and choose **Live Circuit** to explore the 51 nodes behind the moving signals.
+- Added [Crosstown](https://trial-by-pyro.netlify.app/share/anthropic_opus56/20-city-traffic-transit/) for prompt 20. Pick **Random vehicle** to see a journey across Rivermouth. Open **Layers** and choose **Transit coverage** to see which blocks are within walking distance of a stop.
+- Added [Spreadsheet & Chart Studio](https://trial-by-pyro.netlify.app/share/anthropic_opus56/21-spreadsheet-chart-studio/) for prompt 21. Change A1 from 2 to 5 in the sample workbook. The Current total rises from 26 to 35 and the chart updates with it. **Undo** restores both.
+
 ## Opus 5.6 • Overprint · 2026-12-22
 
 - Added [Overprint](https://trial-by-pyro.netlify.app/share/anthropic_opus56/17-echo-loop-puzzler/) for prompt 17. In First Pass, jump onto plate A and choose **Rewind, keep echo**. Your echo repeats the jump and holds the door open while you head for the exit.
