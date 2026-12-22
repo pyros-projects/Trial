@@ -1,5 +1,9 @@
 # Changelog
 
+## Opus 5.6 • Millrace · 2026-12-22
+
+- Added [Millrace](https://trial-by-pyro.netlify.app/share/anthropic_opus56/11-factory-automation/) for prompt 11. Open Balanced factory from the yard menu and follow the copper wire and silicon belts to the four assemblers. Select a machine to inspect its inputs, then check how many circuits reach the depot each minute.
+
 ## Opus 5.6 • Gatecrash · 2026-12-22
 
 - Added [Gatecrash](https://trial-by-pyro.netlify.app/share/anthropic_opus56/13-drone-racing/) for prompt 13. Start a demo lap on First Light. Press 2 to follow the drone through the canyon from behind, then 1 to see the next gate through the drone’s camera.

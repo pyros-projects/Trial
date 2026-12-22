@@ -2,6 +2,14 @@
 
 These checks cover packaging, navigation and delivery. A benchmark score requires separate evaluation. The catalog contains 24 challenges. Older entries below describe the collection at the time of each check.
 
+## Opus 5.6 • Millrace · 2026-12-22
+
+The [prompt 11 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/11-factory-automation/index.html) matches the submitted 268,341-byte HTML file (SHA-256 `0d1aba0f8bf871425595c00703c3cda8b72c0e7d5bb0868c00960dfeffbb482f`). The gallery now contains 335 builds. All 334 earlier entries kept their published fields, order and thumbnails.
+
+The draft and production sites each passed 39 HTTP checks. On production, Chromium ran the starter line at 1120 × 760 and in touch emulation at 390 × 844. In both runs, deliveries increased, the pause and step controls advanced the factory by exactly one tick, and selecting a smelter opened its inspection panel. The test then loaded Balanced factory and confirmed that the depot received another circuit. All 84 model profile, single-run and static export tests passed.
+
+Netlify published gallery `6b29c77f748caa00c51020f0` and apps `6b29c7769b0024bccda6110c`.
+
 ## Opus 5.6 • Gatecrash · 2026-12-22
 
 The [prompt 13 download](https://trial-by-pyro-builds.netlify.app/sources/anthropic_opus56/13-drone-racing/index.html) matches the submitted 246,603-byte HTML file (SHA-256 `698159039b2a39b22c2bee6ff7b52b7df8f02b332cd523bc8ec12472e669bc1d`). The PNG preview preserves every RGB pixel of the submitted canyon screenshot. The gallery now contains 334 builds. All 333 earlier entries kept their published fields, order and thumbnails.
