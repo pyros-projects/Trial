@@ -37,11 +37,11 @@ The website publishes only the selected catalog fields, unchanged prompt bytes, 
 
 ## Included results
 
-The December 2026 snapshot contains 332 HTML builds across 17 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
+The December 2026 snapshot contains 333 HTML builds across 17 models and 24 prompts. The [model index](https://trial-by-pyro.netlify.app/#models) shows the current coverage. The [release table](../README.md#customize-the-gallery) links to the announcements and lists each setup.
 
 | Model | Folder | HTML builds | Prompts |
 |---|---|---:|---|
-| [Opus 5.6](https://trial-by-pyro.netlify.app/models/anthropic_opus56/) | `anthropic_opus56` | 11 | 01–09, 12, 16 |
+| [Opus 5.6](https://trial-by-pyro.netlify.app/models/anthropic_opus56/) | `anthropic_opus56` | 12 | 01–10, 12, 16 |
 | [Gemini Helium](https://trial-by-pyro.netlify.app/models/google_gemini_helium/) | `google_gemini_helium` | 24 | 01–24 |
 | Mistral 5 Nano | `mistral_5_nano` | 13 | 01–13 |
 | Astra 6.3 | `gpt-6.3_astra` | 24 | 01–24 |
@@ -59,7 +59,7 @@ The December 2026 snapshot contains 332 HTML builds across 17 models and 24 prom
 | Grok 4.6 | `xai_grok4.6` | 24 | 01–24 |
 | Opus 5 | `anthropic_opus5` | 14 | 01–14 |
 
-The counts reflect submitted files. No evaluator reports or scores are included. Each of the 153 builds from the eight latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
+The counts reflect submitted files. No evaluator reports or scores are included. Each of the 154 builds from the eight latest additions has its original HTML and a selected screenshot. The associated model folder holds the reported setup. Additional working files and raw evidence remain with the submissions.
 
 The gallery uses each prompt's number, title and decorative icon from [catalog.json](../prompts/catalog.json) across views and link previews.
 
